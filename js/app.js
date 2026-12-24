@@ -1,11 +1,11 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224m';
-import { applyToBook } from './sheet.js?v=20261224m';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224m';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224m';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224m';
-import * as MINE from './mine.js?v=20261224m';
-import { guide } from './guide.js?v=20261224m';
-import { withProfit } from '../engine/lucro.js?v=20261224m';
+import loadHighs from '../vendor/highs.mjs?v=20261224n';
+import { applyToBook } from './sheet.js?v=20261224n';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224n';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224n';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224n';
+import * as MINE from './mine.js?v=20261224n';
+import { guide } from './guide.js?v=20261224n';
+import { withProfit } from '../engine/lucro.js?v=20261224n';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -231,7 +231,7 @@ function renderAnimal() {
         `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
       <p class="meta">${esc(L.skinNote)} ${esc(L.skinSwatchNote)}</p></div>` : ''}
     ${daily ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
-    ${SP.yolkRange ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
+    ${SP.yolkRange && SP.hasYolk(state.set) ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
     <details class="settings"><summary>${esc(L.settings)}</summary>${settings}</details>`;
   checkFields();
   if (pr) syncCarcass();
@@ -496,7 +496,7 @@ function renderResult(r) {
       daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${esc(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
-      ${SP.yolkRange && r.st.yolk > 0 ? `<div><dt>${esc(L.yolk)}</dt><dd class="fig">${fmt(num(cell('Formular', 'J94')), 1)} <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small></dd></div>` : ''}
+      ${SP.yolkRange && SP.hasYolk(r.st.set) && r.st.yolk > 0 ? `<div><dt>${esc(L.yolk)}</dt><dd class="fig">${fmt(num(cell('Formular', 'J94')), 1)} <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small></dd></div>` : ''}
       ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:${skinSwatch(s.skin.color)}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
     </dl>` : '';
   let body = '';
@@ -754,7 +754,7 @@ const id2name = (L) => spName(L, SP.id);
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224m" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224n" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange'], ['lucro', L.pickLucroName, L.pickLucro, 'green'], ['poedeiras', L.spPoedeiras, L.pickPoedeiras, 'pink']].map(([id, name, note, c]) => `
       <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
@@ -947,7 +947,7 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  const getJSON = async (u) => (await fetch(u + '?v=20261224m')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261224n')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

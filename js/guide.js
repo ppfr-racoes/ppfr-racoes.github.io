@@ -46,8 +46,8 @@ const pt = {
       { title: 'Escolha a cor da pele', only: 'frango', go: ['.swatches'],
         do: ['Escolha Não pigmentar se o seu mercado não pede pele amarelada.', 'Se pede, escolha a cor pela bolinha: Baixa, Média ou Alta, da mais clara à mais forte.'],
         why: 'A cor da pele vem dos pigmentos da ração (carotenoides). Ao escolher uma cor, o programa passa a exigir um mínimo de carotenoide amarelo e vermelho; por isso a lista precisa ter suplementos desses pigmentos.' },
-      { title: 'Escolha a cor da gema', only: 'poedeiras', optional: true, go: ['#yolk'],
-        do: ['Deixe 0 se o seu mercado não pede uma cor de gema.', 'Se pede, escreva a cor mínima, de 1 a 14, na escala de cor de gema.'],
+      { title: 'Escolha a cor da gema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
+        do: ['Aparece só nas tabelas de poedeiras leves e semipesadas.', 'Deixe 0 se o seu mercado não pede uma cor de gema.', 'Se pede, escreva a cor mínima, de 1 a 14, na escala de cor de gema.'],
         why: 'A cor da gema vem dos carotenoides da ração: os amarelos dos ingredientes (como o milho) e dos suplementos, e o vermelho do suplemento. O programa usa a equação da aba CorGema do Excel; para cores mais fortes, a lista precisa ter os suplementos de carotenoide.' },
       { title: { suinos: 'Energia e microminerais', poedeiras: 'Energia, microminerais e fitase', frango: 'Microminerais, fitase e Z-score', all: 'Ajustes finos' }, optional: true, go: ['details.settings'],
         do: [
@@ -159,8 +159,8 @@ const en = {
       { title: 'Choose the skin colour', only: 'frango', go: ['.swatches'],
         do: ['Choose No pigmentation if your market does not ask for yellow skin.', 'If it does, choose the colour by its dot: Low, Medium or High, from lightest to strongest.'],
         why: 'Skin colour comes from pigments in the feed (carotenoids). When you choose a colour, the program requires a minimum of yellow and red carotenoid, so the list needs supplements of those pigments.' },
-      { title: 'Choose the yolk colour', only: 'poedeiras', optional: true, go: ['#yolk'],
-        do: ['Leave 0 if your market asks for no particular yolk colour.', 'If it does, enter the minimum colour, from 1 to 14, on the yolk colour scale.'],
+      { title: 'Choose the yolk colour', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
+        do: ['It appears only on the light and semi-heavy laying hen tables.', 'Leave 0 if your market asks for no particular yolk colour.', 'If it does, enter the minimum colour, from 1 to 14, on the yolk colour scale.'],
         why: 'Yolk colour comes from the carotenoids in the feed: the yellow ones from the ingredients (such as corn) and the supplements, and the red one from the supplement. The program uses the equation of the Excel CorGema sheet; for stronger colours the list needs the carotenoid supplements.' },
       { title: { suinos: 'Energy and trace minerals', poedeiras: 'Energy, trace minerals and phytase', frango: 'Trace minerals, phytase and Z-score', all: 'Fine adjustments' }, optional: true, go: ['details.settings'],
         do: [
@@ -272,8 +272,8 @@ const es = {
       { title: 'Elija el color de la piel', only: 'frango', go: ['.swatches'],
         do: ['Elija Sin pigmentar si su mercado no pide piel amarilla.', 'Si la pide, elija el color por el círculo: Baja, Media o Alta, del más claro al más intenso.'],
         why: 'El color de la piel viene de los pigmentos de la ración (carotenoides). Al elegir un color, el programa exige un mínimo de carotenoide amarillo y rojo; por eso la lista necesita suplementos de esos pigmentos.' },
-      { title: 'Elija el color de la yema', only: 'poedeiras', optional: true, go: ['#yolk'],
-        do: ['Deje 0 si su mercado no pide un color de yema.', 'Si lo pide, escriba el color mínimo, de 1 a 14, en la escala de color de yema.'],
+      { title: 'Elija el color de la yema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
+        do: ['Aparece solo en las tablas de ponedoras livianas y semipesadas.', 'Deje 0 si su mercado no pide un color de yema.', 'Si lo pide, escriba el color mínimo, de 1 a 14, en la escala de color de yema.'],
         why: 'El color de la yema viene de los carotenoides de la ración: los amarillos de los ingredientes (como el maíz) y de los suplementos, y el rojo del suplemento. El programa usa la ecuación de la hoja CorGema del Excel; para colores más fuertes, la lista necesita los suplementos de carotenoides.' },
       { title: { suinos: 'Energía y microminerales', poedeiras: 'Energía, microminerales y fitasa', frango: 'Microminerales, fitasa y Z-score', all: 'Ajustes finos' }, optional: true, go: ['details.settings'],
         do: [

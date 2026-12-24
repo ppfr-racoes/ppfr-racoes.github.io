@@ -295,6 +295,9 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   const e = new Poedeiras(pj, null); e.useEnergy('galinhas');
   for (let r = 47; r <= 155; r++) if (!same(e.book.get('Ingredientes', 'H' + r), pj.sheets.Ingredientes['H' + r]?.[1])) { b3.push('energy paste row ' + r); break; }
   const d = { s: 'BC', ...PO.encode(pbase) }, back = PO.decode(JSON.parse(JSON.stringify(d)));
+  // yolk colour only on the laying hen tables: pullets, breeders, quails and cockerels ignore it
+  for (const set of ['M', 'BU', 'CG', 'CU']) { const { p } = run(pj, highs, { ...pbase, set, yolk: 10 }); if (Number(p.book.get('Formular', 'I94')) !== 0 || PO.hasYolk(set)) b3.push(`yolk on ${set}`); }
+  if (!['AC', 'AU', 'BC', 'BL'].every(PO.hasYolk)) b3.push('yolk missing on a laying hen table');
   if (!back || back.maxIntake !== pbase.maxIntake || back.yolk !== pbase.yolk || back.energy !== pbase.energy) b3.push('link round trip');
   if (PO.decode({ ...d, k: 15 }) || PO.decode({ ...d, p: 7000 }) || PO.decode({ ...d, x: -1 })) b3.push('link accepts a bad setting');
   report('hens: phytase, yolk colour, energy, links', !b3.length, `no phytase level on a 61-point grid is cheaper; yolk 0–14 met, cost rises with it; EMGalinhas = saved; links checked${b3.length ? '; ' + b3.slice(0, 5).join(', ') : ''}`);

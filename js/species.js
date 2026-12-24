@@ -1,15 +1,15 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224m';
-import { Frango } from '../engine/frango.js?v=20261224m';
-import { Lucro } from '../engine/lucro.js?v=20261224m';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224m';
-import { colNum, colStr } from '../engine/xl.js?v=20261224m';
-import * as SW from './sets.js?v=20261224m';
-import * as SHEET_SW from './sheet.js?v=20261224m';
-import * as SHEET_FR from './sheet-frango.js?v=20261224m';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224m';
+import { PPFR } from '../engine/ppfr.js?v=20261224n';
+import { Frango } from '../engine/frango.js?v=20261224n';
+import { Lucro } from '../engine/lucro.js?v=20261224n';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224n';
+import { colNum, colStr } from '../engine/xl.js?v=20261224n';
+import * as SW from './sets.js?v=20261224n';
+import * as SHEET_SW from './sheet.js?v=20261224n';
+import * as SHEET_FR from './sheet-frango.js?v=20261224n';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224n';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -216,6 +216,7 @@ const PO_FAMS = [
 const PO_GROUPS = PO_FAMS.flatMap(([f, a, b, c, d]) => [{ id: f + '_d', fam: f, cols: span(a, b) }, { id: f + '_p', fam: f, cols: span(c, d) }]);
 const PO_MINERALS = ['DV60', 'DV61', 'DV62', 'DV63', 'DV64']; // Nutrientes: Cu, Fe, Mn, Se, Zn (1 inorganic, 2 organic)
 const poGroupOf = (col) => PO_GROUPS.find((g) => g.cols.includes(col));
+const PO_YOLK = new Set(['la', 'lp', 'lt', 'sa', 'sp', 'st']); // yolk colour: laying hens only (not pullets, breeders, quails or cockerels)
 const poDaily = (col) => poGroupOf(col).id.endsWith('_d');
 const poIntake = (json, col) => Object.values(json.macros).find((m) => m.col === col)?.intake; // the K7 each button writes
 const dec = (s, locale) => Number(s).toLocaleString(locale); // header figures are written with a decimal point
@@ -271,7 +272,7 @@ const poedeiras = {
   chartRows: [[4, 12], [13, 26], [27, 39], [40, 56], [57, 70], [71, 83], [84, 97], [98, 121], [122, 142], [143, 168]], chartOff: 4, chartMaxRow: 4,
   minerals: PO_MINERALS,
   intakeOf: poIntake, intakeRange: [0, 3000], // K7's spin button: 0..3000 g
-  phytases: [5000, 10000], yolkRange: [0, 14], // FP325's spin: 5000 or 10000 FTU/g; C93's spin: 0..14
+  phytases: [5000, 10000], yolkRange: [0, 14], hasYolk: (col) => PO_YOLK.has(poGroupOf(col)?.fam), // FP325's spin: 5000 or 10000 FTU/g; C93's spin: 0..14
   costUnit: (daily, L) => (daily ? L.costPer1000 : L.costPer100), // Formular I1 = K1 × 1000
   defaults(get) {
     return {
@@ -288,7 +289,7 @@ const poedeiras = {
     p.useEnergy(st.energy);
     st.minerals.forEach((v, i) => p.set('Nutrientes', PO_MINERALS[i], v));
     p.set('Ingredientes', 'FP325', st.phytase);
-    p.set('Nutrientes', 'C93', st.yolk); // after the column copy, which leaves C93 blank
+    p.set('Nutrientes', 'C93', PO_YOLK.has(poGroupOf(st.set)?.fam) ? st.yolk : null); // after the column copy, which leaves C93 blank
     p.useIngredients(st.ingredients);
   },
   encode: (st) => ({ e: st.energy === 'aves' ? 1 : 2, p: st.phytase, k: st.yolk, ...(poDaily(st.set) ? { x: st.maxIntake } : {}) }),
