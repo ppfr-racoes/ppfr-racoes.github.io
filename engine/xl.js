@@ -5,7 +5,9 @@ const ERR = (e) => ({ err: e });
 const isErr = (v) => v && typeof v === 'object' && 'err' in v;
 
 const colNum = (s) => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
-const colStr = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - 1 - m) / 26; } return s; };
+const COLS = [];
+const colStr = (n) => COLS[n] ??= colName(n);
+const colName = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - 1 - m) / 26; } return s; };
 const addr = (r, c) => colStr(c) + r;
 function parseAddr(a) { const m = /^\$?([A-Z]+)\$?(\d+)$/.exec(a); return m && { r: +m[2], c: colNum(m[1]) }; }
 
@@ -116,33 +118,52 @@ function cmp(a, b) { // Excel ordering: numbers < text < booleans; empty acts as
 }
 
 // ---------- workbook ----------
+// Parsed formulas and references depend only on their text, so every copy of the workbook shares them.
+const AST = new Map(), REFS = new Map();
 export class Book {
   constructor(json) {
     this.sheets = json.sheets; this.names = json.names;
-    this.inputs = {}; this.cache = new Map(); this.ast = new Map(); this.stack = new Set();
+    this.inputs = {}; this.cache = new Map(); this.stack = new Set();
+    this.readers = new Map(); this.cur = null; // cell -> the cells whose cached value read it
   }
-  set(sheet, a, v) { this.inputs[sheet + '!' + a] = v; this.cache.clear(); }
-  reset() { this.inputs = {}; this.cache.clear(); }
+  // Like Excel: a new value drops the cached values that (directly or not) read this cell, and only those.
+  // Writing or deleting this.inputs directly instead needs clear() afterwards.
+  set(sheet, a, v) { const k = sheet + '!' + a; if (k in this.inputs && Object.is(this.inputs[k], v)) return; this.inputs[k] = v; this.drop(k); }
+  drop(k) {
+    const todo = [k];
+    while (todo.length) {
+      const x = todo.pop(), rs = this.readers.get(x);
+      this.cache.delete(x);
+      if (rs) { this.readers.delete(x); for (const y of rs) todo.push(y); }
+    }
+  }
+  unset(sheet, a) { const k = sheet + '!' + a; if (k in this.inputs) { delete this.inputs[k]; this.drop(k); } }
+  clear() { this.cache.clear(); this.readers.clear(); }
+  reset() { this.inputs = {}; this.clear(); }
   raw(sheet, a) { const k = sheet + '!' + a; if (k in this.inputs) return [this.inputs[k]]; return this.sheets[sheet]?.[a]; }
   get(sheet, a) {
-    a = a.replace(/\$/g, '');
-    const k = sheet + '!' + a;
-    if (this.cache.has(k)) return this.cache.get(k);
+    if (a.includes('$')) a = a.replace(/\$/g, '');
+    const k = sheet + '!' + a, reader = this.cur;
+    if (reader !== null) { const rs = this.readers.get(k); if (rs) rs.add(reader); else this.readers.set(k, new Set([reader])); }
+    const hit = this.cache.get(k);
+    if (hit !== undefined) return hit;
     const cell = this.raw(sheet, a);
     let v = null;
     if (cell) {
       const f = cell[0];
       if (typeof f === 'string' && f.startsWith('=') && f.length > 1) { // a lone '=' is text (frango Ingredientes row 561)
         if (this.stack.has(k)) throw new Error('Circular reference at ' + k);
-        this.stack.add(k);
-        try { v = this.evalAst(this.compile(f), sheet); } finally { this.stack.delete(k); }
-        if (v && v.range) v = this.get(v.sheet, addr(v.r1, v.c1)); // a single-cell reference result
-      } else v = f;
+        this.stack.add(k); this.cur = k;
+        try {
+          v = this.evalAst(this.compile(f), sheet);
+          if (v && v.range) v = this.get(v.sheet, addr(v.r1, v.c1)); // a single-cell reference result
+        } finally { this.stack.delete(k); this.cur = reader; }
+      } else v = f ?? null;
     }
     this.cache.set(k, v);
     return v;
   }
-  compile(f) { let a = this.ast.get(f); if (!a) { a = parse(tokenize(f.slice(1))); this.ast.set(f, a); } return a; }
+  compile(f) { let a = AST.get(f); if (!a) { a = parse(tokenize(f.slice(1))); AST.set(f, a); } return a; }
   resolveName(n, sheet) {
     const d = this.names[n]; if (!d) return ERR('#NAME?');
     const target = d[sheet] ?? d['']; if (target === undefined) return ERR('#NAME?');
@@ -150,8 +171,13 @@ export class Book {
     return this.rangeOf(tk.sheet || sheet, tk.v);
   }
   rangeOf(sheet, a) {
-    const [x, y] = a.split(':'); const p = parseAddr(x), q = y ? parseAddr(y) : p;
-    return { range: true, sheet, r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c) };
+    const k = sheet + '!' + a; let v = REFS.get(k);
+    if (!v) {
+      const [x, y] = a.split(':'), p = parseAddr(x), q = y ? parseAddr(y) : p;
+      v = Object.freeze({ range: true, sheet, r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c) });
+      REFS.set(k, v);
+    }
+    return v;
   }
   values(v) { // flatten a range into its cell values
     if (!(v && v.range)) return [v];

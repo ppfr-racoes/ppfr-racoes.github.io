@@ -1,4 +1,5 @@
-// Engine checks against Excel. Run: node tests/test_engine.mjs
+// Engine checks against Excel. Run: node tests/test_engine.mjs (everything) or with part numbers, e.g. ... 5 10, to run
+// the slow parts (5, 10, 15) side by side in separate processes.
 // 1. every formula vs the value Excel saved; 2. 24 Excel scenarios (inputs changed, Excel recalculated);
 // 3. the saved Solver case; 4. energy paste; 5. every requirement set solves, judged by the workbook's own formulas;
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
@@ -28,9 +29,10 @@ const same = (a, b) => {
   return String(a ?? '') === String(b ?? '');
 };
 let failed = 0;
+const only = process.argv.slice(2).map(Number), part = (n) => !only.length || only.includes(n);
 const report = (name, ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${msg}`); if (!ok) failed++; };
 
-{ // 1
+if (part(1)) { // 1
   const book = new Book(json); let n = 0, bad = 0;
   for (const [s, cells] of Object.entries(json.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
     if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
@@ -38,7 +40,7 @@ const report = (name, ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}
   }
   report('formulas', bad === 0, `${n} formulas, ${bad} mismatches`);
 }
-{ // 2
+if (part(2)) { // 2
   const book = new Book(json), scen = JSON.parse(read('./fixtures/scenarios.json')), excel = JSON.parse(gunzipSync(read('./fixtures/excel_results.json.gz')));
   let n = 0, bad = 0;
   scen.forEach((s, k) => {
@@ -51,19 +53,19 @@ const report = (name, ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}
   report('excel scenarios', bad === 0, `${scen.length} scenarios, ${n} results, ${bad} mismatches`);
 }
 const highs = await loadHighs();
-{ // 3
+if (part(3)) { // 3
   const p = new PPFR(fresh(), highs), s = p.solve();
   const xlE = Array.from({ length: 30 }, (_, i) => json.sheets.Formular['E' + (8 + i)][0]);
   const d = Math.max(...s.E.map((e, i) => Math.abs(e - xlE[i])));
   report('saved Solver case', s.status === 'Optimal' && s.check.length === 0 && d < 0.01,
     `cost ${s.cost.toFixed(8)} vs Excel ${json.sheets.Formular.K1[1].toFixed(8)}, max amount diff ${d.toFixed(4)} g of 6000, violations ${s.check.length}`);
 }
-{ // 4
+if (part(4)) { // 4
   const p = new PPFR(fresh(), null); p.useEnergy('porcas'); let bad = 0;
   for (let r = 49; r <= 348; r++) for (const c of ['H', 'BG', 'BH']) if (!same(p.book.get('Ingredientes', c + r), json.sheets.Ingredientes[c + r]?.[0] ?? null)) bad++;
   report('energy paste (sows) = saved workbook', bad === 0, `900 cells, ${bad} mismatches`);
 }
-{ // 5
+if (part(5)) { // 5
   const rows = [];
   for (let c = colNum('G'); c <= colNum('BS'); c++) for (const energy of ['suinos', 'porcas']) {
     const col = colStr(c), p = new PPFR(fresh(), highs);
@@ -77,13 +79,13 @@ const highs = await loadHighs();
   const inf = rows.filter((r) => r.status !== 'Optimal').map((r) => r.col + '/' + r.energy);
   if (inf.length) console.log('     infeasible with these ingredients:', inf.join(' '));
 }
-{ // 6
+if (part(6)) { // 6
   const p = new PPFR(fresh(), highs);
   p.useIngredients([{ index: 56, cost: 0.5, min: 0, max: 10000 }, { index: 81, cost: 1.1, min: 0, max: 10000 }]); // corn + soybean meal only
   const s = p.solve(), d = s.status !== 'Optimal' && p.diagnose(s.model);
   report('infeasible case is diagnosed', !!d && d.rows?.length > 0, d ? `${d.rows?.length} constraints cannot be met (Formular rows ${d.rows?.slice(0, 8).join(', ')}…)` : s.status);
 }
-{ // 7: a stricter requirement never makes the minimised cost lower; each entering price is checked one search tolerance either side
+if (part(7)) { // 7: a stricter requirement never makes the minimised cost lower; each entering price is checked one search tolerance either side
   const b = new PPFR(json, null).book, ings = [];
   for (let r = 5; r <= 34; r++) { const index = b.get('Ingredientes', 'B' + r); if (index > 1) ings.push({ index, cost: b.get('Ingredientes', 'C' + r), min: b.get('Ingredientes', 'D' + r) ?? 0, max: b.get('Ingredientes', 'E' + r) ?? 10000 }); }
   const calc = Object.fromEntries(Object.entries(CALCS).map(([col, c]) => [col, Object.fromEntries(c.fields.map((f) => [f.id, b.get(c.sheet, f.cell)]))]));
@@ -115,7 +117,7 @@ const highs = await loadHighs();
 
 // ---------- broilers ----------
 const fjson = JSON.parse(read('../engine/frango.json')), FR = SPECIES.frango;
-{ // 8
+if (part(8)) { // 8
   const book = new Book(fjson); let n = 0, bad = 0;
   for (const [s, cells] of Object.entries(fjson.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
     if (typeof f !== 'string' || !f.startsWith('=') || f.length < 2 || /NOW\(\)/.test(f)) continue;
@@ -127,13 +129,13 @@ const fb = new Frango(fjson, null).book, fget = (s, a) => fb.get(s, a), fings = 
 for (let r = 5; r <= 34; r++) { const index = fget('Ingredientes', 'B' + r); if (index > 1) fings.push({ index, cost: fget('Ingredientes', 'C' + r), min: fget('Ingredientes', 'D' + r) ?? 0, max: fget('Ingredientes', 'E' + r) ?? 100 }); }
 const fcalc = Object.fromEntries(Object.entries(FR.CALCS).map(([col, c]) => [col, Object.fromEntries(c.fields.map((f) => [f.id, fget(c.sheet, f.cell)]))]));
 const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients: fings, ...FR.defaults(fget), batch: 1000 };
-{ // 9: the app's defaults, formulated, against the amounts and cost Excel's Solver saved in the workbook
+if (part(9)) { // 9: the app's defaults, formulated, against the amounts and cost Excel's Solver saved in the workbook
   const r = run(fjson, highs, fbase), xl = Array.from({ length: 30 }, (_, i) => fjson.sheets.Formular['E' + (8 + i)][1]);
   const d = Math.max(...r.s.E.map((e, i) => Math.abs(e - xl[i]))), c = costOf(r, fbase), want = fjson.sheets.Formular.K1[1];
   report('broilers: saved Solver case', r.s.status === 'Optimal' && Math.abs(c - want) <= 1e-6 * want && d < 1e-5 && !r.s.check.length,
     `cost ${c.toFixed(8)} vs Excel ${want.toFixed(8)}, max amount diff ${d.toExponential(1)} %, phytase ${r.s.ftu.toFixed(2)} FTU/kg, violations ${r.s.check.length}`);
 }
-{ // 10
+if (part(10)) { // 10
   let ok = 0; const bad = [];
   for (const g of FR.GROUPS) for (const set of g.cols) {
     const s = run(fjson, highs, { ...fbase, set }).s;
@@ -141,7 +143,7 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   }
   report('broilers: all sets with the saved ingredients', !bad.length, `${ok} optimal with no violations${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
-{ // 11: as 7, on the saved set
+if (part(11)) { // 11: as 7, on the saved set
   const st = fbase, r = run(fjson, highs, st), c0 = costOf(r, st), g = (c, fr) => Number(r.p.book.get('Formular', c + fr)) || 0;
   const near = (a, c) => Math.abs(a - c) <= 1e-6 * Math.max(1, Math.abs(c));
   let rows = 0, prices = 0, nevers = 0; const bad = [];
@@ -162,7 +164,7 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   });
   report('broilers: costs tab re-solves', bad.length === 0, `${rows} stricter requirements, ${prices} entering prices, ${nevers} never enter; ${bad.length} wrong ${bad.slice(0, 3).join('; ')}`);
 }
-{ // 12: CorPele's lookup (rows 3 and 4 of its table, by colour and pigment band) becomes the yellow and red minimums
+if (part(12)) { // 12: CorPele's lookup (rows 3 and 4 of its table, by colour and pigment band) becomes the yellow and red minimums
   const bad = []; let n = 0;
   for (const skin of FR.skins) {
     const st = { ...fbase, skin }, r = run(fjson, highs, st), g = (a) => Number(r.p.book.get('Formular', a));
@@ -174,7 +176,7 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   }
   report('broilers: skin colour', !bad.length, `${n} colours, minimums from the CorPele table and met${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
-{ // 13: what users add, as the workbooks allow: empty library rows and the spare nutrient rows
+if (part(13)) { // 13: what users add, as the workbooks allow: empty library rows and the spare nutrient rows
   const bad = [];
   for (const [S, jj] of [[SPECIES.suinos, json], [FR, fjson]]) {
     const b = new S.Engine(jj, null).book, get = (sh, a) => b.get(sh, a), F = jj.sheets.Formular, I = jj.sheets.Ingredientes;
@@ -217,7 +219,7 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
 
 // 14. Broilers, maximum profit (engine/lucro.js over frango.json): Guevara's growth formulas against the profit workbook's
 // own cached values, the solve against a dense search of the energy, and the share-link settings.
-{
+if (part(14)) {
   const { Lucro, withProfit } = await import('../engine/lucro.js');
   const LU = SPECIES.lucro, patch = JSON.parse(read('../engine/lucro.json'));
   const lj = withProfit(JSON.parse(read('../engine/frango.json')), patch), bad = [];
@@ -245,7 +247,7 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   report('maximum profit', !bad.length, `growth formulas = Excel, profit = P7, no grid energy beats the optimum, links checked${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
 // 15. Laying hens and quails (engine/poedeiras.json, PPFRPoedeirasgramas2024.xlsm).
-{
+if (part(15)) {
   const pj = JSON.parse(read('../engine/poedeiras.json')), PO = SPECIES.poedeiras, bad = [];
   const book = new Book(pj); let n = 0, nb = 0, refs = 0;
   for (const [s, cells] of Object.entries(pj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {

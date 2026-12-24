@@ -1,5 +1,5 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224o';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -20,12 +20,12 @@ export class PPFR {
   // The pasted values are taken with no phytase effect (FTU = 0): the saved workbook's H for the phytase rows 333/335/344 matches that.
   useEnergy(kind) {
     const [h, bg, bh] = kind === 'suinos' ? ['FY', 'FZ', 'GA'] : ['GB', 'GC', 'GD'];
-    const k = 'Ingredientes!K751', had = k in this.book.inputs, prev = this.book.inputs[k];
+    const had = 'Ingredientes!K751' in this.book.inputs, prev = this.book.inputs['Ingredientes!K751'];
     this.book.set('Ingredientes', 'K751', 0);
     const vals = [];
     for (let r = 49; r <= 348; r++) for (const [to, from] of [['H', h], ['BG', bg], ['BH', bh]]) vals.push([to + r, this.book.get('Ingredientes', from + r)]);
-    if (had) this.book.inputs[k] = prev; else delete this.book.inputs[k];
-    for (const [a, v] of vals) this.book.inputs['Ingredientes!' + a] = v;
+    if (had) this.book.set('Ingredientes', 'K751', prev); else this.book.unset('Ingredientes', 'K751');
+    for (const [a, v] of vals) this.book.set('Ingredientes', a, v);
     this.book.set('Ingredientes', 'FY1', kind === 'suinos' ? 1 : 2);
   }
   set(sheet, cell, v) { this.book.set(sheet, cell, v); }
@@ -59,7 +59,7 @@ export class PPFR {
   affineInJ8(col, r) { // I_r or K_r = a + b*J8 (their formulas multiply Nutrientes values by $J$8 or not)
     this.book.set(F, 'J8', 0); const a = this.num(F, col + r);
     this.book.set(F, 'J8', 1000); const b = (this.num(F, col + r) - a) / 1000;
-    delete this.book.inputs[F + '!J8']; this.book.cache.clear();
+    this.book.unset(F, 'J8');
     return { a, b };
   }
   // Linear row  coef·E  (>= or <=)  rhs  for "J_r vs I_r/K_r". With fixed = false it is exact where J8 cancels and
@@ -120,7 +120,7 @@ export class PPFR {
     for (let it = 0; it < maxIter; it++) {
       ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));
       // first pass starts with no phytase effect: FTU = J78*1000/J8 is 0/0 while every amount is 0
-      if (it === 0) this.book.set('Ingredientes', 'K751', 0); else if (it === 1) { delete this.book.inputs['Ingredientes!K751']; this.book.cache.clear(); }
+      if (it === 0) this.book.set('Ingredientes', 'K751', 0); else if (it === 1) this.book.unset('Ingredientes', 'K751');
       this._parts = null;
       model = this.buildLP(J8g);
       res = this.highs.solve(this.lpText(model), { output_flag: false });

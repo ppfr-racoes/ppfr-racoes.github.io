@@ -8,9 +8,10 @@ Versão web do PPFR (Programa Prático para Formulação de Ração), do Prof. M
 - `js/mine.js`: ingredientes e nutrientes acrescentados pelo usuário, como o Excel permite: ingredientes nas linhas vazias da biblioteca (suínos 349–748, frango 349–554) e nutrientes nas linhas reservadas (suínos Nutrientes 162–166, mínimo e máximo; frango 87–90 e 103–105, só mínimo, como no Solver). Nada do que existe muda. Ficam no navegador, e vão junto nas fórmulas salvas, no link e em arquivo. Conferido contra o Excel digitando as mesmas linhas: 62 cenários, resultados idênticos.
 - `js/guide.js`: o passo a passo “Como usar” (PT, EN e ES), para quem formula pela primeira vez; cada passo diz o que fazer e por quê, e o botão “Mostrar na tela” aponta a parte do site. `tests/test_guide.mjs` confere que as três línguas têm os mesmos passos.
 - `js/run.js` faz uma formulação a partir das escolhas do app e as contas da aba Custos (cada número é uma nova formulação).
+- `js/solver-worker.js` (chamado por `js/solver.js`) lê a planilha Google e faz todas as contas em segundo plano, para a tela nunca travar. O motor recalcula só as células que dependem do valor alterado, como o Excel.
 - Salvar fórmula e copiar link não enviam nada a servidor: as fórmulas ficam no navegador e o link leva os dados no próprio endereço (depois do `#`).
 - Os dados são lidos ao vivo das planilhas Google do autor (suínos em `js/sheet.js`, frango em `js/sheet-frango.js`, poedeiras em `js/sheet-poedeiras.js`). Se elas não abrirem, o app usa a cópia embutida do Excel. Só as células com números são lidas; as fórmulas são sempre as do Excel. `tests/test_sheet.mjs`, `tests/test_sheet_frango.mjs` e `tests/test_sheet_poedeiras.mjs` conferem que cada valor da planilha é igual ao do Excel.
-- Testes contra o Excel: `node tests/test_engine.mjs`, `node tests/test_sheet.mjs`, `node tests/test_sheet_frango.mjs` e `node tests/test_sheet_poedeiras.mjs`. O guia: `node tests/test_guide.mjs`.
+- Testes contra o Excel: `node tests/test_engine.mjs` (ou só algumas partes, ex.: `node tests/test_engine.mjs 5 10`), `node tests/test_sheet.mjs`, `node tests/test_sheet_frango.mjs` e `node tests/test_sheet_poedeiras.mjs`. O guia: `node tests/test_guide.mjs`.
 - Fonte Archivo (Omnibus-Type), licença SIL Open Font License.
 
 Versão web: Victor Ulian.

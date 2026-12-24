@@ -21,6 +21,8 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 400 15px/1.45 var(--font); font-variant-numeric: tabular-nums; }
 ::selection { background: var(--yellow); color: var(--ink); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+html { -webkit-tap-highlight-color: transparent; } /* no grey box over what is tapped: buttons and tags have their own pressed state */
+a.pick-go:active { transform: scale(.96); }
 * { scrollbar-width: thin; scrollbar-color: #BEC3BC transparent; }
 h2 { margin: 0 0 14px; font: 800 19px/1.1 var(--font); font-stretch: 72%; letter-spacing: .02em; text-transform: uppercase; }
 small { font-size: .82em; color: var(--ink-3); font-weight: 500; }
@@ -48,10 +50,10 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 
 /* animal switch: one tab per animal, then that animal's programs as a quieter second row */
 .species { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; flex: none; }
-.sp-animals { display: flex; gap: 4px; padding: 3px; border-radius: calc(var(--r) + 3px); background: rgba(22,23,26,.1); }
+.sp-animals { display: flex; gap: 4px; }
 .sp-animals a { padding: 6px 11px; border-radius: var(--r); font: 700 13.5px/1 var(--font); text-decoration: none; color: #3A3418; white-space: nowrap;
   transition: background-color .15s var(--ease), color .15s var(--ease); }
-.sp-animals a:hover { background: rgba(22,23,26,.08); color: var(--ink); }
+.sp-animals a:not([aria-current]):hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .sp-animals a[aria-current] { background: var(--ink); color: var(--yellow); }
 .sp-progs { display: flex; gap: 16px; }
 .sp-progs a { padding: 7px 0 5px; border-bottom: 2px solid transparent; font: 600 13.5px/1 var(--font); text-decoration: none; color: #4A4220; white-space: nowrap;
@@ -74,11 +76,10 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 @media (min-width: 640px) { .pick-list { grid-template-columns: repeat(min(var(--n), 2), 1fr); max-width: calc(min(var(--n), 2) * 420px); } }
 @media (min-width: 1100px) { .pick-list { grid-template-columns: repeat(var(--n), 1fr); max-width: calc(var(--n) * 420px); } }
 .pick-card { --c: var(--yellow); --i: var(--ink); position: relative; display: block; min-height: 220px; color: var(--i); text-decoration: none;
-  filter: drop-shadow(0 7px 12px rgba(22,23,26,.18)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); transform-origin: 50% 8%;
-  transition: transform .45s var(--ease), filter .45s var(--ease); }
-.pick-card:hover { transform: rotate(-2.2deg) translateY(-2px); filter: drop-shadow(0 14px 18px rgba(22,23,26,.2)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); }
+  transform-origin: 50% 8%; transition: transform .45s var(--ease); }
+@media (hover: hover) { .pick-card:hover { transform: rotate(-2.2deg) translateY(-2px); } }
 .pick-card:active { transform: rotate(-1deg) scale(.985); transition-duration: .12s; }
-.pick-card:focus-visible { outline: none; } .pick-card:focus-visible .tag-shape path:first-child { stroke: var(--ink); stroke-width: 5; }
+.pick-card:focus-visible { outline: none; } .pick-card:focus-visible .face { stroke: var(--ink); stroke-width: 5; }
 .pick-list li { display: flex; } .pick-list .pick-card { flex: 1; display: flex; } /* equal heights in a row */
 /* In the flow (not absolute) so a longer name makes the tag taller instead of spilling out: the shape stretches (preserveAspectRatio none). */
 .pick-ink { position: relative; flex: 1; padding: calc(16.7% + 34px) 10% 7%; display: flex; flex-direction: column; gap: 10px; }
@@ -202,11 +203,12 @@ button.link:hover { color: var(--ink); }
 /* ---------- results ---------- */
 .results { position: relative; min-height: 420px; }
 .result-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: clamp(18px, 2.4vw, 34px); margin-bottom: 22px; }
-.tag { --c: var(--yellow); --i: var(--ink); position: relative; margin: 0; width: clamp(250px, 24vw, 340px); aspect-ratio: 360 / 240; flex: none; color: var(--i);
-  filter: drop-shadow(0 7px 12px rgba(22,23,26,.2)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); transform-origin: 50% 8%; }
+.tag { --c: var(--yellow); --i: var(--ink); position: relative; margin: 0; width: clamp(250px, 24vw, 340px); aspect-ratio: 360 / 240; flex: none; color: var(--i); transform-origin: 50% 8%; }
 .tag--orange { --c: var(--orange); } .tag--green { --c: var(--green); } .tag--pink { --c: var(--pink); }
 .tag--blue { --c: var(--blue); --i: #fff; } .tag--purple { --c: var(--purple); --i: #fff; } .tag--yellow { --c: var(--yellow); }
-.tag-shape { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--c); }
+.tag-shape { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--c); overflow: visible; }
+/* The shadow is drawn, not a CSS filter: Safari shows a pale box around a filtered element while it turns, and redraws it every frame. */
+.shade { fill: #16171A; opacity: .16; transform: translateY(5px); }
 .tag-shape .rim { stroke: rgba(0,0,0,.12); stroke-width: 2; }
 .tag-shape .stud { fill: rgba(0,0,0,.2); } .tag-shape .stud-core { fill: var(--c); stroke: rgba(0,0,0,.28); stroke-width: 2; }
 .tag-ink { position: absolute; inset: 17% 7% 6%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1; }
@@ -215,7 +217,7 @@ button.link:hover { color: var(--ink); }
 .tag-unit { font: 600 12.5px/1.2 var(--font); opacity: .86; }
 .tag.is-applied { animation: apply .62s var(--ease) both; }
 @keyframes apply {
-  0% { transform: translateY(-14px) rotate(-7deg) scale(1.05); filter: drop-shadow(0 18px 18px rgba(22,23,26,.14)); }
+  0% { transform: translateY(-14px) rotate(-7deg) scale(1.05); }
   55% { transform: translateY(1px) rotate(1deg) scale(.995); }
   100% { transform: none; }
 }
@@ -427,7 +429,7 @@ button.link.danger:hover { color: var(--bad); }
   [role="tabpanel"] { display: block !important; margin-bottom: 14px; break-inside: auto; }
   [role="tabpanel"][hidden] { display: block !important; }
   .data thead th { position: static; }
-  .tag { filter: none; animation: none; width: 230px; }
+  .tag { filter: none; animation: none; width: 230px; } .shade { display: none; }
   .tag-shape { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-only { display: block; font-size: 9.5pt; color: #333; }
   .credits { border-top: 1px solid #999; padding: 10px 0 0; font-size: 8.5pt; }

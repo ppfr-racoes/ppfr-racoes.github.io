@@ -1,11 +1,11 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224o';
-import { applyToBook } from './sheet.js?v=20261224o';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224o';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224o';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224o';
-import * as MINE from './mine.js?v=20261224o';
-import { guide } from './guide.js?v=20261224o';
-import { withProfit } from '../engine/lucro.js?v=20261224o';
+import { startSolver, call } from './solver.js?v=20261224p';
+import { applyToBook } from './sheet.js?v=20261224p';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224p';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224p';
+import { guessPrice, costOf } from './run.js?v=20261224p';
+import * as MINE from './mine.js?v=20261224p';
+import { guide } from './guide.js?v=20261224p';
+import { withProfit } from '../engine/lucro.js?v=20261224p';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -14,7 +14,8 @@ const LANG = 'ppfr-lang';
 
 // SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro or ?a=poedeiras; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
-let json, highs, book, state, last = null, stale = true, lang;
+let json, book, state, last = null, stale = true, lang;
+let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
 let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
 const t = () => tr(lang, SP?.id);
 // The animals: one tag each on the first screen and one tab each in the top bar. An animal with several programs shows them
@@ -43,7 +44,9 @@ function parseNum(s) {
   const n = Number(s);
   return Number.isFinite(n) ? n : NaN;
 }
-const fmt = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d }) : '');
+const formats = {}; // building a number format is slow and the tables show hundreds of numbers: keep each one
+const fmt = (v, d) => (typeof v === 'number' && Number.isFinite(v)
+  ? (formats[loc() + d] ??= new Intl.NumberFormat(loc(), { minimumFractionDigits: d, maximumFractionDigits: d })).format(v) : '');
 function auto(v) { // table figures: digits by magnitude, like the workbook's display
   if (typeof v !== 'number' || !Number.isFinite(v)) return v == null ? '' : String(v);
   const a = Math.abs(v);
@@ -88,7 +91,7 @@ function loadLang() { // one language for the whole site; older visits kept it i
   return LANGS[l] ? l : navigator.language?.startsWith('es') ? 'es' : navigator.language?.startsWith('en') ? 'en' : 'pt';
 }
 const save = () => { try { localStorage.setItem(SP.store, JSON.stringify(state)); } catch {} };
-function touch() { save(); if (!stale) { stale = true; markStale(); } }
+function touch() { edits++; save(); if (!stale) { stale = true; markStale(); } }
 
 // ---------- formulate ----------
 function validate() {
@@ -98,17 +101,28 @@ function validate() {
   if (miss.length) return t().skinMissing[miss.length === 2 ? 'both' : miss[0]];
   return null;
 }
-function formulate() {
-  const err = validate();
-  if (err) { renderResult({ error: err }); return; }
+async function formulate() { // the solving runs in the worker; the page stays usable meanwhile
+  const run = ++runs, asked = edits, err = validate();
+  if (err) { setBusy(false); renderResult({ error: err }); return; }
   const st = structuredClone(state); // the inputs this result belongs to: saving, sharing and the Costs tab use them
   if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
-  const { p, s } = run(json, highs, st);
-  book = p.book; // the result screens read the workbook in its solved state
-  const out = { s, p, st, set: st.set, daily: isDaily(st.set), total: SP.total(p.book.get.bind(p.book)) };
-  if (s.status !== 'Optimal') out.diag = p.diagnose(s.model);
-  last = out; stale = false;
-  renderResult(out);
+  setBusy(true);
+  try {
+    const { s, diag, inputs, cache } = await call('solve', { st });
+    if (run !== runs) return; // a newer formulation was asked for: its answer is the one to show
+    const p = new SP.Engine(json, null);
+    Object.assign(p.book, { inputs, cache });
+    book = p.book; // the result screens read the workbook in its solved state
+    const out = { s, p, st, diag, set: st.set, daily: isDaily(st.set), total: SP.total(p.book.get.bind(p.book)) };
+    call('stopCosts');
+    last = out; stale = false;
+    renderResult(out);
+    if (edits !== asked) { stale = true; markStale(); } // something was changed while it was formulating
+  } catch (e) {
+    if (run !== runs) return;
+    console.error(e); renderResult({ error: String(e.message || e) });
+  }
+  setBusy(false);
 }
 
 // ---------- share link: the inputs travel in the URL hash, nothing is sent anywhere ----------
@@ -465,8 +479,9 @@ async function importMine(file) {
 }
 
 // ---------- rendering: result column ----------
+const TAG = 'M180 0A30 30 0 0 1 210 30V40H322A38 38 0 0 1 360 78V202A38 38 0 0 1 322 240H38A38 38 0 0 1 0 202V78A38 38 0 0 1 38 40H150V30A30 30 0 0 1 180 0Z';
 function tagSVG() { // a panel ear tag: neck with the stud through its hole, rounded body
-  return `<svg class="tag-shape" viewBox="0 0 360 240" aria-hidden="true" preserveAspectRatio="none"><path fill-rule="evenodd" d="M180 0A30 30 0 0 1 210 30V40H322A38 38 0 0 1 360 78V202A38 38 0 0 1 322 240H38A38 38 0 0 1 0 202V78A38 38 0 0 1 38 40H150V30A30 30 0 0 1 180 0Z"/><path class="rim" fill="none" d="M42 50H318A30 30 0 0 1 348 80V200A30 30 0 0 1 318 228H42A30 30 0 0 1 12 200V80A30 30 0 0 1 42 50Z"/><circle class="stud" cx="180" cy="28" r="15"/><circle class="stud-core" cx="180" cy="28" r="7"/></svg>`;
+  return `<svg class="tag-shape" viewBox="0 0 360 240" aria-hidden="true" preserveAspectRatio="none"><path class="shade" d="${TAG}"/><path class="face" d="${TAG}"/><path class="rim" fill="none" d="M42 50H318A30 30 0 0 1 348 80V200A30 30 0 0 1 318 228H42A30 30 0 0 1 12 200V80A30 30 0 0 1 42 50Z"/><circle class="stud" cx="180" cy="28" r="15"/><circle class="stud-core" cx="180" cy="28" r="7"/></svg>`;
 }
 function constraintRows(p) {
   const m = new Map();
@@ -486,7 +501,7 @@ function renderResult(r) {
   const { s, p, set, daily } = r, fam = familyOf(set);
   const label = setLabel(set, (a) => cell('Nutrientes', a), L, loc());
   const J8 = r.total;
-  const optimal = s.status === 'Optimal', pf = optimal && s.profit; // pf: the profit page's figures (engine/lucro.js)
+  const optimal = s.status === 'Optimal', pf = optimal ? s.profit : undefined; // pf: the profit page's figures (engine/lucro.js)
   const [tagV, tagU] = pf ? [pf.value, L.profitPer1000] : [num(cell('Formular', 'I1')), costUnit(set)];
   const tag = optimal ? `
     <figure class="tag tag--${SP.famTag[fam]}" aria-label="${esc(tagU)}: ${esc(fmt(tagV, 2))}">
@@ -709,17 +724,15 @@ async function computeCosts(r) {
     }
   }
   const outs = st.ingredients.map((x, i) => ({ i, index: x.index, cost: x.cost })).filter(({ i }) => s.E[i] <= 1e-9 && s.model.lo[i] === 0 && s.model.hi[i] > 0);
-  const total = jobs.length + outs.length, base = costOf(r, st), tick = () => new Promise((res) => setTimeout(res));
-  let n = 0;
-  const progress = () => { const el = $('#costs-progress'); if (el && last === r) el.textContent = fill(t().computing, { n: ++n, t: total }); };
-  for (const j of jobs) { progress(); await tick(); if (last !== r) return; const v = stricter(json, highs, st, j.fr, j.side); j.delta = v == null ? null : v - base; }
-  for (const o of outs) {
-    progress();
-    const gen = enteringPrice(json, highs, st, o.i, guessPrice(s, o.i, st));
-    let step;
-    do { await tick(); if (last !== r) return; step = gen.next(); } while (!step.done);
-    o.price = step.value;
-  }
+  const total = jobs.length + outs.length, base = costOf(r, st);
+  const progress = (n) => { const el = $('#costs-progress'); if (el && last === r) el.textContent = fill(t().computing, { n, t: total }); };
+  let done;
+  try {
+    done = await call('costs', { st, base, jobs: jobs.map(({ fr, side }) => ({ fr, side })), outs: outs.map(({ i }) => ({ i, guess: guessPrice(s, i, st) })) }, progress);
+  } catch (e) { console.error(e); r.busy = false; const el = $('#costs-progress'); if (el && last === r) el.textContent = String(e.message || e); return; }
+  if (!done || last !== r) return;
+  jobs.forEach((x, k) => { x.delta = done.deltas[k]; });
+  outs.forEach((x, k) => { x.price = done.prices[k]; });
   jobs.sort((a, b) => (b.delta ?? Infinity) - (a.delta ?? Infinity));
   outs.sort((a, b) => (a.price == null) - (b.price == null) || (b.price ?? 0) / b.cost - (a.price ?? 0) / a.cost);
   r.costs = { base, rows: jobs, out: outs };
@@ -764,13 +777,13 @@ function renderChrome() {
   $('#species').hidden = !SP;
   document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = SP?.unit ?? ''; });
   document.title = SP ? `PPFR ${id2name(L)}: ${L.tagline.toLowerCase()}` : `PPFR: ${L.taglineAll.toLowerCase()}`;
-  if (SP) setBusy(!highs);
+  if (SP) setBusy(working);
 }
 const id2name = (L) => spName(L, SP.id);
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224o" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224p" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -779,10 +792,11 @@ function renderPick() { // the first screen: choose the animal
         : `<li><div class="pick-card tag--${a.color}">${tagSVG()}<div class="pick-ink">${name}<span class="pick-progs">${a.progs.map((p) => `<a class="pick-go" href="?a=${p.id}">${esc(spName(L, p.id))}${arrow}</a>`).join('')}</span></div></div></li>`;
     }).join('')}</ul>`;
 }
-function setBusy(loading, working) {
+function setBusy(on) {
   const b = $('#formulate');
-  b.disabled = loading || working;
-  b.querySelector('span').textContent = loading ? t().loadingSolver : working ? t().formulating : t().formulate;
+  working = on;
+  b.disabled = !ready || working;
+  b.querySelector('span').textContent = !ready ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
@@ -925,12 +939,9 @@ function bind() {
   });
   $('#setup').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!highs) return;
+    if (!ready) return;
     if (!fieldsOk()) { document.querySelector('#animal [aria-invalid="true"]')?.focus(); return; }
-    setBusy(false, true);
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
-    try { formulate(); } catch (err) { console.error(err); renderResult({ error: String(err.message || err) }); }
-    setBusy(false, false);
+    await formulate();
     if (matchMedia('(max-width: 899px)').matches) $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
@@ -947,7 +958,7 @@ function openSaved(id) {
   st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
   Object.assign(state, st, { species: SP.id });
   save(); renderAnimal(); renderIngredients(); touch();
-  if (highs) $('#setup').requestSubmit();
+  if (ready) $('#setup').requestSubmit();
 }
 
 // ---------- start ----------
@@ -967,7 +978,10 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  const getJSON = async (u) => (await fetch(u + '?v=20261224o')).json();
+  startSolver();
+  const loading = call('init', { species: id });
+  loading.catch(() => {}); // reported where it is awaited
+  const getJSON = async (u) => (await fetch(u + '?v=20261224p')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -987,20 +1001,19 @@ async function start() {
     toast(st ? t().fromLink : t().linkBad);
     if (!st) return;
     Object.assign(state, st); save(); renderAnimal(); renderIngredients(); touch();
-    if (highs) $('#setup').requestSubmit();
+    if (ready) $('#setup').requestSubmit();
   });
-  // The species' Google Sheet (the author's data), read silently over the embedded Excel copy.
-  const sheet = Promise.race([SP.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
-    .then((d) => { const ch = applyToBook(json, SP.sheet.mapToWorkbook(d)); if (ch.length) console.info('Sheet values that differ from the Excel copy:', ch); })
-    .catch((err) => { console.warn('Google Sheet not read, using the embedded Excel copy:', err); });
-  const solver = loadHighs().then((h) => { highs = h; });
-  await Promise.allSettled([sheet, solver]);
+  // The worker reads the species' Google Sheet (the author's data) over the embedded Excel copy and says which cells differ.
+  try {
+    const { changed } = await loading;
+    if (changed.length) { console.info('Sheet values that differ from the Excel copy:', changed); applyToBook(json, changed.map((c) => [c.sheet, c.cell, c.to])); }
+    ready = true;
+  } catch (e) { console.error(e); toast(String(e.message || e)); }
   book = base = new SP.Engine(json, null).book; // names and defaults now come from the sheet
   const moved = MINE.relocate(SP, baseCell, mine); // a row the author has since filled: the user's ingredient moves
   if (moved.size) { state.ingredients.forEach((x) => { x.index = moved.get(x.index) ?? x.index; }); saveMine(); save(); }
   refreshLib();
   renderChrome(); renderAnimal(); renderIngredients(); renderMine();
-  if (highs) { formulate(); stale = false; }
-  setBusy(!highs, false);
+  if (ready) await formulate();
 }
 start();
