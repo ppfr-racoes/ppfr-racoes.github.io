@@ -1,12 +1,15 @@
-// The two workbooks behind the site: PPFR Suínos (v2.0) and PPFR Frango de corte (v3.0, PNL Custo Mínimo).
+// The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
+// layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224k';
-import { Frango } from '../engine/frango.js?v=20261224k';
-import { Lucro } from '../engine/lucro.js?v=20261224k';
-import { colNum, colStr } from '../engine/xl.js?v=20261224k';
-import * as SW from './sets.js?v=20261224k';
-import * as SHEET_SW from './sheet.js?v=20261224k';
-import * as SHEET_FR from './sheet-frango.js?v=20261224k';
+import { PPFR } from '../engine/ppfr.js?v=20261224l';
+import { Frango } from '../engine/frango.js?v=20261224l';
+import { Lucro } from '../engine/lucro.js?v=20261224l';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224l';
+import { colNum, colStr } from '../engine/xl.js?v=20261224l';
+import * as SW from './sets.js?v=20261224l';
+import * as SHEET_SW from './sheet.js?v=20261224l';
+import * as SHEET_FR from './sheet-frango.js?v=20261224l';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224l';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -202,5 +205,99 @@ const lucro = {
     return { ...b, profit: { price, age, lot, feed, weight, energy } };
   },
 };
-export const SPECIES = { suinos, frango, lucro };
+// ---------- laying hens, pullets, broiler breeders, cockerels and quails ----------
+// Botao1..Botao89 copy one of these Nutrientes columns; each family has a g/bird/day set and a "Base 100" (% of the diet) set.
+// Columns CX..DR ("Recommended nutritional levels", Botao90..110) are empty slots in the workbook and are not offered.
+const PO_FAMS = [
+  ['fl', 'M', 'P', 'Q', 'T'], ['fs', 'U', 'X', 'Y', 'AB'], ['la', 'AC', 'AE', 'AF', 'AH'], ['lp', 'AI', 'AK', 'AL', 'AN'], ['lt', 'AO', 'AQ', 'AR', 'AT'],
+  ['sa', 'AU', 'AW', 'AX', 'AZ'], ['sp', 'BA', 'BC', 'BD', 'BF'], ['st', 'BG', 'BI', 'BJ', 'BL'], ['mr', 'BM', 'BP', 'BQ', 'BT'], ['mp', 'BU', 'BW', 'BX', 'BZ'],
+  ['mt', 'CA', 'CC', 'CD', 'CF'], ['cj', 'CG', 'CH', 'CI', 'CJ'], ['cp', 'CK', 'CL', 'CM', 'CN'], ['ce', 'CO', 'CQ', 'CR', 'CT'], ['ga', 'CU', 'CU', 'CV', 'CW'],
+];
+const PO_GROUPS = PO_FAMS.flatMap(([f, a, b, c, d]) => [{ id: f + '_d', fam: f, cols: span(a, b) }, { id: f + '_p', fam: f, cols: span(c, d) }]);
+const PO_MINERALS = ['DV60', 'DV61', 'DV62', 'DV63', 'DV64']; // Nutrientes: Cu, Fe, Mn, Se, Zn (1 inorganic, 2 organic)
+const poGroupOf = (col) => PO_GROUPS.find((g) => g.cols.includes(col));
+const poDaily = (col) => poGroupOf(col).id.endsWith('_d');
+const poIntake = (json, col) => Object.values(json.macros).find((m) => m.col === col)?.intake; // the K7 each button writes
+const dec = (s, locale) => Number(s).toLocaleString(locale); // header figures are written with a decimal point
+// Header text, Nutrientes row 4: "Phase Starter; Age (Week) 1-4; Average Weight kg 0.114; …", "Laying Rate, % 99 to 90; …".
+function poLabel(col, get, t, locale) {
+  const h = trim(get(col + 4)).replace(/\s+/g, ' '), parts = [];
+  const rate = /Laying Rate, % ([^;]+)/.exec(h)?.[1].trim();
+  if (rate) parts.push(t.layRate.replace('{v}', rate.replace(/\s*(to|-)\s*/, '–').replace(/^<\s*/, '< ') + '%'));
+  const wk = /Age \(Week\) (\d+)-(\d+)/.exec(h), dd = /Phase \(days\) [^(]*\((\d+)-(\d+)\)/.exec(h);
+  if (wk) parts.push(`${wk[1]}–${wk[2]} ${t.weeks}`);
+  if (dd) parts.push(`${dd[1]}–${dd[2]} ${t.days}`);
+  const kg = /Average Weight kg ([\d.]+)/.exec(h)?.[1], g = /Body Weight,? g,? ([\d.]+)(?: – ([\d.]+))?/.exec(h);
+  if (kg) parts.push(`${Number(kg).toLocaleString(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} kg`);
+  else if (g) parts.push(`${dec(g[1], locale)}${g[2] ? '–' + dec(g[2], locale) : ''} g`);
+  const egg = /Egg Mass,? g\/day,? ([\d.]+)/.exec(h)?.[1];
+  if (egg) parts.push(t.eggMass.replace('{v}', dec(egg, locale)));
+  const me = /ME Requirement\. kcal\/day (\d+)/.exec(h)?.[1];
+  if (me) parts.push(`${dec(me, locale)} kcal/${t.dayShort}`);
+  if (!parts.length) { const i = /Intake\. g\/day -? ?([\d.]+)/.exec(h)?.[1]; if (i) parts.push(`${dec(i, locale)} g/${t.dayShort}`); }
+  return parts.join(' · ');
+}
+const poedeiras = {
+  id: 'poedeiras', Engine: Poedeiras, book: 'engine/poedeiras.json', sheet: SHEET_PO, hash: 'p',
+  store: 'ppfr-poedeiras-v1', saved: 'ppfr-poedeiras-saved',
+  GROUPS: PO_GROUPS, CALCS: {}, DEFAULT_SET: 'BC', // the column the saved workbook was formulated with (Botao43)
+  groupOf: poGroupOf, familyOf: (col) => poGroupOf(col).fam, isDaily: poDaily, setLabel: poLabel,
+  famTag: { fl: 'green', fs: 'green', mr: 'green', la: 'yellow', lp: 'yellow', lt: 'yellow', sa: 'orange', sp: 'orange', st: 'orange', mp: 'purple', mt: 'purple', cj: 'pink', cp: 'pink', ce: 'pink', ga: 'blue' },
+  source: () => 'Rostagno et al., 2024',
+  unit: 'g', defMax: 1000, priceScale: 1000, // amounts in g (per bird per day, or per 100 g); LP cost per g (Formular X = C / 1000)
+  lib(get) { // drop-down $B$45:$B$546 (index 1 = row 45): the named rows
+    const out = [];
+    for (let i = 2; i <= 502; i++) if (trim(get('Ingredientes', 'B' + (44 + i)))) out.push(i);
+    return out;
+  },
+  ingName(get, index, lang) { // translations 509 rows below (C Spanish, D English), for the library rows up to 339
+    const r = 44 + index, pt = trim(get('Ingredientes', 'B' + r));
+    if (lang === 'pt' || r > 339) return pt;
+    return trim(get('Ingredientes', (lang === 'en' ? 'D' : 'C') + (r + 509))) || pt;
+  },
+  libMax: (get, index) => get('Ingredientes', 'E' + (44 + index)) ?? 1000,
+  // What users may add (js/mine.js): the empty library rows 340..546 and the spare nutrients Nutrientes 167..171
+  // = Formular 168..172, minimum only in the Solver (I168:I172 <= J168:J172).
+  rowOf: (index) => 44 + index, free: [296, 502], nutSlots: [168, 169, 170, 171, 172], nutMax: false,
+  nutName(get, fr, lang) { // Ingredientes rows 1..3 from column KZ: the nutrient names in PT, ES and EN, column = Formular row + 304
+    const pt = trim(get('Formular', 'H' + fr));
+    if (lang === 'pt' || fr === 9) return pt; // row 9 names the energy set chosen, in both languages
+    return trim(get('Ingredientes', colStr(fr + 304) + (lang === 'en' ? 3 : 2))) || pt;
+  },
+  total: (get) => num(get('Formular', 'J8')), // intake: the sum of the amounts
+  nutRows: [8, 172], perKgFeed: true, skipCost: [8],
+  // Gráficos: P = Q / R * 100, Formular row = Gráficos row + 4; row 4 is intake against its maximum. The workbook charts
+  // every range here but 40..56 (dry matter to sulphur), which is shown too.
+  chartRows: [[4, 12], [13, 26], [27, 39], [40, 56], [57, 70], [71, 83], [84, 97], [98, 121], [122, 142], [143, 168]], chartOff: 4, chartMaxRow: 4,
+  minerals: PO_MINERALS,
+  intakeOf: poIntake, intakeRange: [0, 3000], // K7's spin button: 0..3000 g
+  phytases: [5000, 10000], yolkRange: [0, 14], // FP325's spin: 5000 or 10000 FTU/g; C93's spin: 0..14
+  costUnit: (daily, L) => (daily ? L.costPer1000 : L.costPer100), // Formular I1 = K1 × 1000
+  defaults(get) {
+    return {
+      energy: trim(get('Ingredientes', 'H3')) === trim(get('Ingredientes', 'G551')) ? 'aves' : 'galinhas',
+      minerals: PO_MINERALS.map((a) => get('Nutrientes', a)),
+      phytase: get('Ingredientes', 'FP325'),
+      yolk: num(get('Nutrientes', 'C93')),
+      maxIntake: get('Nutrientes', 'K7'),
+    };
+  },
+  configure(p, st) {
+    p.useRequirementColumn(st.set);
+    if (poDaily(st.set)) p.set('Nutrientes', 'K7', st.maxIntake);
+    p.useEnergy(st.energy);
+    st.minerals.forEach((v, i) => p.set('Nutrientes', PO_MINERALS[i], v));
+    p.set('Ingredientes', 'FP325', st.phytase);
+    p.set('Nutrientes', 'C93', st.yolk); // after the column copy, which leaves C93 blank
+    p.useIngredients(st.ingredients);
+  },
+  encode: (st) => ({ e: st.energy === 'aves' ? 1 : 2, p: st.phytase, k: st.yolk, ...(poDaily(st.set) ? { x: st.maxIntake } : {}) }),
+  decode(d) {
+    if (![1, 2].includes(d.e) || !poedeiras.phytases.includes(d.p) || !Number.isInteger(d.k) || !okNum(d.k, ...poedeiras.yolkRange)) return false;
+    const st = { energy: d.e === 1 ? 'aves' : 'galinhas', phytase: d.p, yolk: d.k };
+    if (poGroupOf(d.s) && poDaily(d.s)) { if (!okNum(d.x, ...poedeiras.intakeRange)) return false; st.maxIntake = d.x; }
+    return st;
+  },
+};
+export const SPECIES = { suinos, frango, lucro, poedeiras };
 export { okNum, okCalc, okProfit };

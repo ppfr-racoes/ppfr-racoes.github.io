@@ -1,5 +1,5 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224k';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224l';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -46,12 +46,14 @@ export class PPFR {
     const f = String(this.json.sheets[F]['J' + r]?.[0] ?? '');
     const m = /^=\(?SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:\$?[A-Z]+\$?36\)(.*)$/.exec(f);
     if (m) {
-      const kind = { '': 'sum', '/($J$8/1000)': 'perkg', '*$J$8)/100': 'timesJ8' }[m[2]];
+      const kind = { '': 'sum', ')': 'sum', '/($J$8/1000)': 'perkg', '*$J$8)/100': 'timesJ8' }[m[2]]; // ')': =(SUMPRODUCT(…)) in the hens workbook
       if (!kind) throw new Error(`Unknown J${r} form: ${f}`);
       return { kind, c: ROWS.map((rr) => this.num(F, m[1] + (rr - 1))) };
     }
     const q = /^=IF\(J(\d+)=0,\s*"0",\s*J(\d+)\/J(\d+)\)$/.exec(f.replace(/\s/g, '').replace('IF(J', 'IF(J'));
     if (q && q[1] === q[3]) return { kind: 'ratio', num: +q[2], den: +q[3] };
+    const p = /^=J(\d+)\/J(\d+)$/.exec(f); // the hens workbook writes its ratios plainly
+    if (p) return { kind: 'ratio', num: +p[1], den: +p[2] };
     throw new Error(`Unknown J${r} form: ${f}`);
   }
   affineInJ8(col, r) { // I_r or K_r = a + b*J8 (their formulas multiply Nutrientes values by $J$8 or not)

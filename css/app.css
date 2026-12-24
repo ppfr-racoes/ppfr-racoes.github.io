@@ -64,6 +64,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-help a span { display: inline-block; transition: transform .3s var(--ease); } .pick-help a:hover span { transform: translateX(3px); }
 .pick-lead { margin: 14px 0 0; max-width: 58ch; font-size: clamp(15px, 1.3vw, 17px); color: var(--ink-2); text-wrap: pretty; }
 .pick-list { list-style: none; margin: clamp(30px, 4.5vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(20px, 2.6vw, 32px); }
+/* four tags: one row on wide screens, two by two on tablets (auto-fit would leave the fourth alone) */
+@media (min-width: 640px) and (max-width: 1099px) { .pick-list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .pick-list { grid-template-columns: repeat(4, 1fr); gap: clamp(18px, 1.8vw, 26px); } }
 .pick-card { --c: var(--yellow); --i: var(--ink); position: relative; display: block; min-height: 220px; color: var(--i); text-decoration: none;
   filter: drop-shadow(0 7px 12px rgba(22,23,26,.18)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); transform-origin: 50% 8%;
   transition: transform .45s var(--ease), filter .45s var(--ease); }
@@ -74,6 +77,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 /* In the flow (not absolute) so a longer name makes the tag taller instead of spilling out: the shape stretches (preserveAspectRatio none). */
 .pick-ink { position: relative; flex: 1; padding: calc(16.7% + 34px) 10% 7%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
 .pick-name { font: 880 clamp(38px, 4vw, 56px)/.92 var(--font); font-stretch: 64%; text-transform: uppercase; letter-spacing: -.005em; }
+@media (min-width: 1100px) { .pick-name { font-size: clamp(32px, 2.7vw, 42px); } } /* four across */
 .pick-note { font: 600 14px/1.35 var(--font); max-width: 34ch; opacity: .88; }
 .pick-go { align-self: flex-start; display: inline-flex; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--c); font: 800 14px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; }
 .pick-go span { transition: transform .3s var(--ease); } .pick-card:hover .pick-go span { transform: translateX(3px); }

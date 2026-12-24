@@ -3,6 +3,7 @@
 // 3. the saved Solver case; 4. energy paste; 5. every requirement set solves, judged by the workbook's own formulas;
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
+// Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -13,6 +14,7 @@ import { PPFR } from '../engine/ppfr.js';
 import { run, stricter, enteringPrice, guessPrice, costOf } from '../js/run.js';
 import { CALCS } from '../js/sets.js';
 import { Frango } from '../engine/frango.js';
+import { Poedeiras } from '../engine/poedeiras.js';
 import { SPECIES } from '../js/species.js';
 import * as MINE from '../js/mine.js';
 
@@ -241,5 +243,60 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   if (JSON.stringify(LU.decode(JSON.parse(JSON.stringify(d))).profit) !== JSON.stringify(lst.profit)) bad.push('link round trip');
   if (LU.decode({ ...d, l: { ...lst.profit, age: 13, weight: 2 } }) || LU.decode({ ...d, l: { ...lst.profit, energy: 2000 } })) bad.push('link accepts a bad profit setting');
   report('maximum profit', !bad.length, `growth formulas = Excel, profit = P7, no grid energy beats the optimum, links checked${bad.length ? '; ' + bad.join(', ') : ''}`);
+}
+// 15. Laying hens and quails (engine/poedeiras.json, PPFRPoedeirasgramas2024.xlsm).
+{
+  const pj = JSON.parse(read('../engine/poedeiras.json')), PO = SPECIES.poedeiras, bad = [];
+  const book = new Book(pj); let n = 0, nb = 0, refs = 0;
+  for (const [s, cells] of Object.entries(pj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || f.length < 2 || /NOW\(\)/.test(f)) continue;
+    // Nutrientes K9 has #REF! in the workbook: it and the cells that read it are errors in Excel too
+    let v; try { v = book.get(s, a); } catch { refs++; if (!String(cached).startsWith('#')) nb++; continue; }
+    n++; if (!same(v, cached)) nb++;
+  }
+  report('hens: formulas', nb === 0, `${n} formulas, ${nb} mismatches (${refs} that read the workbook's #REF!, errors in Excel too)`);
+  const pb = new Poedeiras(pj, null).book, pget = (s, a) => pb.get(s, a), pings = [];
+  for (let r = 5; r <= 34; r++) { const index = pget('Ingredientes', 'B' + r); if (index > 1) pings.push({ index, cost: pget('Ingredientes', 'C' + r), min: pget('Ingredientes', 'D' + r) ?? 0, max: pget('Ingredientes', 'E' + r) ?? 1000 }); }
+  const pbase = { species: 'poedeiras', set: PO.DEFAULT_SET, calc: {}, ingredients: pings, ...PO.defaults(pget), batch: 500 };
+  // The saved case: Excel's own solution meets every constraint (judged by the workbook), and the app's is as cheap or cheaper
+  // and meets them too. (Excel's GRG stopped at corn 74 g with sorghum, cheaper per kg, at 0.3 g: not the least cost.)
+  const xl = new Poedeiras(pj, null), xlCost = pj.sheets.Formular.K1[1], r0 = run(pj, highs, pbase), c0 = r0.s.cost;
+  if (xl.check().length) bad.push('Excel saved solution violates ' + xl.check()[0]);
+  if (r0.s.status !== 'Optimal' || r0.s.check.length || c0 > xlCost * (1 + 1e-9)) bad.push(`saved case ${r0.s.status} ${c0} vs Excel ${xlCost}`);
+  report('hens: saved Solver case', !bad.length, `cost ${c0.toFixed(8)} per bird/day vs Excel ${xlCost.toFixed(8)} (${((c0 / xlCost - 1) * 100).toFixed(2)}%), both meet every constraint, phytase ${r0.s.ftu.toFixed(1)} FTU/kg${bad.length ? '; ' + bad.join(', ') : ''}`);
+  // Every set with both energies: optimal ones meet every constraint; only the European quail sets fail with the saved list
+  // (no L-isoleucine, quail premixes at 0 g), and they solve once those are there. Each group's basis matches row 5.
+  const b2 = [], infeas = new Set(); let ok = 0;
+  for (const g of PO.GROUPS) for (const col of g.cols) {
+    if ((pget('Nutrientes', col + 5) === 'kcal or g/bird/day') !== g.id.endsWith('_d')) b2.push(`${col}: basis`);
+    for (const energy of ['galinhas', 'aves']) {
+      const { s } = run(pj, highs, { ...pbase, set: col, energy, maxIntake: PO.intakeOf(pj, col) });
+      if (s.status !== 'Optimal') infeas.add(col); else if (s.check.length) b2.push(`${col} ${energy}: ${s.check[0]}`); else ok++;
+    }
+  }
+  const eu = ['CO', 'CQ', 'CR', 'CS', 'CT'], fixed = pings.map((x) => (x.max === 0 ? { ...x, max: 1000 } : x)).concat([{ index: 273, cost: 20, min: 0, max: 1000 }]);
+  if ([...infeas].join() !== eu.join()) b2.push('infeasible: ' + [...infeas].join());
+  for (const col of eu) { const { s } = run(pj, highs, { ...pbase, set: col, ingredients: fixed, maxIntake: PO.intakeOf(pj, col) }); if (s.status !== 'Optimal' || s.check.length) b2.push(`${col} with isoleucine: ${s.status}`); }
+  report('hens: all 89 sets x 2 energies', !b2.length, `${ok} optimal with no violations; ${eu.join(', ')} need L-isoleucine and the quail premixes, and solve with them${b2.length ? '; ' + b2.slice(0, 5).join(', ') : ''}`);
+  // The phytase level: no level on a dense grid gives a cheaper feed than the one found. Yolk colour: the minimum is met
+  // (the workbook's own CorGema!G85), and a higher minimum never costs less.
+  const b3 = [];
+  for (const set of ['BC', 'M', 'CK', 'BF']) {
+    const st = { ...pbase, set, maxIntake: PO.intakeOf(pj, set) }, { p, s } = run(pj, highs, st), max = p.parts().phy.max;
+    for (let k = 0; k <= 60; k++) { const x = p.doseLP((max * k) / 60); if (x.cost < s.model.cost.reduce((a, c, i) => a + c * s.E[i], 0) - 1e-9 * Math.abs(x.cost)) b3.push(`${set}: phytase ${x.t} cheaper`); }
+  }
+  let prev = 0;
+  for (const yolk of [0, 6, 10, 14]) {
+    const { p, s } = run(pj, highs, { ...pbase, yolk }), J94 = Number(p.book.get('Formular', 'J94'));
+    if (s.status !== 'Optimal' || s.check.length || J94 < yolk - 1e-7) b3.push(`yolk ${yolk}: ${s.status} J94 ${J94}`);
+    if (s.cost < prev - 1e-12) b3.push(`yolk ${yolk} costs less`); prev = s.cost;
+  }
+  // EMGalinhas reproduces the saved H column; a share link carries the settings and refuses bad ones.
+  const e = new Poedeiras(pj, null); e.useEnergy('galinhas');
+  for (let r = 47; r <= 155; r++) if (!same(e.book.get('Ingredientes', 'H' + r), pj.sheets.Ingredientes['H' + r]?.[1])) { b3.push('energy paste row ' + r); break; }
+  const d = { s: 'BC', ...PO.encode(pbase) }, back = PO.decode(JSON.parse(JSON.stringify(d)));
+  if (!back || back.maxIntake !== pbase.maxIntake || back.yolk !== pbase.yolk || back.energy !== pbase.energy) b3.push('link round trip');
+  if (PO.decode({ ...d, k: 15 }) || PO.decode({ ...d, p: 7000 }) || PO.decode({ ...d, x: -1 })) b3.push('link accepts a bad setting');
+  report('hens: phytase, yolk colour, energy, links', !b3.length, `no phytase level on a 61-point grid is cheaper; yolk 0–14 met, cost rises with it; EMGalinhas = saved; links checked${b3.length ? '; ' + b3.slice(0, 5).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;
