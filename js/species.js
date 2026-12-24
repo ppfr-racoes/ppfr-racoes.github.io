@@ -1,15 +1,15 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224l';
-import { Frango } from '../engine/frango.js?v=20261224l';
-import { Lucro } from '../engine/lucro.js?v=20261224l';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224l';
-import { colNum, colStr } from '../engine/xl.js?v=20261224l';
-import * as SW from './sets.js?v=20261224l';
-import * as SHEET_SW from './sheet.js?v=20261224l';
-import * as SHEET_FR from './sheet-frango.js?v=20261224l';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224l';
+import { PPFR } from '../engine/ppfr.js?v=20261224m';
+import { Frango } from '../engine/frango.js?v=20261224m';
+import { Lucro } from '../engine/lucro.js?v=20261224m';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224m';
+import { colNum, colStr } from '../engine/xl.js?v=20261224m';
+import * as SW from './sets.js?v=20261224m';
+import * as SHEET_SW from './sheet.js?v=20261224m';
+import * as SHEET_FR from './sheet-frango.js?v=20261224m';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224m';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);

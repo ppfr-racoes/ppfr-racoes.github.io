@@ -442,7 +442,7 @@ button.link.danger:hover { color: var(--bad); }
 .g-tag { display: inline-block; margin-left: 4px; padding: 3px 7px; border: 1px solid var(--rule); border-radius: 999px; font: 700 11px/1 var(--font); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); vertical-align: 2px; }
 .g-do { margin: 0 0 10px; padding-left: 18px; max-width: 62ch; font-size: 14.5px; }
 .g-do li { margin: 3px 0; } .g-do li::marker { color: var(--ink-3); }
-.g-why { margin: 0 0 10px; max-width: 62ch; padding: 9px 12px; border-left: 3px solid var(--yellow); border-radius: 0 var(--r) var(--r) 0; background: #FFF8DC; font-size: 13.5px; color: var(--ink-2); }
+.g-why { margin: 0 0 10px; max-width: 62ch; padding: 9px 12px; border-radius: var(--r); background: #FFF8DC; font-size: 13.5px; color: var(--ink-2); }
 .g-why strong { color: var(--ink); }
 .g-go { padding: 5px 10px; font-size: 12.5px; }
 .g-end { margin: 6px 0 0; padding-top: 14px; border-top: 1px solid var(--rule-2); font-size: 13.5px; color: var(--ink-2); }
