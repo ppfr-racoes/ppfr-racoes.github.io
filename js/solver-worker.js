@@ -1,20 +1,22 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20261224u';
-import { applyToBook } from './sheet.js?v=20261224u';
-import { SPECIES } from './species.js?v=20261224u';
-import { run, stricter, enteringPrice, costOf } from './run.js?v=20261224u';
-import { withProfit } from '../engine/lucro.js?v=20261224u';
+import loadHighs from '../vendor/highs.mjs?v=20261224v';
+import { applyToBook } from './sheet.js?v=20261224v';
+import { SPECIES } from './species.js?v=20261224v';
+import { run, stricter, enteringPrice, costOf } from './run.js?v=20261224v';
+import { withProfit } from '../engine/lucro.js?v=20261224v';
 
+// the solver file has its own version: it changes only when HiGHS does, not at every publish
+const solver = loadHighs({ locateFile: () => new URL('../vendor/highs.wasm?v=1', import.meta.url).href });
+solver.catch(() => {}); // reported by init
 let json, highs, costsJob = 0; // costsJob: the Costs run in progress; 0 stops it
 const tick = () => new Promise((r) => setTimeout(r)); // lets a new formulation in between two steps of the Costs run
 
 const actions = {
   // Loads everything for a species. Returns the cells where the Google Sheet differs from the embedded Excel copy.
   async init({ species }) {
-    const S = SPECIES[species], solver = loadHighs();
-    solver.catch(() => {}); // reported by the await below
-    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261224u`, import.meta.url))).json();
+    const S = SPECIES[species];
+    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261224v`, import.meta.url))).json();
     // dairy has no Google Sheet yet: it always uses the embedded Excel copy
     const sheet = !S.sheet ? Promise.resolve([]) : Promise.race([S.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
       .then((d) => S.sheet.mapToWorkbook(d));

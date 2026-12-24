@@ -15,22 +15,55 @@
 <meta property="og:title" content="PPFR: ração de custo mínimo para suínos, aves e bovinos de leite e de corte">
 <meta property="og:description" content="Formule rações de custo mínimo para suínos, aves e bovinos de leite e de corte no navegador, grátis. Versão web do PPFR, do Prof. Manoel Garcia Neto (Unesp), com as exigências de Rostagno et al., de Lana, do NRC e do BR-Corte.">
 <meta property="og:url" content="https://ppfr-racoes.github.io/">
-<meta property="og:image" content="https://ppfr-racoes.github.io/img/compartilhar.png?v=20261224u">
+<meta property="og:image" content="https://ppfr-racoes.github.io/img/compartilhar.png?v=20261224v">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Logo do PPFR e o texto: ração de custo mínimo para suínos e frangos">
+<meta property="og:image:alt" content="Logo do PPFR">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "WebSite", "name": "PPFR", "alternateName": ["PPFR Suínos", "PPFR Frango de corte", "PPFR Bovinos de leite", "PPFR Bovinos de corte", "Programa Prático para Formulação de Ração"], "url": "https://ppfr-racoes.github.io/", "inLanguage": "pt-BR"}, {"@context": "https://schema.org", "@type": "WebApplication", "name": "PPFR", "url": "https://ppfr-racoes.github.io/", "applicationCategory": "EducationalApplication", "operatingSystem": "Web", "inLanguage": ["pt-BR", "en", "es"], "description": "Formulação de ração de custo mínimo para suínos, aves e bovinos de leite e de corte, com as exigências de Rostagno et al. (2017 e 2024), de Lana (2007), do NRC e do BR-Corte (2010). Versão web do PPFR, do Prof. Manoel Garcia Neto (FMVA Araçatuba, Unesp).", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "BRL"}, "creator": {"@type": "Person", "name": "Manoel Garcia Neto", "affiliation": {"@type": "CollegeOrUniversity", "name": "Universidade Estadual Paulista (Unesp), FMVA Araçatuba"}}}]</script>
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=20261224u">
+<script>
+// An animal's page (?a=): start its data and the solver at once, side by side with the app's own files.
+(function () {
+  var a = new URLSearchParams(location.search).get('a'), v = '?v=20261224v';
+  var data = { suinos: ['book'], frango: ['frango'], lucro: ['frango', 'lucro'], poedeiras: ['poedeiras'], leite: ['leite'], leitelucro: ['leitelucro'], corte: ['corte'] };
+  if (!Object.hasOwn || !Object.hasOwn(data, a)) return;
+  document.documentElement.classList.add('loading');
+  data[a].forEach(function (f) {
+    var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = 'engine/' + f + '.json' + v; document.head.appendChild(l);
+  });
+  try { window.ppfrWorker = new Worker('js/solver-worker.js' + v, { type: 'module' }); window.ppfrWorker.onerror = function () { window.ppfrWorker = null; }; } catch (e) {}
+})();
+</script>
+<link rel="preload" href="fonts/archivo-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=20261224v">
+<link rel="modulepreload" href="js/app.js?v=20261224v">
+<link rel="modulepreload" href="js/solver.js?v=20261224v">
+<link rel="modulepreload" href="js/sheet.js?v=20261224v">
+<link rel="modulepreload" href="engine/xl.js?v=20261224v">
+<link rel="modulepreload" href="js/i18n.js?v=20261224v">
+<link rel="modulepreload" href="js/species.js?v=20261224v">
+<link rel="modulepreload" href="engine/ppfr.js?v=20261224v">
+<link rel="modulepreload" href="engine/frango.js?v=20261224v">
+<link rel="modulepreload" href="engine/lucro.js?v=20261224v">
+<link rel="modulepreload" href="engine/poedeiras.js?v=20261224v">
+<link rel="modulepreload" href="engine/leite.js?v=20261224v">
+<link rel="modulepreload" href="engine/leitelucro.js?v=20261224v">
+<link rel="modulepreload" href="js/names-leite.js?v=20261224v">
+<link rel="modulepreload" href="engine/corte.js?v=20261224v">
+<link rel="modulepreload" href="js/names-corte.js?v=20261224v">
+<link rel="modulepreload" href="js/sets.js?v=20261224v">
+<link rel="modulepreload" href="js/sheet-frango.js?v=20261224v">
+<link rel="modulepreload" href="js/sheet-poedeiras.js?v=20261224v">
+<link rel="modulepreload" href="js/run.js?v=20261224v">
+<link rel="modulepreload" href="js/mine.js?v=20261224v">
 </head>
 <body>
 <header class="bar">
   <a class="brand" href="./">
-    <img class="brand-logo" src="img/logo.svg?v=20261224u" alt="PPFR" width="514" height="393">
+    <img class="brand-logo" src="img/logo.svg?v=20261224v" alt="PPFR" width="514" height="393">
   </a>
   <nav class="species" id="species" aria-label="Animal" hidden></nav>
   <p class="tagline" id="tagline"></p>
@@ -43,6 +76,7 @@
 
 <main class="pick" id="pick" hidden></main>
 <main class="work">
+  <p class="boot" role="status" data-t="loading"></p>
   <form class="setup" id="setup" novalidate>
     <section class="panel" aria-labelledby="h-animal">
       <h2 id="h-animal" data-t="animal"></h2>
@@ -98,6 +132,6 @@
 <input type="file" id="mine-file" accept="application/json,.json" hidden>
 <p class="toast" id="toast" role="status" hidden></p>
 <noscript><p class="noscript">O PPFR precisa de JavaScript para formular.</p></noscript>
-<script type="module" src="js/app.js?v=20261224u"></script>
+<script type="module" src="js/app.js?v=20261224v"></script>
 </body>
 </html>
