@@ -88,7 +88,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-go { align-self: flex-start; display: inline-flex; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--c); font: 800 14px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; }
 .pick-go span { transition: transform .3s var(--ease); } a.pick-card:hover .pick-go span, a.pick-go:hover span { transform: translateX(3px); }
 .pick-progs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.tag--blue .pick-go { color: #fff; } /* blue on black is hard to read */
+.pick-card.tag--blue { --c: #4A94F2; --i: var(--ink); } /* lighter than the result tag, so black lettering reads well */
 a.pick-go { text-decoration: none; text-transform: none; letter-spacing: .01em; font-size: 15px; transition: background-color .15s var(--ease); }
 a.pick-go:hover { background: #000; }
 
