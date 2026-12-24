@@ -2,7 +2,7 @@
 import { guide } from '../js/guide.js';
 let bad = 0;
 const shape = (g) => g.phases.map((ph) => ph.steps.map((s) => ({ go: s.go, optional: s.optional, only: !!s.only, n: s.do.length, title: !!s.title, why: !!s.why })));
-for (const sp of [null, 'suinos', 'frango', 'lucro', 'poedeiras', 'leite', 'leitelucro']) {
+for (const sp of [null, 'suinos', 'frango', 'lucro', 'poedeiras', 'leite', 'leitelucro', 'corte']) {
   const ref = JSON.stringify(shape(guide('pt', sp)));
   for (const lang of ['en', 'es']) {
     const g = guide(lang, sp), same = JSON.stringify(shape(g)) === ref;

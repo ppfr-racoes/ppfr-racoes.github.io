@@ -4,8 +4,8 @@
 // - the maximum of most minerals is a share of the dry matter intake (Minerais!F18:F28 = level × Formular J8): linear in the amounts;
 // - the rumen-degradable protein (PDR, row 11) of the NRC 2001 feeds follows the passage rate (sheet "Kp e PDR"), which changes
 //   with the dry matter intake (J8) and the concentrate (J40) and fibre (NDF, J12) in it. This is the only nonlinear row (see solve).
-import { PPFR } from './ppfr.js?v=20261224s';
-import { colNum, colStr } from './xl.js?v=20261224s';
+import { PPFR } from './ppfr.js?v=20261224t';
+import { colNum, colStr } from './xl.js?v=20261224t';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const DM = 'J8', CONC = 'J40', NDF = 'J12', PDR = 11, MEQ = 30;

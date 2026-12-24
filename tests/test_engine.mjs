@@ -6,6 +6,7 @@
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
+// Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 18 tables, inputs, costs, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -423,5 +424,75 @@ if (part(17)) {
   if (Math.abs(a.s.profit?.value - s.profit.value) > 0.01) b3.push(`copied feed: ${a.s.profit?.value}`);
   if (w.s.status !== 'Optimal' || w.p.book.get(F, 'J35') < 50 - 1e-6) b3.push(`added nutrient: ${w.s.status} ${w.p.book.get(F, 'J35')}`);
   report('dairy profit: link, labels, names, added items', !b3.length, `${lib.length} feeds, ${cols.length} composition columns${b3.length ? '; ' + b3.join(', ') : ''}`);
+}
+// 18. Beef cattle, least cost (engine/corte.json, the v2.1 beef workbook of 2021).
+if (part(18)) {
+  const { Corte, MILK } = await import('../engine/corte.js'), CO = SPECIES.corte, cj = JSON.parse(read('../engine/corte.json')), F = 'Formular', { tr } = await import('../js/i18n.js');
+  const book = new Book(cj), get = (s, a) => book.get(s, a); let n = 0, nb = 0;
+  for (const [s, cells] of Object.entries(cj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    const v = get(s, a); n++; if (!same(v, cached) && String(v).replace(/(\d)\.(\d)/g, '$1,$2') !== cached) nb++; // text joined with decimal commas
+  }
+  report('beef: formulas', nb === 0, `${n} formulas, ${nb} mismatches`);
+  const ings = [], sets = CO.GROUPS.flatMap((g) => g.cols);
+  for (let r = 5; r <= 29; r++) { const i = get('Ingredientes', 'B' + r); if (CO.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
+  const calc = Object.fromEntries(Object.entries(CO.CALCS).map(([c, q]) => [c, Object.fromEntries(q.fields.map((f) => [f.id, get(q.sheet, f.cell)]))]));
+  const base = { species: 'corte', set: 'AF', calc, ingredients: ings, ...CO.defaults(get), batch: 1200 }, milk = { index: MILK, cost: 0, min: 0, max: 100 };
+  const { p, s } = run(cj, highs, base), diff = Math.max(...ings.map((x, i) => Math.abs(s.E[i] - (get(F, 'E' + (8 + i)) || 0))));
+  const pq = new Corte(cj, null); pq.useRequirementColumn('AF');
+  let paste = 0; for (let r = 2; r <= 46; r++) for (const c of ['C', 'D']) if (!same(pq.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
+  report('beef: saved Solver case', !paste && !s.check.length && s.how === 'proved' && Math.abs(s.cost / get(F, 'K1') - 1) < 1e-7 && diff < 1e-5, `cost ${s.cost} vs Excel ${get(F, 'K1')}, max amount diff ${diff.toExponential(1)} kg, ${paste} table cells differ`);
+  // Every table with random weights, gains, prices and extra feeds: no violation, and no diet on a grid of TDN x concentrate
+  // share, each solved exactly (both held fixed, so the limits are plain numbers), is cheaper than the answer.
+  let seed = 11; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648), lib = CO.lib(get).filter((i) => i !== MILK), bad = [], how = {}; let most = 0, slices = 0;
+  for (let t = 0; t < 7; t++) for (const set of sets) {
+    const st = structuredClone({ ...base, set });
+    if (t) {
+      for (const f of CO.CALCS[set]?.fields ?? []) st.calc[set][f.id] = Math.round(f.min + rnd() * (f.id === 'bGain' ? 1500 : f.max - f.min));
+      for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd();
+      for (let k = 0; k < 4 && st.ingredients.length < 24; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.05 + rnd() * 2, min: 0, max: 100 }); }
+    }
+    if (set === 'Z') st.ingredients.push(milk);
+    const r = run(cj, highs, st), w = `${set}#${t}`, h = r.s.how ?? r.s.status; how[h] = (how[h] ?? 0) + 1; most = Math.max(most, r.s.nodes ?? 0);
+    if (r.s.check?.length) bad.push(`${w}: ${r.s.check[0]}`);
+    if (h === 'best found' || (!t && h !== 'proved')) bad.push(`${w}: ${h}`);
+    if (h === 'Infeasible' && !r.p.diagnose(r.s.model).rows?.length) bad.push(`${w}: no diagnosis`);
+    if (t > 2) continue;
+    const q = new Corte(cj, highs); CO.configure(q, st); const P = q.parts(), T1 = h === 'proved' ? r.p.num(F, 'J9') : P.need;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 10; j++) {
+      const T = P.need * 0.98 + (Math.max(T1, P.need) * 1.5 - P.need * 0.98) * (i / 12), nc = j / 10, m = q.tangent(P, T, nc); slices++;
+      for (const sense of ['>=', '<=']) m.cons.push({ r: 0, sense, coef: P.y, rhs: T }, { r: 0, sense, coef: P.c.map((x, k) => x - nc * P.z[k]), rhs: 0 });
+      const x = q.lp(m); if (x.ok && x.cost < (r.s.cost ?? Infinity) - 1e-6) bad.push(`${w}: ${r.s.cost} beaten by ${x.cost}`);
+    }
+  }
+  report('beef: all 18 tables, random cases', !bad.length, `${JSON.stringify(how)}, up to ${most} nodes; none beaten by ${slices} diets with TDN and concentrate held${bad.length ? '; ' + bad.slice(0, 5).join(', ') : ''}`);
+  // Each input moves its table; the milk enters the calves' diet only.
+  const b3 = [], L = (l) => tr(l, 'corte');
+  for (const set of sets) for (const f of CO.CALCS[set]?.fields ?? []) {
+    const need = (v) => { const q = new Corte(cj, highs); CO.configure(q, { ...base, set, ingredients: [...ings, milk], calc: { ...calc, [set]: { ...calc[set], [f.id]: v } } }); return [...Array.from({ length: 40 }, (_, i) => q.num(F, 'I' + (8 + i))), q.num('Ingredientes', 'E29')].join(); };
+    if (need(f.min) === need(f.max)) b3.push(`${set}: ${f.id} changes nothing`);
+  }
+  for (const set of ['Z', 'H']) { const r = run(cj, highs, { ...base, set, ingredients: [...ings, milk] }), e = r.s.E[ings.length], top = r.p.num('Ingredientes', 'E41'); if (r.p.num(F, 'BK' + (7 + ings.length)) !== 0) b3.push('milk counted as concentrate'); if (set === 'Z' ? !(e > 0 && e <= top + 1e-6) : e !== 0) b3.push(`milk ${set}: ${e} of ${top}`); }
+  // Costs, labels, names, what users add.
+  const c0 = costOf({ p, s }, base);
+  for (const [fr, side] of [[9, 'min'], [10, 'min'], [11, 'min'], [12, 'min'], [17, 'min'], [22, 'min'], [8, 'max'], [30, 'max']]) { const v = stricter(cj, highs, base, fr, side); if (v == null || v < c0 - 1e-9) b3.push(`stricter ${fr} ${side} ${v}`); }
+  const k = ings.findIndex((x, i) => s.E[i] < 1e-9 && x.cost > 0 && x.max > 0), gen = enteringPrice(cj, highs, base, k, guessPrice(s, k, base)); let step; do step = gen.next(); while (!step.done);
+  if (step.value != null) { const at = (c) => run(cj, highs, { ...base, ingredients: ings.map((x, i) => (i === k ? { ...x, cost: c } : x)) }).s.E[k] > 1e-7; if (at(step.value * 1.02 + 0.01) || !at(step.value * 0.98 - 0.01)) b3.push(`entering price ${step.value}`); }
+  const all = CO.lib(get), wb = (i) => get('Ingredientes', 'B' + CO.rowOf(i));
+  for (const l of ['pt', 'en', 'es']) {
+    const labels = CO.GROUPS.flatMap((g) => g.cols.map((c) => `${L(l).g[g.id]} ${CO.setLabel(c, null, L(l))}`)), names = all.map((i) => CO.ingName(get, i, l)), nuts = Array.from({ length: 40 }, (_, i) => CO.nutName(get, 8 + i, l));
+    if (new Set(labels).size !== 18 || labels.some((x) => /undefined/.test(x))) b3.push(`labels ${l}`);
+    if (names.some((x) => !x) || new Set(names).size !== names.length) b3.push(`feed names ${l}: ${names.filter((x, i) => !x || names.indexOf(x) !== i)}`);
+    if (new Set(nuts).size !== 40 || nuts.includes(undefined)) b3.push(`nutrient names ${l}`);
+    for (const g of CO.GROUPS) if (!L(l).tagShort[g.fam]) b3.push(`tag ${l} ${g.fam}`);
+    for (const c of Object.values(CO.CALCS)) for (const f of c.fields) if (!L(l)[f.id]) b3.push(`input ${l} ${f.id}`);
+  }
+  if (all.some((i) => /BLOOD|FEATHER|FISH|MEAT|tallow|hydrogenated|Peixe/i.test(wb(i)))) b3.push('forbidden feed listed');
+  const rows = CO.chartLists.flat().map((x) => x + CO.chartOff).sort((a, b) => a - b); if (rows.join() !== Array.from({ length: 40 }, (_, i) => 8 + i).join()) b3.push('chart rows');
+  const cols = MINE.compCols(cj, CO), big = s.E.indexOf(Math.max(...s.E)), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + CO.rowOf(ings[big].index))]).filter(([, y]) => typeof y === 'number'));
+  const own = { ings: [{ index: 402, name: 'Meu volumoso', v }], nuts: [] }, copy = run(cj, highs, { ...base, custom: own, ingredients: ings.map((x, i) => (i === big ? { ...x, index: 402 } : x)) });
+  if (cols.length !== 39 || cols.some((c) => c.fr === 45) || /* the concentrate is worked out from the forage */ !MINE.check(own, CO, cols)) b3.push(`added items: ${cols.length} columns`);
+  if (Math.abs(copy.s.cost - s.cost) > 1e-7) b3.push(`copied ingredient: ${copy.s.cost} vs ${s.cost}`);
+  report('beef: inputs, milk, costs, labels, added items', !b3.length, `${all.length} feeds${b3.length ? '; ' + b3.slice(0, 8).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

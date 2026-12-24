@@ -1,18 +1,20 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
-// layer) and PPFR Poedeiras e codornas (version 2, August 2024).
+// layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224s';
-import { Frango } from '../engine/frango.js?v=20261224s';
-import { Lucro } from '../engine/lucro.js?v=20261224s';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224s';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224s';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224s';
-import { feedName, BANNED } from './names-leite.js?v=20261224s';
-import { colNum, colStr } from '../engine/xl.js?v=20261224s';
-import * as SW from './sets.js?v=20261224s';
-import * as SHEET_SW from './sheet.js?v=20261224s';
-import * as SHEET_FR from './sheet-frango.js?v=20261224s';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224s';
+import { PPFR } from '../engine/ppfr.js?v=20261224t';
+import { Frango } from '../engine/frango.js?v=20261224t';
+import { Lucro } from '../engine/lucro.js?v=20261224t';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224t';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224t';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224t';
+import { feedName, BANNED } from './names-leite.js?v=20261224t';
+import { Corte, MILK } from '../engine/corte.js?v=20261224t';
+import * as BEEF from './names-corte.js?v=20261224t';
+import { colNum, colStr } from '../engine/xl.js?v=20261224t';
+import * as SW from './sets.js?v=20261224t';
+import * as SHEET_SW from './sheet.js?v=20261224t';
+import * as SHEET_FR from './sheet-frango.js?v=20261224t';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224t';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -423,5 +425,78 @@ const leitelucro = {
   encode: (st) => ({ ...leite.encode(st), l: st.profit }),
   decode(d) { const b = leite.decode(d); return b && okMilk(d.l) ? { ...b, profit: { price: d.l.price, milk: d.l.milk } } : false; },
 };
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro };
+
+// ---------- beef cattle ----------
+// Macro1..Macro18 (engine/corte.js). The pairs AT..DY are empty slots for the user's own tables, and rows 59..128 hold older
+// tables that no button copies: neither is offered.
+const CO_GROUPS = [
+  { id: 'nelConf', fam: 'conf', cols: ['H', 'J', 'L'] }, { id: 'nelPast', fam: 'past', cols: ['N', 'P', 'R'] },
+  { id: 'cross', fam: 'conf', cols: ['T', 'V', 'X'] }, { id: 'dairyCross', fam: 'conf', cols: ['AJ', 'AL', 'AN'] },
+  { id: 'calf', fam: 'calf', cols: ['Z'] }, { id: 'cows', fam: 'cow', cols: ['AB', 'AF', 'AH'] },
+  { id: 'fixed', fam: 'fixed', cols: ['AP', 'AR'] },
+];
+const coGroupOf = (col) => CO_GROUPS.find((g) => g.cols.includes(col));
+const CO_LABEL = { Z: 'calfAge', AB: 'lactating', AF: 'pregnantCows', AH: 'openCows', AP: 'fixedHeifers', AR: 'fixedBulls' };
+// What each table asks for: the sheet's spinners. cell: where the starting value is; to: where it is written (default: the same cell).
+const CO_F = {
+  weight: (col) => ({ id: 'bWeight', cell: col + '2', to: 'C2', min: 100, max: 500, unit: 'kg' }), // the table's own weight, then C2's spinner
+  gain: { id: 'bGain', cell: 'E5', min: 1, max: 3000, scale: 1000, unit: 'kg' }, // grams in the sheet
+  week: { id: 'bWeek', cell: 'E4', min: 1, max: 30, unit: 'week' },
+  days: { id: 'bDays', cell: 'AX184', min: 1, max: 295, unit: 'days' }, ecc: { id: 'bEcc', cell: 'AX185', min: 1, max: 9, unit: '' },
+  birth: { id: 'bBirth', cell: 'AX186', min: 25, max: 45, unit: 'kg' },
+};
+const CO_CALCS = Object.fromEntries(CO_GROUPS.filter((g) => g.id !== 'fixed').flatMap((g) => g.cols).map((col) => [col, { sheet: 'Nutrientes', fields: [
+  CO_F.weight(col), CO_F.gain, ...(col === 'Z' || col === 'AB' ? [CO_F.week] : []), ...(col === 'AF' ? [CO_F.days, CO_F.ecc, CO_F.birth] : []),
+] }]));
+const CO_NUT = { // Formular rows 8..47, without the units the workbook writes in the names
+  pt: ['Matéria seca', 'NDT', 'Proteína bruta', 'Cálcio', 'Fósforo', 'Proteína degradável no rúmen (PDR)', 'FDN', 'Gordura', 'Magnésio', 'Sódio', 'Potássio', 'Enxofre', 'Cobre', 'Zinco', 'Ferro', 'Manganês', 'Iodo', 'Cobalto', 'Selênio', 'Cloro', 'Molibdênio', 'Volumoso', 'PB do NNP', 'Energia digestível', 'FDA', 'Lisina', 'Metionina', 'Tamponante', 'Monensina', 'Vitamina A', 'Matéria mineral', 'Matéria orgânica', 'Carboidratos não fibrosos', 'Energia metabolizável', 'Proteína não degradável no rúmen', 'PB, fração solúvel A', 'PB, fração degradável B', 'Concentrado', 'Proteína metabolizável', 'Lignina'],
+  en: ['Dry matter', 'TDN', 'Crude protein', 'Calcium', 'Phosphorus', 'Rumen-degradable protein (RDP)', 'NDF', 'Fat', 'Magnesium', 'Sodium', 'Potassium', 'Sulfur', 'Copper', 'Zinc', 'Iron', 'Manganese', 'Iodine', 'Cobalt', 'Selenium', 'Chlorine', 'Molybdenum', 'Forage', 'Crude protein from NPN', 'Digestible energy', 'ADF', 'Lysine', 'Methionine', 'Buffer', 'Monensin', 'Vitamin A', 'Ash', 'Organic matter', 'Non-fibre carbohydrates', 'Metabolisable energy', 'Rumen-undegradable protein', 'CP, soluble fraction A', 'CP, degradable fraction B', 'Concentrate', 'Metabolisable protein', 'Lignin'],
+  es: ['Materia seca', 'NDT', 'Proteína bruta', 'Calcio', 'Fósforo', 'Proteína degradable en el rumen (PDR)', 'FDN', 'Grasa', 'Magnesio', 'Sodio', 'Potasio', 'Azufre', 'Cobre', 'Zinc', 'Hierro', 'Manganeso', 'Yodo', 'Cobalto', 'Selenio', 'Cloro', 'Molibdeno', 'Forraje', 'PB del NNP', 'Energía digestible', 'FDA', 'Lisina', 'Metionina', 'Tampón ruminal', 'Monensina', 'Vitamina A', 'Materia mineral', 'Materia orgánica', 'Carbohidratos no fibrosos', 'Energía metabolizable', 'Proteína no degradable en el rumen', 'PB, fracción soluble A', 'PB, fracción degradable B', 'Concentrado', 'Proteína metabolizable', 'Lignina'],
+};
+const corte = {
+  id: 'corte', Engine: Corte, book: 'engine/corte.json', sheet: null, hash: 'bc',
+  store: 'ppfr-corte-v1', saved: 'ppfr-corte-saved',
+  GROUPS: CO_GROUPS, CALCS: CO_CALCS, DEFAULT_SET: 'AF', // the saved workbook: pregnant cows, 450 kg
+  groupOf: coGroupOf, familyOf: (col) => coGroupOf(col).fam, isDaily: () => true,
+  setLabel: (col, get, L) => L[CO_LABEL[col]] ?? L.sexes[coGroupOf(col).cols.indexOf(col)],
+  groupInLabel: (col) => coGroupOf(col).cols.length === 3 && col !== 'AB' && col !== 'AF' && col !== 'AH', // 'Nellore · feedlot · Bulls' in the closed list
+  savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C2')), 0)} kg · ${L.gainShort.replace('{v}', fmt(num(get('Nutrientes', 'C5')), 3))}`,
+  famTag: { conf: 'orange', past: 'green', calf: 'pink', cow: 'blue', fixed: 'yellow' },
+  source: () => 'Valadares Filho et al., 2010 (BR-Corte)', // Nutrientes H130
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 25,
+  milk: MILK, milkSet: 'Z', // the calf's own milk: on the list with the nursing calves' table only (the workbook's slot 25)
+  isFeed: (i) => i > 1 && i !== MILK,
+  lib(get) { // drop-down $B$40:$B$541 (index 1 = row 40, blank): the named rows
+    const out = [];
+    for (let i = 2; i <= 401; i++) if (!BEEF.BANNED.has(i) && trim(get('Ingredientes', 'B' + (39 + i)))) out.push(i);
+    return out;
+  },
+  ingName: (get, index, lang) => BEEF.feedName(index, lang) ?? trim(get('Ingredientes', 'B' + (39 + index))),
+  libMax: (get, index) => (index === MILK ? 100 : get('Ingredientes', 'E' + (39 + index)) ?? 100),
+  rowOf: (index) => 39 + index, free: [402, 502], nutSlots: [], nutMax: true, // the empty library rows 441..541; no spare nutrient here
+  nutName: (get, fr, lang) => CO_NUT[lang][fr - 8],
+  total: (get) => num(get('Formular', 'E34')), // as fed
+  nutRows: [8, 47], perKgFeed: false, skipCost: [],
+  chartRows: [[4, 43], [4, 43], [4, 43], [4, 43]], chartOff: 4, chartMaxRow: null, chartByList: true, // Gráficos has them in the sheet's order; here by subject
+  chartLists: [[4, 5, 27, 37, 6, 9, 38, 42, 26, 10, 28, 43, 36, 11], [7, 8, 12, 13, 14, 15, 23], [16, 17, 18, 19, 20, 21, 22, 24], [25, 41, 29, 30, 33, 31, 32, 34, 35, 39, 40]],
+  costUnit: (daily, L) => L.costDay,
+  facts(cell, L, fmt) {
+    const J8 = num(cell('Formular', 'J8'));
+    return [
+      [L.bWeight, fmt(num(cell('Nutrientes', 'C2')), 0), 'kg'], [L.bGain, fmt(num(cell('Nutrientes', 'C5')), 3), 'kg'],
+      [L.dmIntake, fmt(J8, 2), L.kgDay], [L.fedIntake, fmt(num(cell('Formular', 'E34')), 2), L.kgDay],
+      [L.concShare, fmt((num(cell('Formular', 'J45')) / J8) * 100, 1), '%'], [L.costTon, fmt(num(cell('Formular', 'H2')), 2), ''],
+    ];
+  },
+  defaults: () => ({ minerals: [1, 1, 1, 1, 1] }), // no such choice in this workbook
+  configure(p, st) {
+    p.useRequirementColumn(st.set);
+    for (const f of CO_CALCS[st.set]?.fields ?? []) p.set('Nutrientes', f.to ?? f.cell, st.calc[st.set][f.id]);
+    p.set('Nutrientes', 'E40', 'Mcal'); // the workbook says Mcal/kg, but this row, like the others, is the day's total
+    p.useIngredients(st.ingredients);
+  },
+  encode: () => ({}),
+  decode: () => ({}),
+};
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte };
 export { okNum, okCalc, okProfit };

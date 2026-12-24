@@ -249,6 +249,7 @@ export class Book {
         }
         return s;
       }
+      case 'EXP': { const v = toNum(ev(A[0])); return isErr(v) ? v : Math.exp(v); }
       case 'NORM.S.INV': case '_XLFN.NORM.S.INV': {
         const p = toNum(ev(A[0])); if (isErr(p)) return p;
         return p <= 0 || p >= 1 ? ERR('#NUM!') : normsinv(p);
