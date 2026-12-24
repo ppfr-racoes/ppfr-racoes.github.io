@@ -212,4 +212,34 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
   }
   report('added ingredients and nutrients', !bad.length, `copy in an empty row = same formula, new nutrients bind, links and files checked${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
+
+// 14. Broilers, maximum profit (engine/lucro.js over frango.json): Guevara's growth formulas against the profit workbook's
+// own cached values, the solve against a dense search of the energy, and the share-link settings.
+{
+  const { Lucro, withProfit } = await import('../engine/lucro.js');
+  const LU = SPECIES.lucro, patch = JSON.parse(read('../engine/lucro.json'));
+  const lj = withProfit(JSON.parse(read('../engine/frango.json')), patch), bad = [];
+  const g0 = new Lucro(lj, highs), ex = patch.example;
+  g0.book.set('Formular', 'J174', ex.J174);
+  // "PPFR_Frango PNL Lucro Máximo 10.xlsm", FORMULAR NÃO-LINEAR GO26, GO27, GO29 as saved (× 1000 for S3, S5)
+  for (const [a, want] of [['S3', 4047.7161960840204], ['S5', 5682.109272204553], ['S7', 1.4195633649379222]]) {
+    const v = g0.book.get('Formular', a); if (Math.abs(v - want) > 1e-9 * Math.abs(want)) bad.push(`${a} ${v} vs Excel ${want}`);
+  }
+  const lb = new Lucro(lj, null).book, lget = (sh, a) => lb.get(sh, a);
+  const lst = { ...fbase, species: 'lucro', ...LU.defaults(lget) };
+  if (lst.profit.price !== ex.Q4 / 100 || lst.profit.age !== ex.U2) bad.push(`defaults ${JSON.stringify(lst.profit)}`);
+  for (const q of [lst.profit, { ...lst.profit, price: 12, age: 42, lot: 2, feed: 1, weight: 2 }]) {
+    const st = { ...lst, profit: q }, { p, s } = run(lj, highs, st), pf = s.profit;
+    if (s.status !== 'Optimal' || s.check.length || !pf) { bad.push(`${JSON.stringify(q)}: ${s.status} ${s.check?.length}`); continue; }
+    const g = (a) => p.book.get('Formular', a), want = (q.weight === 1 ? g('S3') : g('S30')) * g('P4') - g('S5') * g('I7');
+    if (Math.abs(pf.value - want) > 1e-6 * Math.abs(want)) bad.push(`profit ${pf.value} vs P7 formula ${want}`);
+    if (Math.abs(g('J8') - g('I8')) > 1e-6 * g('I8') || Math.abs(g('I8') - pf.energy * 1000) > 1e-6) bad.push(`energy row: I8 ${g('I8')} J8 ${g('J8')} E ${pf.energy}`);
+    let best = -Infinity; for (let k = 0; k <= 30; k++) best = Math.max(best, p.fullAt(2.85 + 0.015 * k).profit);
+    if (best > pf.value + 0.01) bad.push(`${JSON.stringify(q)}: a grid energy earns ${best} > ${pf.value}`);
+  }
+  const d = { s: 'L', ...LU.encode(lst) };
+  if (JSON.stringify(LU.decode(JSON.parse(JSON.stringify(d))).profit) !== JSON.stringify(lst.profit)) bad.push('link round trip');
+  if (LU.decode({ ...d, l: { ...lst.profit, age: 13, weight: 2 } }) || LU.decode({ ...d, l: { ...lst.profit, energy: 2000 } })) bad.push('link accepts a bad profit setting');
+  report('maximum profit', !bad.length, `growth formulas = Excel, profit = P7, no grid energy beats the optimum, links checked${bad.length ? '; ' + bad.join(', ') : ''}`);
+}
 process.exitCode = failed ? 1 : 0;

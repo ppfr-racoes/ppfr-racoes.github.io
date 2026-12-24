@@ -55,7 +55,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .work[hidden], .pick[hidden], .species[hidden] { display: none; }
 
 /* ---------- first screen: choose the animal ---------- */
-.pick { position: relative; max-width: 1120px; margin: 0 auto; padding: clamp(36px, 7vw, 88px) clamp(16px, 3vw, 32px) clamp(28px, 5vw, 56px); }
+.pick { position: relative; max-width: 1200px; margin: 0 auto; padding: clamp(36px, 7vw, 88px) clamp(16px, 3vw, 32px) clamp(28px, 5vw, 56px); }
 .pick-logo { position: absolute; top: clamp(36px, 7vw, 88px); right: clamp(16px, 3vw, 32px); width: min(32vw, 400px); height: auto; }
 @media (max-width: 899px) { .pick-logo { display: none; } }
 .pick-title { margin: 0; font: 880 clamp(34px, 5vw, 62px)/.98 var(--font); font-stretch: 66%; text-transform: uppercase; letter-spacing: .005em; max-width: 16ch; text-wrap: balance; }
@@ -63,15 +63,17 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-help a { font-weight: 700; font-size: 15px; color: var(--ink); text-underline-offset: 4px; }
 .pick-help a span { display: inline-block; transition: transform .3s var(--ease); } .pick-help a:hover span { transform: translateX(3px); }
 .pick-lead { margin: 14px 0 0; max-width: 58ch; font-size: clamp(15px, 1.3vw, 17px); color: var(--ink-2); text-wrap: pretty; }
-.pick-list { list-style: none; margin: clamp(30px, 4.5vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: clamp(20px, 3vw, 40px); }
-.pick-card { --c: var(--yellow); --i: var(--ink); position: relative; display: block; aspect-ratio: 360 / 240; color: var(--i); text-decoration: none;
+.pick-list { list-style: none; margin: clamp(30px, 4.5vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(20px, 2.6vw, 32px); }
+.pick-card { --c: var(--yellow); --i: var(--ink); position: relative; display: block; min-height: 220px; color: var(--i); text-decoration: none;
   filter: drop-shadow(0 7px 12px rgba(22,23,26,.18)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); transform-origin: 50% 8%;
   transition: transform .45s var(--ease), filter .45s var(--ease); }
 .pick-card:hover { transform: rotate(-2.2deg) translateY(-2px); filter: drop-shadow(0 14px 18px rgba(22,23,26,.2)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); }
 .pick-card:active { transform: rotate(-1deg) scale(.985); transition-duration: .12s; }
 .pick-card:focus-visible { outline: none; } .pick-card:focus-visible .tag-shape path:first-child { stroke: var(--ink); stroke-width: 5; }
-.pick-ink { position: absolute; inset: 27% 10% 10%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
-.pick-name { font: 880 clamp(38px, 4.6vw, 60px)/.92 var(--font); font-stretch: 64%; text-transform: uppercase; letter-spacing: -.005em; }
+.pick-list li { display: flex; } .pick-list .pick-card { flex: 1; display: flex; } /* equal heights in a row */
+/* In the flow (not absolute) so a longer name makes the tag taller instead of spilling out: the shape stretches (preserveAspectRatio none). */
+.pick-ink { position: relative; flex: 1; padding: calc(16.7% + 34px) 10% 7%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.pick-name { font: 880 clamp(38px, 4vw, 56px)/.92 var(--font); font-stretch: 64%; text-transform: uppercase; letter-spacing: -.005em; }
 .pick-note { font: 600 14px/1.35 var(--font); max-width: 34ch; opacity: .88; }
 .pick-go { align-self: flex-start; display: inline-flex; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--c); font: 800 14px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; }
 .pick-go span { transition: transform .3s var(--ease); } .pick-card:hover .pick-go span { transform: translateX(3px); }
@@ -448,3 +450,24 @@ button.link.danger:hover { color: var(--bad); }
 /* where a guide step points */
 .spot { outline: 3px solid var(--ink); outline-offset: 4px; box-shadow: 0 0 0 10px rgba(245,197,24,.6); border-radius: var(--r); animation: spot 3.2s ease forwards; }
 @keyframes spot { 0%, 78% { outline-color: var(--ink); box-shadow: 0 0 0 10px rgba(245,197,24,.6); } 100% { outline-color: transparent; box-shadow: 0 0 0 10px rgba(245,197,24,0); } }
+
+/* Profit page: profit × energy curve (one series, so no legend; the best point is labelled) */
+.pcurve { position: relative; margin-top: 14px; max-width: 760px; }
+.pcurve svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.pc-grid { stroke: var(--rule-2); stroke-width: 1; }
+.pc-tick { font: 500 12px var(--font); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pc-axis { font: 600 12px var(--font); fill: var(--ink-2); }
+.pc-line { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.pc-best { fill: var(--green); stroke: var(--paper); stroke-width: 2.5; }
+.pc-label { font: 700 12.5px var(--font); fill: var(--ink); }
+.pc-cross { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.pc-dot { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+.pc-hit { fill: transparent; cursor: crosshair; }
+.pc-tip { position: absolute; transform: translate(12px, -50%); pointer-events: none; background: var(--ink); color: #fff; border-radius: var(--r); padding: 7px 10px; font-size: 12.5px; line-height: 1.35; display: grid; white-space: nowrap; box-shadow: 0 6px 16px rgba(22,23,26,.18); }
+.pc-tip.flip { transform: translate(calc(-100% - 12px), -50%); }
+.pc-tip[hidden] { display: none; }
+.pc-table { margin-top: 14px; } .pc-table summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pc-table table { margin-top: 8px; max-width: 520px; }
+.profit .seg { flex-wrap: wrap; }
+@media print { .pc-table { display: none; } }
+.pc-hover[hidden] { display: none; }

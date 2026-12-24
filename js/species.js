@@ -1,11 +1,12 @@
 // The two workbooks behind the site: PPFR Suínos (v2.0) and PPFR Frango de corte (v3.0, PNL Custo Mínimo).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224j';
-import { Frango } from '../engine/frango.js?v=20261224j';
-import { colNum, colStr } from '../engine/xl.js?v=20261224j';
-import * as SW from './sets.js?v=20261224j';
-import * as SHEET_SW from './sheet.js?v=20261224j';
-import * as SHEET_FR from './sheet-frango.js?v=20261224j';
+import { PPFR } from '../engine/ppfr.js?v=20261224k';
+import { Frango } from '../engine/frango.js?v=20261224k';
+import { Lucro } from '../engine/lucro.js?v=20261224k';
+import { colNum, colStr } from '../engine/xl.js?v=20261224k';
+import * as SW from './sets.js?v=20261224k';
+import * as SHEET_SW from './sheet.js?v=20261224k';
+import * as SHEET_FR from './sheet-frango.js?v=20261224k';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -93,7 +94,7 @@ const FR_CALCS = {
 const frGroupOf = (col) => FR_GROUPS.find((g) => g.cols.includes(col));
 const nums = (s) => trim(s).match(/\d+(?:[.,]\d+)*/g) || [];
 const frango = {
-  id: 'frango', Engine: Frango, book: 'engine/frango.json', sheet: SHEET_FR,
+  id: 'frango', Engine: Frango, book: 'engine/frango.json', sheet: SHEET_FR, hash: 'f', // share links: #f={a:'f',…}
   store: 'ppfr-frango-v1', saved: 'ppfr-frango-saved',
   GROUPS: FR_GROUPS, CALCS: FR_CALCS, DEFAULT_SET: 'L', // the column the saved workbook was formulated with
   groupOf: frGroupOf, familyOf: (col) => frGroupOf(col).fam ?? FR_CALC_FAM[col], isDaily: () => false,
@@ -177,5 +178,29 @@ const frango = {
     return { phytase: d.p, prob: d.z, skin: d.k ?? null };
   },
 };
-export const SPECIES = { suinos, frango };
-export { okNum, okCalc };
+
+// ---------- broilers, maximum profit ----------
+// The same 2024 workbook and Google Sheet, with the profit layer of "PPFR_Frango PNL Lucro Máximo 10.xlsm" over it
+// (engine/lucro.js, engine/lucro.json). Inputs are the cells of that workbook's controls; see Lucro.useProfit.
+const PR = { price: [0, 300], age: [7, 56], energy: [2850, 3300] }; // Q4's spin 0..30000 (÷ 100), U2's 7..56, Z2's 285..330 (× 10)
+const okProfit = (q) => q && okNum(q.price, ...PR.price) && Number.isInteger(q.age) && okNum(q.age, ...PR.age)
+  && [1, 2, 3].includes(q.lot) && [1, 2].includes(q.feed) && [1, 2].includes(q.weight) && !(q.weight === 2 && q.age <= 13)
+  && (q.energy === null || okNum(q.energy, ...PR.energy));
+const lucro = {
+  ...frango, id: 'lucro', Engine: Lucro, patch: 'engine/lucro.json', kin: 'frango', hash: 'l',
+  store: 'ppfr-lucro-v1', saved: 'ppfr-lucro-saved', noCosts: true, profitRange: PR,
+  defaults(get) {
+    const f = (a) => get('Formular', a);
+    return { ...frango.defaults(get), profit: { price: f('Q4') / 100, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null } };
+  },
+  configure(p, st) { frango.configure(p, st); p.useProfit(st.profit); },
+  encode: (st) => ({ ...frango.encode(st), l: st.profit }),
+  decode(d) {
+    const b = frango.decode(d);
+    if (!b || !okProfit(d.l)) return false;
+    const { price, age, lot, feed, weight, energy } = d.l;
+    return { ...b, profit: { price, age, lot, feed, weight, energy } };
+  },
+};
+export const SPECIES = { suinos, frango, lucro };
+export { okNum, okCalc, okProfit };

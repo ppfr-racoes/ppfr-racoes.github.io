@@ -1,5 +1,6 @@
 // "Como usar": the step-by-step guide for someone formulating for the first time.
-// A text is either one string or { suinos, frango, all } (all: the first screen, before an animal is chosen).
+// A text is either one string or { suinos, frango, lucro, all } (all: the first screen, before an animal is chosen;
+// lucro, the maximum-profit broiler page, takes the frango text when it has none of its own).
 // Every claim here describes the app as it is; no numbers beyond those the app itself shows.
 // The three languages share one structure (tests/test_guide.mjs checks it); only the words differ.
 
@@ -14,12 +15,12 @@ const pt = {
   why: 'Por quê?',
   go: 'Mostrar na tela',
   optional: 'opcional',
-  onlyFrango: 'só frango de corte',
+  onlyFrango: 'só frango de corte', onlyLucro: 'só lucro máximo',
   end: 'Seus preços e sua lista ficam guardados neste navegador. Da próxima vez, é só abrir e formular.',
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Escolha o animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Clique em Suínos ou em Frango de corte.', suinos: 'No alto da página, clique em Suínos ou em Frango de corte.', frango: 'No alto da página, clique em Suínos ou em Frango de corte.' }],
+        do: [{ all: 'Clique em Suínos, em Frango de corte ou em Lucro máximo.', suinos: 'No alto da página, clique em Suínos, em Frango de corte ou em Lucro máximo.', frango: 'No alto da página, clique em Suínos, em Frango de corte ou em Lucro máximo.' }],
         why: 'Cada animal tem as próprias tabelas de exigência e a própria biblioteca de ingredientes, como nos dois programas em Excel do autor.' },
       { title: 'Escolha a exigência nutricional', go: ['#set'],
         do: [
@@ -35,6 +36,9 @@ const pt = {
         why: { suinos: 'A exigência é a meta da ração: quanto de energia, proteína, aminoácidos, minerais e vitaminas o animal precisa. Um leitão e uma porca em lactação precisam de coisas bem diferentes. As tabelas são de Rostagno et al., 2017.',
           frango: 'A exigência é a meta da ração: quanto de energia, proteína, aminoácidos, minerais e vitaminas o animal precisa. Um pintinho na primeira semana e um frango perto do abate precisam de coisas bem diferentes. As tabelas são de Rostagno et al., 2024 e do NRC.',
           all: 'A exigência é a meta da ração: quanto de energia, proteína, aminoácidos, minerais e vitaminas o animal precisa. Um animal jovem e um adulto precisam de coisas bem diferentes. As tabelas são de Rostagno et al. e, no frango, também do NRC.' } },
+      { title: 'Informe o lote e o preço do frango', only: 'lucro', go: ['.profit'],
+        do: ['Em Lote e preço, escreva o preço do kg do frango e a idade de abate (de 7 a 56 dias).', 'Escolha o lote (machos, fêmeas ou misto), a ração (farelada ou peletizada) e se o preço vale para o peso vivo ou para a carcaça (carcaça só a partir de 14 dias).', 'Em Energia da ração, deixe A de maior lucro para o programa achar a melhor, ou escolha Fixa e escreva a energia (de 2.850 a 3.300 kcal/kg).'],
+        why: 'A energia da ração muda o custo da ração e também o peso e o consumo do frango, pelas equações de Guevara (2004). O programa pesa as duas coisas, como o Solver da planilha Lucro Máximo do autor, e acha a energia que dá mais lucro.' },
       { title: 'Escolha a cor da pele', only: 'frango', go: ['.swatches'],
         do: ['Escolha Não pigmentar se o seu mercado não pede pele amarelada.', 'Se pede, escolha a cor pela bolinha: Baixa, Média ou Alta, da mais clara à mais forte.'],
         why: 'A cor da pele vem dos pigmentos da ração (carotenoides). Ao escolher uma cor, o programa passa a exigir um mínimo de carotenoide amarelo e vermelho; por isso a lista precisa ter suplementos desses pigmentos.' },
@@ -67,17 +71,22 @@ const pt = {
     { name: 'Formular', steps: [
       { title: 'Clique em Formular', go: ['#formulate'],
         do: ['Clique no botão amarelo Formular, embaixo da lista. No celular, ele fica preso no pé da tela.', 'Se mudar alguma coisa depois, o resultado avisa “Desatualizado: clique em Formular”. É só clicar de novo.'],
-        why: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.' },
+        why: { suinos: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.',
+          frango: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.',
+          lucro: 'O programa faz as contas da planilha Lucro Máximo: para cada energia da ração, acha a ração de menor custo que cumpre as exigências e os limites, e fica com a que dá mais lucro por 1000 aves.',
+          all: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.' } },
     ] },
     { name: 'Depois de formular', steps: [
       { title: 'Leia o resultado', go: ['#result .tabs', '#result'],
         do: [
-          'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.',
+          { suinos: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.', frango: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.',
+            lucro: 'Lucro: o número grande é o lucro por 1000 aves. Ao lado, a energia da ração, o custo de 1 kg de ração, o peso, o consumo, a conversão e os cortes.', all: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.' },
           'Fórmula: quanto entra de cada ingrediente.',
           'Ficha de mistura: quantos kg pesar de cada ingrediente para o tamanho de lote que você digitar.',
           'Nutrientes: a exigência e o que a ração fornece. “Restrição ativa” quer dizer que o nutriente ficou bem no limite.',
           'Gráficos: cada nutriente em % da exigência.',
-          'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.',
+          { suinos: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.', frango: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.',
+            lucro: 'Lucro × energia: o lucro em cada energia da ração, com o ponto de lucro máximo marcado.', all: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.' },
         ],
         why: 'A Ficha de mistura é o que vai para o misturador. As outras abas ajudam a entender a fórmula e a deixá-la mais barata.' },
       { title: 'Se não existir ração possível',
@@ -108,12 +117,12 @@ const en = {
   why: 'Why?',
   go: 'Show me',
   optional: 'optional',
-  onlyFrango: 'broilers only',
+  onlyFrango: 'broilers only', onlyLucro: 'maximum profit only',
   end: 'Your prices and your list stay saved in this browser. Next time, just open the page and formulate.',
   phases: [
     { name: 'Before formulating', steps: [
       { title: 'Choose the animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Click Swine or Broilers.', suinos: 'At the top of the page, click Swine or Broilers.', frango: 'At the top of the page, click Swine or Broilers.' }],
+        do: [{ all: 'Click Swine, Broilers or Maximum profit.', suinos: 'At the top of the page, click Swine, Broilers or Maximum profit.', frango: 'At the top of the page, click Swine, Broilers or Maximum profit.' }],
         why: 'Each animal has its own requirement tables and its own ingredient library, as in the author’s two Excel programs.' },
       { title: 'Choose the nutritional requirement', go: ['#set'],
         do: [
@@ -129,6 +138,9 @@ const en = {
         why: { suinos: 'The requirement is the feed’s target: how much energy, protein, amino acids, minerals and vitamins the animal needs. A piglet and a lactating sow need very different things. The tables are from Rostagno et al., 2017.',
           frango: 'The requirement is the feed’s target: how much energy, protein, amino acids, minerals and vitamins the animal needs. A chick in its first week and a broiler close to slaughter need very different things. The tables are from Rostagno et al., 2024 and the NRC.',
           all: 'The requirement is the feed’s target: how much energy, protein, amino acids, minerals and vitamins the animal needs. A young animal and an adult need very different things. The tables are from Rostagno et al. and, for broilers, also the NRC.' } },
+      { title: 'Enter the flock and the broiler price', only: 'lucro', go: ['.profit'],
+        do: ['Under Flock and price, enter the price of a kg of broiler and the slaughter age (days 7 to 56).', 'Choose the flock (males, females or as hatched), the feed form (mash or pellets) and whether the price is per kg of live weight or of carcass (carcass from day 14 on).', 'Under Feed energy, leave The most profitable for the program to find the best one, or choose Fixed and enter the energy (2,850 to 3,300 kcal/kg).'],
+        why: "The feed's energy changes the cost of the feed and also the broiler's weight and intake, through Guevara's (2004) equations. The program weighs both, as the Solver in the author's Maximum Profit workbook does, and finds the energy that earns the most." },
       { title: 'Choose the skin colour', only: 'frango', go: ['.swatches'],
         do: ['Choose No pigmentation if your market does not ask for yellow skin.', 'If it does, choose the colour by its dot: Low, Medium or High, from lightest to strongest.'],
         why: 'Skin colour comes from pigments in the feed (carotenoids). When you choose a colour, the program requires a minimum of yellow and red carotenoid, so the list needs supplements of those pigments.' },
@@ -161,17 +173,22 @@ const en = {
     { name: 'Formulate', steps: [
       { title: 'Press Formulate', go: ['#formulate'],
         do: ['Press the yellow Formulate button below the list. On a phone, it stays fixed at the bottom of the screen.', 'If you change anything afterwards, the result says “Out of date: press Formulate”. Just press it again.'],
-        why: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.' },
+        why: { suinos: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.',
+          frango: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.',
+          lucro: 'The program does the sums of the Maximum Profit workbook: at each feed energy it finds the least-cost feed that meets the requirements and limits, and keeps the one that earns the most per 1000 birds.',
+          all: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.' } },
     ] },
     { name: 'After formulating', steps: [
       { title: 'Read the result', go: ['#result .tabs', '#result'],
         do: [
-          'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.',
+          { suinos: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.', frango: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.',
+            lucro: 'Profit: the big number is the profit per 1000 birds. Next to it, the feed energy, the cost of 1 kg of feed, the weight, the intake, the feed conversion and the cuts.', all: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.' },
           'Formula: how much of each ingredient goes in.',
           'Mixing sheet: how many kg of each ingredient to weigh for the batch size you type.',
           'Nutrients: the requirement and what the feed supplies. “Active constraint” means the nutrient ended up right at its limit.',
           'Charts: each nutrient as % of the requirement.',
-          'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.',
+          { suinos: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.', frango: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.',
+            lucro: 'Profit × energy: the profit at each feed energy, with the maximum-profit point marked.', all: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.' },
         ],
         why: 'The Mixing sheet is what goes to the mixer. The other tabs help you understand the formula and make it cheaper.' },
       { title: 'If no feed is possible',
@@ -202,12 +219,12 @@ const es = {
   why: '¿Por qué?',
   go: 'Mostrar en pantalla',
   optional: 'opcional',
-  onlyFrango: 'solo pollos de engorde',
+  onlyFrango: 'solo pollos de engorde', onlyLucro: 'solo máxima ganancia',
   end: 'Sus precios y su lista quedan guardados en este navegador. La próxima vez, basta con abrir y formular.',
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Elija el animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Haga clic en Cerdos o en Pollos de engorde.', suinos: 'En la parte superior de la página, haga clic en Cerdos o en Pollos de engorde.', frango: 'En la parte superior de la página, haga clic en Cerdos o en Pollos de engorde.' }],
+        do: [{ all: 'Haga clic en Cerdos, en Pollos de engorde o en Máxima ganancia.', suinos: 'En la parte superior de la página, haga clic en Cerdos, en Pollos de engorde o en Máxima ganancia.', frango: 'En la parte superior de la página, haga clic en Cerdos, en Pollos de engorde o en Máxima ganancia.' }],
         why: 'Cada animal tiene sus propias tablas de requerimientos y su propia biblioteca de ingredientes, como en los dos programas en Excel del autor.' },
       { title: 'Elija el requerimiento nutricional', go: ['#set'],
         do: [
@@ -223,6 +240,9 @@ const es = {
         why: { suinos: 'El requerimiento es la meta de la ración: cuánta energía, proteína, aminoácidos, minerales y vitaminas necesita el animal. Un lechón y una cerda en lactación necesitan cosas muy distintas. Las tablas son de Rostagno et al., 2017.',
           frango: 'El requerimiento es la meta de la ración: cuánta energía, proteína, aminoácidos, minerales y vitaminas necesita el animal. Un pollito en su primera semana y un pollo cerca del sacrificio necesitan cosas muy distintas. Las tablas son de Rostagno et al., 2024 y del NRC.',
           all: 'El requerimiento es la meta de la ración: cuánta energía, proteína, aminoácidos, minerales y vitaminas necesita el animal. Un animal joven y uno adulto necesitan cosas muy distintas. Las tablas son de Rostagno et al. y, en pollos, también del NRC.' } },
+      { title: 'Indique el lote y el precio del pollo', only: 'lucro', go: ['.profit'],
+        do: ['En Lote y precio, escriba el precio del kg de pollo y la edad de faena (de 7 a 56 días).', 'Elija el lote (machos, hembras o mixto), la ración (harina o peletizada) y si el precio es por kg de peso vivo o de canal (canal solo desde el día 14).', 'En Energía de la ración, deje La de mayor ganancia para que el programa encuentre la mejor, o elija Fija y escriba la energía (de 2.850 a 3.300 kcal/kg).'],
+        why: 'La energía de la ración cambia el costo de la ración y también el peso y el consumo del pollo, según las ecuaciones de Guevara (2004). El programa pesa las dos cosas, como el Solver de la planilla Lucro Máximo del autor, y encuentra la energía que deja más ganancia.' },
       { title: 'Elija el color de la piel', only: 'frango', go: ['.swatches'],
         do: ['Elija Sin pigmentar si su mercado no pide piel amarilla.', 'Si la pide, elija el color por el círculo: Baja, Media o Alta, del más claro al más intenso.'],
         why: 'El color de la piel viene de los pigmentos de la ración (carotenoides). Al elegir un color, el programa exige un mínimo de carotenoide amarillo y rojo; por eso la lista necesita suplementos de esos pigmentos.' },
@@ -255,17 +275,22 @@ const es = {
     { name: 'Formular', steps: [
       { title: 'Haga clic en Formular', go: ['#formulate'],
         do: ['Haga clic en el botón amarillo Formular, debajo de la lista. En el celular, queda fijo al pie de la pantalla.', 'Si cambia algo después, el resultado avisa “Desactualizado: haga clic en Formular”. Basta con hacer clic de nuevo.'],
-        why: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.' },
+        why: { suinos: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.',
+          frango: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.',
+          lucro: 'El programa hace las cuentas de la planilla Lucro Máximo: para cada energía de la ración encuentra la ración de menor costo que cumple los requerimientos y los límites, y se queda con la que deja más ganancia por 1000 aves.',
+          all: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.' } },
     ] },
     { name: 'Después de formular', steps: [
       { title: 'Lea el resultado', go: ['#result .tabs', '#result'],
         do: [
-          'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.',
+          { suinos: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.', frango: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.',
+            lucro: 'Ganancia: el número grande es la ganancia por 1000 aves. Al lado, la energía de la ración, el costo de 1 kg de ración, el peso, el consumo, la conversión y los cortes.', all: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.' },
           'Fórmula: cuánto entra de cada ingrediente.',
           'Hoja de mezcla: cuántos kg pesar de cada ingrediente para el tamaño de lote que usted escriba.',
           'Nutrientes: el requerimiento y lo que aporta la ración. “Restricción activa” quiere decir que el nutriente quedó justo en el límite.',
           'Gráficos: cada nutriente en % del requerimiento.',
-          'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.',
+          { suinos: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.', frango: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.',
+            lucro: 'Ganancia × energía: la ganancia en cada energía de la ración, con el punto de máxima ganancia marcado.', all: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.' },
         ],
         why: 'La Hoja de mezcla es lo que va a la mezcladora. Las otras pestañas ayudan a entender la fórmula y a abaratarla.' },
       { title: 'Si no hay ración posible',
@@ -290,14 +315,14 @@ const GUIDES = { pt, en, es };
 // The guide for a language and animal (null: the first screen), with every text resolved and the other animal's steps left out.
 export function guide(lang, sp) {
   const g = GUIDES[lang] ?? pt, key = sp ?? 'all';
-  const pick = (v) => (v == null || typeof v === 'string' || Array.isArray(v) ? v : v[key]);
+  const pick = (v) => (v == null || typeof v === 'string' || Array.isArray(v) ? v : key === 'lucro' ? v.lucro ?? v.frango : v[key]); // lucro: the broiler texts unless it has its own
   return {
     ...g,
     phases: g.phases.map((ph) => ({
       name: ph.name,
-      steps: ph.steps.filter((s) => !s.only || !sp || s.only === sp).map((s) => ({
+      steps: ph.steps.filter((s) => !s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango')).map((s) => ({
         title: pick(s.title), why: pick(s.why), go: pick(s.go), optional: !!s.optional,
-        only: !sp && s.only ? g.onlyFrango : null,
+        only: !sp && s.only ? (s.only === 'lucro' ? g.onlyLucro : g.onlyFrango) : null,
         do: s.do.map(pick).filter(Boolean),
       })),
     })),

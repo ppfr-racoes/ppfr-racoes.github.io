@@ -1,8 +1,8 @@
 // PPFR Frango de corte: the broiler workbook's own formulas (via xl.js) + the Solver model saved in it, solved with HiGHS.
 // Amounts E8:E37 are % of the diet (Solver: Y38 = 100). Every Formular J row is a SUMPRODUCT of the amounts or a ratio
 // of two of them, and the limits (I, K) come from Nutrientes alone. The one nonlinearity is the phytase dose (see solve).
-import { parseAddr, colStr, colNum } from './xl.js?v=20261224j';
-import { PPFR } from './ppfr.js?v=20261224j';
+import { parseAddr, colStr, colNum } from './xl.js?v=20261224k';
+import { PPFR } from './ppfr.js?v=20261224k';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const CALC_SHEETS = { FM: '1-56 dias id. Fêmeas Des. Médio', FS: '1-56 dias id. Fêmeas Des. Super', MM: '1-56 dias id. Machos Des. Médio', MS: '1-56 dias id. Machos Des. Super' };
@@ -100,14 +100,16 @@ export class Frango extends PPFR {
     if (s.status === 'Optimal') s.skin = { color: this.skin, band: used, feed: this.num(F, 'J99'), yellow: this.num(F, 'I100'), red: this.num(F, 'I101') };
     return s;
   }
+  // The least-cost LP at phytase dose t (the LP also holds J102 = t); c102 is J102's coefficients.
+  doseLP(t, c102 = this.term('J102').c) {
+    this.book.set(F, 'J102', t);
+    const model = this.buildLP();
+    model.cons.push({ r: 102, sense: '=', coef: c102, rhs: t });
+    const res = this.highs.solve(this.lpText(model), { output_flag: false });
+    return res.Status === 'Optimal' ? { t, cost: res.ObjectiveValue, model, res } : { t, cost: Infinity, model, res };
+  }
   solveDose() {
-    const c102 = this.term('J102').c, at = (t) => {
-      this.book.set(F, 'J102', t);
-      const model = this.buildLP();
-      model.cons.push({ r: 102, sense: '=', coef: c102, rhs: t });
-      const res = this.highs.solve(this.lpText(model), { output_flag: false });
-      return res.Status === 'Optimal' ? { t, cost: res.ObjectiveValue, model, res } : { t, cost: Infinity, model, res };
-    };
+    const c102 = this.term('J102').c, at = (t) => this.doseLP(t, c102);
     let best;
     if (c102.every((c) => !c)) best = at(0);
     else {
