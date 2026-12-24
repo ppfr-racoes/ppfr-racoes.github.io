@@ -7,6 +7,7 @@
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
 // Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 18 tables, inputs, costs, added items.
+// Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -493,6 +494,80 @@ if (part(18)) {
   const own = { ings: [{ index: 402, name: 'Meu volumoso', v }], nuts: [] }, copy = run(cj, highs, { ...base, custom: own, ingredients: ings.map((x, i) => (i === big ? { ...x, index: 402 } : x)) });
   if (cols.length !== 39 || cols.some((c) => c.fr === 45) || /* the concentrate is worked out from the forage */ !MINE.check(own, CO, cols)) b3.push(`added items: ${cols.length} columns`);
   if (Math.abs(copy.s.cost - s.cost) > 1e-7) b3.push(`copied ingredient: ${copy.s.cost} vs ${s.cost}`);
+  // A new nutrient binds at its minimum and at its maximum, costs nothing when it is loose, and survives a link.
+  const vals = Object.fromEntries(ings.map((x) => [x.index, 1 + (x.index % 7)])), nut = (min, max) => ({ ings: [], nuts: CO.nutSlots.map((fr, i) => ({ fr, name: 'Teste ' + i, unit: 'g', min: i ? null : min, max: i ? null : max, v: i ? {} : vals })) });
+  const withNut = (min, max) => run(cj, highs, { ...base, custom: nut(min, max) }), loose = withNut(null, null), have = loose.p.num(F, 'J49');
+  if (Math.abs(have - ings.reduce((a, x, i) => a + loose.s.E[i] * vals[x.index], 0)) > 1e-9 || !(have > 0) || Math.abs(loose.s.cost - s.cost) > 1e-9) b3.push(`loose nutrient ${loose.s.cost} vs ${s.cost}`);
+  for (const [r, want] of [[withNut(have * 1.05, null), have * 1.05], [withNut(null, have * 0.95), have * 0.95]]) if (r.s.how !== 'proved' || r.s.check.length || Math.abs(r.p.num(F, 'J49') / want - 1) > 1e-7 || !(r.s.cost > s.cost)) b3.push(`new nutrient: ${r.s.status} ${r.p.num(F, 'J49')} for ${want}`);
+  const m5 = nut(have, have * 2), back = MINE.unpack(JSON.parse(JSON.stringify(MINE.pack(m5, new Set(ings.map((x) => x.index)))))); if (!MINE.check(m5, CO, cols) || JSON.stringify(back.nuts) !== JSON.stringify(m5.nuts) || MINE.newSlot(CO, m5) !== null) b3.push('new nutrients: link or slots');
   report('beef: inputs, milk, costs, labels, added items', !b3.length, `${all.length} feeds${b3.length ? '; ' + b3.slice(0, 8).join(', ') : ''}`);
+}
+if (part(19)) { // dogs and cats
+  const { tr } = await import('../js/i18n.js'), { petName } = await import('../js/names-pet.js'), highs = await loadHighs(), F = 'Formular', D = SPECIES.caes, C = SPECIES.gatos;
+  const pj = JSON.parse(read('../engine/pet.json')), wb = new Book(pj); let n = 0; const bad = [];
+  for (const [s, cells] of Object.entries(pj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    n++; const v = wb.get(s, a);
+    if (!same(v, cached) && !(s === F && /^BR\d+$/.test(a) /* blank/1000: #VALUE! in Excel, read by nothing */) && String(v).replace('.', ',') !== cached /* 1.75 typed as text */) bad.push(`${s}!${a} ${JSON.stringify(v)} vs ${JSON.stringify(cached)}`);
+  }
+  report('pets: formulas', !bad.length, `${n} formulas, ${bad.length} mismatches${bad.length ? '; ' + bad.slice(0, 5).join(' | ') : ''}`);
+  const state = (S) => { const b = new S.Engine(pj, null).book, g = (s, a) => b.get(s, a), ings = [];
+    for (let r = 5; r <= 34; r++) { const i = g('Ingredientes', 'B' + r); if (S.isFeed(i)) ings.push({ index: i, cost: g('Ingredientes', 'C' + r), min: g('Ingredientes', 'D' + r) ?? 0, max: g('Ingredientes', 'E' + r) ?? S.defMax }); }
+    return { species: S.id, set: S.DEFAULT_SET, calc: Object.fromEntries(Object.entries(S.CALCS).map(([c, x]) => [c, Object.fromEntries(x.fields.map((f) => [f.id, f.def ?? g(x.sheet, f.cell)]))])), ingredients: ings, ...S.defaults(g) }; };
+  const dog = state(D), cat = state(C), saved = run(pj, highs, dog), want = wb.get(F, 'K1');
+  report('pets: the saved Excel case', Math.abs(saved.s.cost - want) < 1e-6 && Array.from({ length: 65 }, (_, i) => i).every((i) => Math.abs(saved.p.num(F, 'J' + (8 + i)) - wb.get(F, 'J' + (8 + i))) < 1e-3) && !saved.s.check.length, `${saved.s.cost} vs ${want}`);
+  const b = [], how = {}; let seed = 5, times = []; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (const [S, base] of [[D, dog], [C, cat]]) {
+    const sets = S.GROUPS.flatMap((g) => g.cols), get = (s, a) => wb.get(s, a), lib = S.lib(get);
+    if (new Set(sets).size !== sets.length || sets.some((c) => !S.CALCS[c])) b.push(`${S.id}: tables`);
+    if (base.ingredients.some((x) => !lib.includes(x.index))) b.push(`${S.id}: default food not in the library`);
+    for (let t = 0; t < 8; t++) for (const set of sets) {
+      const st = structuredClone({ ...base, set });
+      if (t) {
+        for (const f of S.CALCS[set].fields) st.calc[set][f.id] = f.options ? f.options[Math.floor(rnd() * f.options.length)][0] : f.id === 'pWeight' ? Math.round(100 + rnd() * 500) : f.id === 'pAdult' ? Math.round(600 + rnd() * 300) : Math.round(f.min + rnd() * (f.max - f.min));
+        st.maxIntake = t > 4 ? S.intakeRange[1] : st.maxIntake;
+        for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd();
+        for (let k = 0; k < 6; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.5 + rnd() * 20, min: 0, max: 10000 }); }
+      }
+      const t0 = performance.now(), r = run(pj, highs, st), w = `${S.id} ${set}#${t}`; times.push(performance.now() - t0); how[r.s.status] = (how[r.s.status] ?? 0) + 1;
+      if (!t && r.s.status !== 'Optimal' && set !== 'AS') b.push(`${w}: ${r.s.status} as offered`); // AS: a sled dog eats more than 680 g
+      if (r.s.check?.length) b.push(`${w}: ${r.s.check[0]}`);
+      if (r.s.status !== 'Optimal' && !r.p.diagnose(r.s.model).rows?.length) b.push(`${w}: no diagnosis`);
+    }
+    for (const set of sets) for (const f of S.CALCS[set].fields) { // each input moves its table
+      const need = (v) => { const p = new S.Engine(pj, null); S.configure(p, { ...base, set, calc: { ...base.calc, [set]: { ...base.calc[set], [f.id]: v } } }); return Array.from({ length: 64 }, (_, i) => p.num(F, 'I' + (8 + i)).toPrecision(12)).join(); };
+      const vs = f.options ? f.options.map(([v]) => need(v)) : [need(f.min), need(f.max)]; if (new Set(vs).size !== vs.length) b.push(`${S.id} ${set}: ${f.id} changes nothing`);
+      if (f.options ? !f.options.some(([v]) => v === base.calc[set][f.id]) : !(base.calc[set][f.id] >= f.min && base.calc[set][f.id] <= f.max)) b.push(`${S.id} ${set}: ${f.id} starts at ${base.calc[set][f.id]}`);
+    }
+    for (const l of ['pt', 'en', 'es']) {
+      const L = tr(l, S.id), labels = S.GROUPS.flatMap((g) => g.cols.map((c) => `${L.g[g.id]} ${S.setLabel(c, null, L)}`)), names = lib.map((i) => S.ingName(get, i, l));
+      if (new Set(labels).size !== sets.length || labels.some((x) => /undefined/.test(x))) b.push(`labels ${S.id} ${l}`);
+      if (names.some((x) => !x || /undefined/.test(x))) b.push(`names ${S.id} ${l}`);
+      for (const g of S.GROUPS) if (!L.tagShort[g.fam]) b.push(`tag ${l} ${g.fam}`);
+      for (const x of Object.values(S.CALCS)) for (const f of x.fields) { if (!L[f.id]) b.push(`input ${l} ${f.id}`); for (const [, k] of f.options ?? []) if (!L[k]) b.push(`option ${l} ${k}`); }
+      for (const g of L.chartGroups.keys()) if (!S.chartLists[g]) b.push(`chart group ${l}`);
+      if (Array.from({ length: 64 }, (_, i) => S.nutName(get, 8 + i, l)).some((x, i, a) => !x || a.indexOf(x) !== i)) b.push(`nutrient names ${l}`);
+      if (/undefined/.test([L.pWeight, L.pEnergy, L.pDensity, L.pProtein, L.kcalDay, L.compEnergy])) b.push(`texts ${l}`);
+    }
+    const toxic = lib.filter((i) => /alho|cebola|\buva|abacate|cacau|chocolate|carambola|tamarindo|mamona|guaraná|refogad/i.test(get('Ingredientes', 'B' + (53 + i))) && i !== 485 /* caqui chocolate: a persimmon */); if (toxic.length) b.push(`toxic: ${toxic}`);
+    if (S.chartLists.flat().map((x) => x + 4).sort((x, y) => x - y).join() !== Array.from({ length: 64 }, (_, i) => 8 + i).join()) b.push('chart rows');
+    if (JSON.stringify(S.decode(S.encode(base))) !== JSON.stringify({ maxIntake: base.maxIntake }) || S.decode({ x: 1e5 }) !== false) b.push('link');
+    // What users add
+    const cols = MINE.compCols(pj, S), r0 = run(pj, highs, base), big = r0.s.E.indexOf(Math.max(...r0.s.E)), src = base.ingredients[big].index, p0 = new S.Engine(pj, null);
+    const v = Object.fromEntries(cols.map(({ col }) => [col, p0.book.get('Ingredientes', col + S.rowOf(src))]).filter(([, y]) => typeof y === 'number' && y !== 0));
+    const own = (vals) => ({ ings: [{ index: 896, name: 'Teste', v: vals }], nuts: [] }), with896 = (vals) => run(pj, highs, { ...base, custom: own(vals), ingredients: base.ingredients.map((x, i) => (i === big ? { ...x, index: 896 } : x)) });
+    if (!MINE.check(own(v), S, cols) || !cols.some((c) => c.col === 'H') || Math.abs(with896(v).s.cost - r0.s.cost) > 1e-7) b.push(`${S.id}: copied food ${with896(v).s.cost} vs ${r0.s.cost}`);
+    const { H, ...noH } = v, blank = with896(noH); if (Math.abs(blank.p.num('Ingredientes', 'H949') - p0.num('Ingredientes', 'H' + S.rowOf(src))) > 1e-6) b.push(`${S.id}: blank energy ${blank.p.num('Ingredientes', 'H949')}`);
+    const vals = Object.fromEntries(base.ingredients.filter((x) => x.index > 1 /* the free filler would supply it at no cost */).map((x) => [x.index, 1 + (x.index % 7)])), nut = (min, max, fr) => ({ ings: [], nuts: [{ fr, name: 'Teste', unit: 'g', min, max, v: vals }] });
+    for (const fr of S.nutSlots) { const q = (min, max) => run(pj, highs, { ...base, custom: nut(min, max, fr) }), have = q(null, null).p.num(F, 'J' + fr);
+      for (const [r, x] of [[q(have * 1.03, null), have * 1.03], [q(null, have * 0.97), have * 0.97]]) if (r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / x - 1) > 1e-6 || !(r.s.cost > r0.s.cost)) b.push(`${S.id}: new nutrient ${fr} ${r.s.status} ${r.p.num(F, 'J' + fr)}/${x} ${r.s.cost}/${r0.s.cost}`); }
+    const c0 = costOf(r0, base); for (const fr of [9, 10, 11, 32]) { const x = stricter(pj, highs, base, fr, 'min'); if (x == null || x < c0 - 1e-9) b.push(`stricter ${fr} ${x}`); }
+  }
+  const h = (S) => new S.Engine(pj, null).num('Ingredientes', 'H' + 108); if (h(D) === h(C) || !(h(C) > 1000)) b.push('energy by animal');
+  // FEDIAF puppies past half the adult weight: no maximum for linoleic acid, one before that
+  const lin = (stage) => { const p = new D.Engine(pj, null); D.configure(p, { ...dog, set: 'AK', calc: { ...dog.calc, AK: { ...dog.calc.AK, pStage: stage } } }); return p.num(F, 'K32'); }; if (lin(4) !== 10000 || !(lin(2) > 0 && lin(2) < 100)) b.push(`linoleic maximum ${lin(2)} ${lin(4)}`);
+  { const p = new C.Engine(pj, null); C.configure(p, { ...cat, set: 'Z' }); if (Math.abs(p.num(F, 'I32') - 1.4 * p.num(F, 'I9') / 1000) > 1e-9) b.push(`linoleic acid, late gestation: ${p.num(F, 'I32')}`); }
+  if (petName(666, 'en', 'Carne, bovina, lagarto, cru', '') !== 'Beef, eye of round, raw') b.push('beef names');
+  report('pets: all 41 tables, inputs, names, links, added items', !b.length, `${JSON.stringify(how)}, ${(times.reduce((x, y) => x + y) / times.length).toFixed(0)} ms each${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

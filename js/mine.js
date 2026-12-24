@@ -1,7 +1,7 @@
 // What a user adds, the way the author's Excel allows it: new ingredients in the library's empty rows and new
 // nutrients in its spare "Nutriente" rows. Nothing that exists is changed. Kept in this browser (and in saved formulas,
 // share links and files); written into each formulation's own copy of the workbook, like typing into those rows.
-import { colStr } from '../engine/xl.js?v=20261224v';
+import { colStr } from '../engine/xl.js?v=20261224w';
 
 const trim = (v) => String(v ?? '').trim();
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -12,14 +12,14 @@ export const empty = () => ({ ings: [], nuts: [] });
 
 // The composition a new ingredient can be given: every column a Formular nutrient row sums (J = SUMPRODUCT(E, X7:X36),
 // X7 = Ingredientes!col5 / 1000, / 100 or, for dairy, as it is), less the spare nutrients' columns and the columns the empty rows already
-// fill (swine G, the weight; the electrolyte balance formulas).
+// fill (swine G, the weight; the electrolyte balance formulas). compOver: columns whose formula a typed value replaces (pets: the energy).
 export function compCols(json, S) {
   const F = json.sheets.Formular, I = json.sheets.Ingredientes, free = S.rowOf(S.free[0]), out = [];
   const spare = new Set(S.nutSlots.map(nutCol));
   for (let fr = S.nutRows[0]; fr <= S.nutRows[1]; fr++) {
-    const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:32|37|46),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
+    const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:32|37|44|46),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
     const q = m && /^=Ingredientes!\$?([A-Z]+)\$?5(?:\/(?:100|1000))?$/.exec(String(F[m[1] + '7']?.[0] ?? ''));
-    if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1]) && I[q[1] + free] == null) out.push({ fr, col: q[1] });
+    if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1]) && (I[q[1] + free] == null || S.compOver?.includes(q[1]))) out.push({ fr, col: q[1] });
   }
   return out;
 }

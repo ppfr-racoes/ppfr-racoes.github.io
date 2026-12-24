@@ -1,17 +1,17 @@
-import { startSolver, call } from './solver.js?v=20261224v';
-import { applyToBook } from './sheet.js?v=20261224v';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224v';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224v';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261224v';
-import * as MINE from './mine.js?v=20261224v';
-import { withProfit } from '../engine/lucro.js?v=20261224v';
+import { startSolver, call } from './solver.js?v=20261224w';
+import { applyToBook } from './sheet.js?v=20261224w';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224w';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224w';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261224w';
+import * as MINE from './mine.js?v=20261224w';
+import { withProfit } from '../engine/lucro.js?v=20261224w';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MINERALS = ['cu', 'fe', 'mn', 'se', 'zn']; // the species' mineral source cells, in this order (see species.js)
 const LANG = 'ppfr-lang';
 
-// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro or ?a=corte; none: the choice screen). Its groups, cells and names: species.js.
+// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes or ?a=gatos; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
@@ -23,11 +23,12 @@ const ANIMALS = [
   { id: 'suinos', color: 'yellow', note: 'pickSuinos', progs: [{ id: 'suinos' }] },
   { id: 'aves', color: 'pink', note: 'pickAves', progs: [{ id: 'frango', goals: ['frango', 'lucro'] }, { id: 'poedeiras' }] },
   { id: 'bovinos', color: 'green', note: 'pickBovinos', progs: [{ id: 'leite', goals: ['leite', 'leitelucro'] }, { id: 'corte' }] },
+  { id: 'pets', color: 'blue', note: 'pickPets', progs: [{ id: 'caes' }, { id: 'gatos' }] },
 ];
 const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
 const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
-const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos })[a.id];
-const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte })[id];
+const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets })[a.id];
+const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
   SP = SPECIES[id];
@@ -73,7 +74,7 @@ function defaults() { // always from the workbook as saved, never from a solved 
     if (SP.isFeed ? SP.isFeed(index) : index > 1) ings.push({ index, cost: cell('Ingredientes', 'C' + r), min: cell('Ingredientes', 'D' + r) ?? 0, max: cell('Ingredientes', 'E' + r) ?? SP.defMax });
   }
   const calc = {};
-  for (const [col, c] of Object.entries(CALCS)) calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, cell(c.sheet, f.cell)]));
+  for (const [col, c] of Object.entries(CALCS)) calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? cell(c.sheet, f.cell)]));
   return {
     v: 1, species: SP.id, set: SP.DEFAULT_SET, calc, ingredients: ings,
     ...SP.defaults(cell), batch: cell('Ficha de Mistura', SP.batchCell ?? 'D5') ?? 1000,
@@ -190,7 +191,7 @@ function renderSaved() {
   $('#saved-count').textContent = list.length ? String(list.length) : '';
   $('#saved-list').innerHTML = list.map((f) => `<li data-id="${esc(f.id)}">
       <input class="saved-name" value="${esc(f.name)}" maxlength="80" aria-label="${esc(L.nameLabel)}">
-      <span class="saved-meta">${esc(L.g[groupOf(f.set).id])} · <span class="fig">${fmt(f.per100, 2)}</span> ${esc(costUnit(f.set))} · ${esc(new Date(f.date).toLocaleDateString(loc()))}</span>
+      <span class="saved-meta">${esc(L.g[groupOf(f.set).id])} · <span class="fig">${fmt(f.per100, costDec())}</span> ${esc(costUnit(f.set))} · ${esc(new Date(f.date).toLocaleDateString(loc()))}</span>
       <span class="saved-act"><button type="button" class="link" data-open>${esc(L.open)}</button><button type="button" class="link" data-del>${esc(L.del)}</button></span></li>`).join('');
 }
 
@@ -218,12 +219,14 @@ function renderAnimal() {
   const daily = isDaily(state.set), calc = CALCS[state.set];
   const fields = calc ? calc.fields.map((f) => {
     const v = state.calc[state.set][f.id], id = 'f-' + f.id;
-    if (f.options) return `<div class="field"><span class="label" id="${id}">${esc(L[f.id])}</span><div class="seg" role="radiogroup" aria-labelledby="${id}">${f.options.map(([val, k]) =>
+    if (f.select) return `<div class="field wide"><label class="label" for="${id}">${esc(L[f.id])}</label><select id="${id}" data-calc="${f.id}">${f.options.map(([val, k]) =>
+      `<option value="${val}"${v === val ? ' selected' : ''}>${esc(L[k])}</option>`).join('')}</select></div>`;
+    if (f.options) return `<div class="field${f.wide ? ' wide' : ''}"><span class="label" id="${id}">${esc(L[f.id])}</span><div class="seg" role="radiogroup" aria-labelledby="${id}">${f.options.map(([val, k]) =>
       `<label><input type="radio" name="${id}" data-calc="${f.id}" value="${val}"${v === val ? ' checked' : ''}><span>${esc(L[k])}</span></label>`).join('')}</div></div>`;
     const sc = f.scale || 1, shown = v / sc, dec = Math.log10(sc);
     return `<div class="field"><label class="label" for="${id}">${esc(L[f.id])}</label><div class="num"><input id="${id}" inputmode="decimal" data-calc="${f.id}" value="${esc(plain(shown))}" aria-describedby="${id}-r"><span class="unit">${esc({ days: L.days, week: L.week }[f.unit] ?? f.unit)}</span></div><span class="range" id="${id}-r">${fmt(f.min / sc, dec)}–${fmt(f.max / sc, dec)}</span></div>`;
   }).join('') : '';
-  const ref = SP.intakeOf ? SP.intakeOf(json, state.set) : get(state.set + '6'), IR = SP.intakeRange ?? [200, 20000];
+  const ref = SP.intakeRef ? SP.intakeRef : SP.intakeOf ? SP.intakeOf(json, state.set) : get(state.set + '6'), IR = SP.intakeRange ?? [200, 20000];
   const pr = state.profit, PR = SP.profitRange;
   const segField = (k, label, opts, cur) => `<div class="field"><span class="label" id="pr-${k}-l">${esc(label)}</span><div class="seg" role="radiogroup" aria-labelledby="pr-${k}-l">${segs('pr-' + k, opts, cur, ` data-pr="${k}"`)}</div></div>`;
   const profit = PR?.milk ? `<fieldset class="calc profit"><legend>${esc(L.profitInputs)}</legend><div class="grid">
@@ -386,7 +389,7 @@ function editIng(index) {
     <div class="ed-body">
       <div class="field wide"><label class="label" for="ed-name">${esc(L.ingNameLabel)}</label><input id="ed-name" maxlength="80" value="${esc(x?.name ?? '')}" autocomplete="off"><span class="range" id="ed-name-r"></span></div>
       <div class="field wide"><label class="label" for="ed-copy">${esc(L.copyFrom)}</label><select id="ed-copy"><option value="">${esc(L.copyNone)}</option>${lib.map(([i, n]) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>
-      <p class="note">${esc(L.compNote)}</p>
+      <p class="note">${esc(L.compNote)}${L.compEnergy ? ` ${esc(L.compEnergy)}` : ''}</p>
       <div class="combo ed-filter"><svg class="search" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="ed-filter" type="search" placeholder="${esc(L.filterNut)}" aria-label="${esc(L.filterNut)}" autocomplete="off"></div>
       ${nuts}${comp}
     </div>
@@ -521,11 +524,11 @@ function renderResult(r) {
   const optimal = s.status === 'Optimal', pf = optimal ? s.profit : undefined; // pf: the profit page's figures (engine/lucro.js)
   const [tagV, tagU] = pf ? [pf.value, L.profitPer1000] : [num(cell('Formular', 'I1')), costUnit(set)];
   const tag = optimal ? `
-    <figure class="tag tag--${SP.famTag[fam]}" aria-label="${esc(tagU)}: ${esc(fmt(tagV, 2))}">
+    <figure class="tag tag--${SP.famTag[fam]}" aria-label="${esc(tagU)}: ${esc(fmt(tagV, costDec()))}">
       ${tagSVG()}
       <div class="tag-ink">
         <span class="tag-fam">${esc(L.tagShort[fam])}</span>
-        <span class="tag-num">${fmt(tagV, 2)}</span>
+        <span class="tag-num">${fmt(tagV, costDec())}</span>
         <span class="tag-unit">${esc(tagU)}</span>
       </div>
     </figure>` : '';
@@ -537,7 +540,7 @@ function renderResult(r) {
       <div><dt>${esc(L.feedIntake)}</dt><dd class="fig">${fmt(pf.intake, 0)} <small>g</small></dd></div>
       <div><dt>${esc(L.fcr)}</dt><dd class="fig">${fmt(pf.fcr, 3)}</dd></div>
       ${pf.carcass != null ? `<div><dt>${esc(L.cuts)}</dt><dd>${esc(fill(L.cutsTxt, { c: fmt(pf.carcass, 0), b: fmt(pf.breast, 0), t: fmt(pf.thigh, 0) }))}</dd></div>` : ''}` :
-      SP.facts ? factRows(SP.facts(cell, L, fmt)) :
+      SP.facts ? factRows(SP.facts(cell, L, fmt, set)) :
       daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${label(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
@@ -593,7 +596,7 @@ function formulaTable({ s, st, daily, total }) {
         <td class="n fig">${fmt(pct, 3)}</td>${amt ? `<td class="n fig opt">${amount(e)}</td>` : ''}<td class="n fig opt">${fmt(x.cost, 2)}</td>${cmpCells(x.index, pct)}</tr>`;
     }).join('')}${gone.map(([index]) => `<tr class="gone"><th scope="row">${esc(ingName(index))}</th><td class="n fig">${fmt(0, 3)}</td>${amt ? '<td class="opt"></td>' : ''}<td class="opt"></td>${cmpCells(index, 0)}</tr>`).join('')}</tbody>
     <tfoot><tr><th scope="row">${esc(L.total)}</th><td class="n fig">${fmt(100, 3)}</td>${amt ? `<td class="n fig opt">${amount(J8)}</td>` : ''}<td class="opt"></td>${cmp ? `<td class="n fig">${fmt(100, 3)}</td><td></td>` : ''}</tr></tfoot></table>
-    ${cmp ? `<p class="legend cost-vs">${esc(fill(L.costVs, { a: fmt(per100, 2), b: fmt(cmp.per100, 2), n: cmp.name, d: signed(per100 - cmp.per100, 2) }))}</p>` : ''}`;
+    ${cmp ? `<p class="legend cost-vs">${esc(fill(L.costVs, { a: fmt(per100, costDec()), b: fmt(cmp.per100, costDec()), n: cmp.name, d: signed(per100 - cmp.per100, costDec()) }))}</p>` : ''}`;
 }
 function refreshCompare() { // the saved list changed: redraw the Formula tab if a result is showing
   if (!readSaved().some((f) => f.id === compareId)) compareId = null;
@@ -623,7 +626,7 @@ function nutrientTable({ p }) {
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
       <td class="n fig ${c.min ? '' : 'info'}">${auto(vI)}</td><td class="n fig prov">${auto(vJ)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}</td>
-      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX ? '—' : auto(vK)}</td><td class="n stars">${esc(stars)}</td>
+      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX || SP.noMax?.(cell, fr) ? '—' : auto(vK)}</td><td class="n stars">${esc(stars)}</td>
       ${SP.perKgFeed ? `<td class="n fig per">${typeof N === 'number' ? `${auto(N)} <small>${esc(O === '-' ? '' : O)}</small>` : ''}</td>` : ''}</tr>`);
   }
   return `<div class="filter seg" role="radiogroup" aria-label="${esc(L.tabNutrients)}">
@@ -800,10 +803,11 @@ function renderChrome() {
   if (SP) setBusy(working);
 }
 const id2name = (L) => spName(L, SP.id);
+const costDec = () => SP.costDec ?? 2; // dogs and cats: cents per animal per day
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224v" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224w" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -821,7 +825,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261224v'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261224w'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -903,7 +907,7 @@ function bind() {
       if (k === 'emode') { state.profit.energy = v ? Number(baseCell('Formular', 'Z2')) * 10 : null; renderAnimal(); } else state.profit[k] = v;
       touch(); return;
     }
-    if (el.dataset.calc && el.type === 'radio') { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
+    if (el.dataset.calc && (el.type === 'radio' || el.tagName === 'SELECT')) { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
     if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
     if (el.id === 'mine-file') { if (el.files[0]) importMine(el.files[0]); el.value = ''; return; }
     if (el.id === 'compare') { compareId = el.value || null; refreshCompare(); $('#compare')?.focus(); return; }
@@ -924,7 +928,7 @@ function bind() {
       x[k] = v === null ? (k === 'cost' ? null : k === 'min' ? 0 : SP.defMax) : v;
       touch(); return;
     }
-    if (el.dataset.calc) {
+    if (el.dataset.calc && el.type !== 'radio' && el.tagName !== 'SELECT') {
       const f = CALCS[state.set].fields.find((q) => q.id === el.dataset.calc), sc = f.scale || 1;
       if (!rangeError(el, f.min / sc, f.max / sc, Math.log10(sc))) { state.calc[state.set][f.id] = Math.round(v * sc); touch(); }
       return;
@@ -994,7 +998,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261224v', 'vendor/highs.mjs?v=20261224v', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261224w', 'vendor/highs.mjs?v=20261224w', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1019,7 +1023,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261224v')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261224w')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

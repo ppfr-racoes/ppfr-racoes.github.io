@@ -217,6 +217,7 @@ export class Book {
   fn(n, sheet, ev) {
     const A = n.args;
     switch (n.f) {
+      case 'IFERROR': { const v = ev(A[0]); return isErr(v) ? ev(A[1]) : v; }
       case 'IF': {
         const c = toBool(ev(A[0])); if (isErr(c)) return c;
         if (c) return A[1] && A[1].t !== 'missing' ? ev(A[1]) : (A[1] ? 0 : true);

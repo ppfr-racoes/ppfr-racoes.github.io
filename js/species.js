@@ -1,20 +1,22 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224v';
-import { Frango } from '../engine/frango.js?v=20261224v';
-import { Lucro } from '../engine/lucro.js?v=20261224v';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224v';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224v';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224v';
-import { feedName, BANNED } from './names-leite.js?v=20261224v';
-import { Corte, MILK } from '../engine/corte.js?v=20261224v';
-import * as BEEF from './names-corte.js?v=20261224v';
-import { colNum, colStr } from '../engine/xl.js?v=20261224v';
-import * as SW from './sets.js?v=20261224v';
-import * as SHEET_SW from './sheet.js?v=20261224v';
-import * as SHEET_FR from './sheet-frango.js?v=20261224v';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224v';
+import { PPFR } from '../engine/ppfr.js?v=20261224w';
+import { Frango } from '../engine/frango.js?v=20261224w';
+import { Lucro } from '../engine/lucro.js?v=20261224w';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224w';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224w';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224w';
+import { feedName, BANNED } from './names-leite.js?v=20261224w';
+import { Corte, MILK } from '../engine/corte.js?v=20261224w';
+import * as BEEF from './names-corte.js?v=20261224w';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261224w';
+import * as PET from './names-pet.js?v=20261224w';
+import { colNum, colStr } from '../engine/xl.js?v=20261224w';
+import * as SW from './sets.js?v=20261224w';
+import * as SHEET_SW from './sheet.js?v=20261224w';
+import * as SHEET_FR from './sheet-frango.js?v=20261224w';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224w';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -473,10 +475,10 @@ const corte = {
   },
   ingName: (get, index, lang) => BEEF.feedName(index, lang) ?? trim(get('Ingredientes', 'B' + (39 + index))),
   libMax: (get, index) => (index === MILK ? 100 : get('Ingredientes', 'E' + (39 + index)) ?? 100),
-  rowOf: (index) => 39 + index, free: [402, 502], nutSlots: [], nutMax: true, // the empty library rows 441..541; no spare nutrient here
+  rowOf: (index) => 39 + index, free: [402, 502], nutSlots: [49, 50, 51, 52, 53], nutMax: true, // the empty library rows 441..541; this workbook has no spare nutrient, so the site adds five rows below its last one (in corte.json)
   nutName: (get, fr, lang) => CO_NUT[lang][fr - 8],
   total: (get) => num(get('Formular', 'E34')), // as fed
-  nutRows: [8, 47], perKgFeed: false, skipCost: [],
+  nutRows: [8, 53], perKgFeed: false, skipCost: [],
   chartRows: [[4, 43], [4, 43], [4, 43], [4, 43]], chartOff: 4, chartMaxRow: null, chartByList: true, // Gráficos has them in the sheet's order; here by subject
   chartLists: [[4, 5, 27, 37, 6, 9, 38, 42, 26, 10, 28, 43, 36, 11], [7, 8, 12, 13, 14, 15, 23], [16, 17, 18, 19, 20, 21, 22, 24], [25, 41, 29, 30, 33, 31, 32, 34, 35, 39, 40]],
   costUnit: (daily, L) => L.costDay,
@@ -498,5 +500,97 @@ const corte = {
   encode: () => ({}),
   decode: () => ({}),
 };
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte };
+// ---------- dogs and cats ----------
+// One workbook (PPFR Dogcat) and two pages: Macro1..Macro55 copy a requirement column into C with its animal (dog or cat), which also sets the
+// energy of the foods. The blank columns for the user's own tables (AW, AX, BL, BM, BP..BT, BV..BZ) are not offered.
+const PET_W = (scale, def) => ({ id: 'pWeight', cell: 'D4', min: 1, max: 1500, scale, unit: 'kg', def }); // the spins D4, D5: 1..1500 (÷ 10 dogs, ÷ 100 cats)
+const petAdult = (scale) => ({ id: 'pAdult', cell: 'D5', min: 1, max: 1500, scale, unit: 'kg' });
+const petBasis = (cell) => ({ id: 'pBasis', cell, wide: true, options: [[2, 'pPerME'], [1, 'pPerBW']] }); // NRC tables: C269..C278 dogs, C280..C287 cats
+const petOne = (id, cell, min, max, unit = '', scale) => ({ id, cell, min, max, unit, scale });
+const petCalcs = (o) => Object.fromEntries(Object.entries(o).map(([col, fields]) => [col, { sheet: 'Nutrientes', fields }]));
+const DW = PET_W(10), KW = PET_W(100), CW4 = PET_W(100, 400); // adult cats start at 4 kg, the workbook's reference cat (BI331, BK331)
+const DOG_CALCS = petCalcs({
+  I: [DW, petAdult(10), petBasis('C269')], J: [DW, petAdult(10), petBasis('C270')],
+  AK: [DW, { id: 'pStage', cell: 'AH337', wide: true, select: true, options: [[1, 'pNewborn'], [2, 'pTo50'], [3, 'pTo80'], [4, 'pTo100']] }],
+  ...Object.fromEntries(['K', 'L', 'M', 'N', 'O', 'P', 'Q'].map((c, i) => [c, [DW, petBasis('C' + (271 + i))]])),
+  R: [DW, petOne('pPups', 'R262', 1, 8), petOne('pWeek', 'R263', 1, 4, 'week'), petBasis('C278')],
+  AJ: [DW, { id: 'pLevel', cell: 'AH336', wide: true, options: [[1, 'p95'], [2, 'p110']] }],
+  AN: [DW, petOne('pFactor75', 'AN332', 125, 140, 'kcal')], AO: [DW, petOne('pFactor75', 'AO332', 95, 130, 'kcal')], AP: [DW, petOne('pFactor75', 'AP332', 80, 120, 'kcal')],
+  AQ: [DW, { id: 'pActivity', cell: 'AQ332', wide: true, select: true, options: [[1, 'pAct1'], [2, 'pAct2'], [3, 'pAct3']] }],
+  AR: [DW, petOne('pFactor75', 'AR332', 150, 175, 'kcal')], AS: [DW, petOne('pFactor75', 'AS332', 860, 1240, 'kcal')], AT: [DW, petOne('pFactor75', 'AT332', 20, 90, 'kcal')],
+  AU: [DW, petOne('pFactor75', 'AU332', 200, 250, 'kcal')], AV: [DW, petOne('pFactor75', 'AV332', 80, 132, 'kcal')],
+  AL: [DW, { id: 'pGest', cell: 'AH338', wide: true, options: [[1, 'pGest1'], [2, 'pGest2']] }],
+  AM: [DW, petOne('pPups', 'AH339', 1, 8), petOne('pWeek', 'AM332', 1, 4, 'week')],
+});
+const CAT_CALCS = petCalcs({
+  V: [KW, petAdult(100), petBasis('C280')], W: [CW4, petBasis('C281')], X: [CW4, petBasis('C282')], Y: [CW4, petOne('pFactor75', 'Y102', 55, 260, 'kcal'), petBasis('C283')], Z: [CW4, petBasis('C284')],
+  AA: [CW4, petOne('pWeek', 'AA332', 1, 7, 'week'), petBasis('C285')], AB: [CW4, petOne('pWeek', 'AB332', 1, 7, 'week'), petBasis('C286')], AC: [CW4, petOne('pWeek', 'AC332', 1, 7, 'week'), petBasis('C287')],
+  BB: [CW4, { id: 'pLevel', cell: 'BB332', wide: true, options: [[1, 'p75'], [2, 'p100']] }],
+  BC: [KW, petOne('pMer', 'BC328', 20, 25, '×', 10)], BD: [KW, petOne('pMer', 'BD328', 175, 200, '×', 100)], BE: [KW], BF: [CW4],
+  BG: [CW4, { id: 'pLitter', cell: 'BG321', wide: true, options: [[1, 'pLit1'], [2, 'pLit2'], [3, 'pLit3']] }, petOne('pWeek', 'BG332', 1, 7, 'week')],
+  BH: [CW4, petOne('pFactor67', 'BH332', 52, 75, 'kcal')], BI: [petOne('pFactorKg', 'BI332', 35, 45, 'kcal')], BJ: [CW4], BK: [petOne('pFactorKg', 'BK332', 60, 65, 'kcal')], // BI, BK: always a 4 kg cat
+});
+const DOG_GROUPS = [
+  { id: 'dGrow', fam: 'grow', cols: ['I', 'J', 'AK'] }, { id: 'dNrc', fam: 'adult', cols: ['K', 'L', 'M', 'N', 'O', 'P'] },
+  { id: 'dFed', fam: 'adult', cols: ['AJ', 'AN', 'AO', 'AP', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AV'] }, { id: 'dRep', fam: 'repro', cols: ['Q', 'R', 'AL', 'AM'] },
+];
+const CAT_GROUPS = [
+  { id: 'cGrow', fam: 'grow', cols: ['V', 'BC', 'BD', 'BE'] }, { id: 'cNrc', fam: 'adult', cols: ['W', 'X', 'Y'] },
+  { id: 'cFed', fam: 'adult', cols: ['BB', 'BH', 'BI', 'BJ', 'BK'] }, { id: 'cRep', fam: 'repro', cols: ['Z', 'AA', 'AB', 'AC', 'BF', 'BG'] },
+];
+const PET_NUT = { // Formular rows 8..71: the workbook abbreviates, and its English and Spanish have gaps
+  pt: ['Consumo', 'Energia metabolizável', 'Proteína bruta', 'Cálcio', 'Fósforo total', 'Fósforo disponível', 'Potássio', 'Sódio', 'Cloro', 'Lisina total', 'Metionina total', 'Metionina + cistina total', 'Triptofano total', 'Treonina total', 'Arginina total', 'Glicina + serina total', 'Valina total', 'Isoleucina total', 'Leucina total', 'Histidina total', 'Fenilalanina total', 'Fenilalanina + tirosina total', 'Matéria seca', 'Extrato etéreo', 'Ácido linoleico C18:2 (ω6)', 'Ácido linolênico C18:3 (ω3)', 'Ácido araquidônico C20:4 (ω6)', 'EPA + DHA (ω3)', 'Fósforo fítico', 'Fósforo liberado pela fitase', 'Fitase', 'Matéria orgânica', 'Matéria mineral', 'Energia bruta', 'Balanço eletrolítico (K + Na − Cl)', 'Lactose', 'Magnésio', 'Manganês', 'Ferro', 'Cobre', 'Zinco', 'Selênio', 'Enxofre', 'Iodo', 'Relação Ca/P', 'Amido', 'Fibra bruta', 'FDN', 'FDA', 'Extrato não nitrogenado', 'Vitamina A', 'Vitamina D3', 'Vitamina E', 'Vitamina K3', 'Vitamina B1', 'Vitamina B2', 'Ácido nicotínico', 'Ácido pantotênico', 'Vitamina B6', 'Vitamina B12', 'Ácido fólico', 'Biotina', 'Colina', 'Taurina'],
+  en: ['Intake', 'Metabolizable energy', 'Crude protein', 'Calcium', 'Total phosphorus', 'Available phosphorus', 'Potassium', 'Sodium', 'Chlorine', 'Total lysine', 'Total methionine', 'Total methionine + cystine', 'Total tryptophan', 'Total threonine', 'Total arginine', 'Total glycine + serine', 'Total valine', 'Total isoleucine', 'Total leucine', 'Total histidine', 'Total phenylalanine', 'Total phenylalanine + tyrosine', 'Dry matter', 'Ether extract', 'Linoleic acid C18:2 (ω6)', 'Linolenic acid C18:3 (ω3)', 'Arachidonic acid C20:4 (ω6)', 'EPA + DHA (ω3)', 'Phytate phosphorus', 'Phosphorus released by phytase', 'Phytase', 'Organic matter', 'Ash', 'Gross energy', 'Electrolyte balance (K + Na − Cl)', 'Lactose', 'Magnesium', 'Manganese', 'Iron', 'Copper', 'Zinc', 'Selenium', 'Sulfur', 'Iodine', 'Ca/P ratio', 'Starch', 'Crude fibre', 'NDF', 'ADF', 'Nitrogen-free extract', 'Vitamin A', 'Vitamin D3', 'Vitamin E', 'Vitamin K3', 'Vitamin B1', 'Vitamin B2', 'Nicotinic acid', 'Pantothenic acid', 'Vitamin B6', 'Vitamin B12', 'Folic acid', 'Biotin', 'Choline', 'Taurine'],
+  es: ['Consumo', 'Energía metabolizable', 'Proteína bruta', 'Calcio', 'Fósforo total', 'Fósforo disponible', 'Potasio', 'Sodio', 'Cloro', 'Lisina total', 'Metionina total', 'Metionina + cistina total', 'Triptófano total', 'Treonina total', 'Arginina total', 'Glicina + serina total', 'Valina total', 'Isoleucina total', 'Leucina total', 'Histidina total', 'Fenilalanina total', 'Fenilalanina + tirosina total', 'Materia seca', 'Extracto etéreo', 'Ácido linoleico C18:2 (ω6)', 'Ácido linolénico C18:3 (ω3)', 'Ácido araquidónico C20:4 (ω6)', 'EPA + DHA (ω3)', 'Fósforo fítico', 'Fósforo liberado por la fitasa', 'Fitasa', 'Materia orgánica', 'Materia mineral', 'Energía bruta', 'Balance electrolítico (K + Na − Cl)', 'Lactosa', 'Magnesio', 'Manganeso', 'Hierro', 'Cobre', 'Zinc', 'Selenio', 'Azufre', 'Yodo', 'Relación Ca/P', 'Almidón', 'Fibra bruta', 'FDN', 'FDA', 'Extracto no nitrogenado', 'Vitamina A', 'Vitamina D3', 'Vitamina E', 'Vitamina K3', 'Vitamina B1', 'Vitamina B2', 'Ácido nicotínico', 'Ácido pantoténico', 'Vitamina B6', 'Vitamina B12', 'Ácido fólico', 'Biotina', 'Colina', 'Taurina'],
+};
+const petSource = (col) => (colNum(col) >= colNum('AJ') ? 'FEDIAF, 2018' : 'NRC, 2006');
+// own: the page's animal; other: the premixes made for the other one, left off its list
+const pet = ({ id, hash, Engine, GROUPS, CALCS, DEFAULT_SET, other, intake, intakeRange, perIntake }) => {
+  const groupOf = (col) => GROUPS.find((g) => g.cols.includes(col)), off = new Set([...PET.BANNED, ...other]);
+  return {
+    id, Engine, book: 'engine/pet.json', sheet: null, hash, store: `ppfr-${id}-v1`, saved: `ppfr-${id}-saved`,
+    GROUPS, CALCS, DEFAULT_SET, groupOf, familyOf: (col) => groupOf(col).fam, isDaily: () => true,
+    setLabel: (col, get, L) => L.sets[col] + (/^[dc](Grow|Rep)$/.test(groupOf(col).id) ? ' · ' + petSource(col) : ''), // the adult groups are already split by source
+    savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C4')), 1)} kg`,
+    famTag: { grow: 'pink', adult: 'blue', repro: 'purple' }, source: (get, col) => petSource(col),
+    unit: 'g', defMax: 10000, priceScale: 1000, nutOff: 1, noSettings: true, costDec: 3, minIndex: 1,
+    isFeed: (i) => i >= 1 && i <= 895 && i !== PET_BLANK && !off.has(i) && i !== 229,
+    lib(get) { // drop-down from row 54 (index 1): the named rows
+      const out = [];
+      for (let i = 1; i <= 895; i++) if (!off.has(i) && trim(get('Ingredientes', 'B' + (53 + i)))) out.push(i);
+      return out;
+    },
+    ingName: (get, index, lang) => PET.petName(index, lang, get('Ingredientes', 'B' + (53 + index)), lang === 'pt' ? '' : get('Ingredientes', (lang === 'en' ? 'DC' : 'DB') + (53 + index))),
+    libMax: (get, index) => get('Ingredientes', 'E' + (53 + index)) ?? 10000,
+    // The empty library rows 949..1099, where a blank energy (H) is worked out from the composition; and the "Nutriente" rows Formular 72..76
+    rowOf: (index) => 53 + index, free: [896, 1046], compOver: ['H'], nutSlots: [72, 73, 74, 75, 76], nutMax: true, // (the saved Solver holds 72:73 with a minimum only)
+    nutName: (get, fr, lang) => PET_NUT[lang][fr - 8],
+    noMax: (get, fr) => fr > 8 && fr < 72 && num(get('Nutrientes', 'D' + (fr - 1))) === (fr === 58 ? 100000 : 10000), // the sheet's figure for "no maximum"
+    total: (get) => num(get('Formular', 'J8')),
+    nutRows: [8, 76], perKgFeed: true, skipCost: [],
+    chartRows: [[4, 72], [4, 72], [4, 72], [4, 72], [4, 72]], chartOff: 4, chartMaxRow: null, chartByList: true,
+    chartLists: [[4, 5, 6, 27, 28, 29, 30, 31], [7, 8, 9, 48, 10, 11, 12, 40, 46, 42, 43, 41, 44, 47, 45], [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 67], [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66], [26, 35, 36, 37, 38, 39, 49, 50, 51, 52, 53, 32, 33, 34]],
+    intakeRef: intake, intakeRange, costUnit: (daily, L) => L.costDay,
+    facts(cell, L, fmt, set) {
+      const J8 = num(cell('Formular', 'J8')), fixed = set === 'BI' || set === 'BK';
+      return [
+        [L.pWeight, fmt(fixed ? 4 : num(cell('Nutrientes', 'C4')), id === 'gatos' ? 2 : 1), 'kg'], [L.pEnergy, fmt(num(cell('Formular', 'I9')), 0), L.kcalDay],
+        [L.intake, fmt(J8, J8 < 100 ? 1 : 0), L.amountUnitDay], [L.pDensity, fmt((num(cell('Formular', 'J9')) / J8) * 1000, 0), 'kcal/kg'],
+        [L.pProtein, fmt((num(cell('Formular', 'J10')) / J8) * 100, 1), '%'], [L.costPer100, fmt(num(cell('Formular', 'E1')), 2), ''],
+      ];
+    },
+    defaults: () => ({ minerals: [1, 1, 1, 1, 1], maxIntake: intake }), // no mineral choice in this workbook
+    configure(p, st) {
+      p.useRequirementColumn(st.set);
+      for (const f of CALCS[st.set].fields) p.set('Nutrientes', f.cell, st.calc[st.set][f.id]);
+      p.set('Nutrientes', 'E7', st.maxIntake * perIntake); // D7 = E7 for dogs, E7 / 10 for cats
+      p.useIngredients(st.ingredients);
+    },
+    encode: (st) => ({ x: st.maxIntake }),
+    decode: (d) => (okNum(d.x, ...intakeRange) ? { maxIntake: d.x } : false),
+  };
+};
+const caes = pet({ id: 'caes', hash: 'ca', Engine: Pet, GROUPS: DOG_GROUPS, CALCS: DOG_CALCS, DEFAULT_SET: 'J', other: [237, 238, 284], intake: 680, intakeRange: [1, 3000], perIntake: 1 }); // the saved workbook
+const gatos = pet({ id: 'gatos', hash: 'ga', Engine: Gato, GROUPS: CAT_GROUPS, CALCS: CAT_CALCS, DEFAULT_SET: 'W', other: [262, 282], intake: 100, intakeRange: [1, 300], perIntake: 10 }); // E7's spin: 1..3000
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos };
 export { okNum, okCalc, okProfit };
