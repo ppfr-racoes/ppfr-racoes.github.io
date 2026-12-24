@@ -1,9 +1,9 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224h';
-import { applyToBook } from './sheet.js?v=20261224h';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224h';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224h';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224h';
-import * as MINE from './mine.js?v=20261224h';
+import loadHighs from '../vendor/highs.mjs?v=20261224i';
+import { applyToBook } from './sheet.js?v=20261224i';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224i';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224i';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224i';
+import * as MINE from './mine.js?v=20261224i';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -166,6 +166,18 @@ function renderSaved() {
       <span class="saved-act"><button type="button" class="link" data-open>${esc(L.open)}</button><button type="button" class="link" data-del>${esc(L.del)}</button></span></li>`).join('');
 }
 
+// Skin colour swatches, illustrative only: from unpigmented skin towards golden yellow as CorPele's total carotenoid
+// supplementation grows (up to its largest, High 2), and towards orange with the red share.
+function skinSwatch(k) {
+  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  const pale = [242, 226, 210], gold = [240, 178, 52], orange = [226, 120, 38];
+  if (!k) return `rgb(${pale})`;
+  const top = Math.max(...SP.skins.map((s) => { const p = SP.skinPigment(baseCell, s); return p.yellow + p.red; }));
+  const reds = Math.max(...SP.skins.map((s) => SP.skinPigment(baseCell, s).red));
+  const p = SP.skinPigment(baseCell, k), t = (p.yellow + p.red) / top;
+  return `rgb(${mix(mix(pale, gold, 0.25 + 0.75 * t), orange, 0.45 * (p.red / reds))})`;
+}
+
 // ---------- rendering: setup column ----------
 const segs = (name, opts, cur, attrs = '') => opts.map(([v, txt]) => `<label><input type="radio" name="${name}" value="${v}"${cur === v ? ' checked' : ''}${attrs}><span>${esc(txt)}</span></label>`).join('');
 function numField(id, label, v, [min, max], unit, attrs = '') {
@@ -197,9 +209,10 @@ function renderAnimal() {
       <select id="set">${opts}</select>
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))} · Excel <span class="code">Nutrientes!${state.set}</span></p></div>
     ${calc ? `<fieldset class="calc"><legend>${esc(L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
-    ${SP.skins ? `<div class="field wide"><label class="label" for="skin">${esc(L.skin)}</label>
-      <select id="skin"><option value="">${esc(L.skinOff)}</option>${SP.skins.map((k) => `<option value="${k}"${state.skin === k ? ' selected' : ''}>${esc(L.skinNames[k])}</option>`).join('')}</select>
-      <p class="meta">${esc(L.skinNote)}</p></div>` : ''}
+    ${SP.skins ? `<div class="field wide"><span class="label" id="skin-l">${esc(L.skin)}</span>
+      <div class="swatches" role="radiogroup" aria-labelledby="skin-l">${[['', L.skinOff], ...SP.skins.map((k) => [k, L.skinNames[k]])].map(([k, n]) =>
+        `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
+      <p class="meta">${esc(L.skinNote)} ${esc(L.skinSwatchNote)}</p></div>` : ''}
     ${daily ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(200, 0)}–${fmt(20000, 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, 0) }))}</span></div>` : ''}
     <details class="settings"><summary>${esc(L.settings)}</summary>${settings}</details>`;
   checkFields();
@@ -451,7 +464,7 @@ function renderResult(r) {
       ${daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, 2)}</dd></div>` :
       `<div><dt>${esc(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
-      ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
+      ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:${skinSwatch(s.skin.color)}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
     </dl>` : '';
   let body = '';
   if (!optimal) body = diagnosis(r);
@@ -658,7 +671,7 @@ function renderChrome() {
 const id2name = (L) => (SP.id === 'suinos' ? L.spSuinos : L.spFrango);
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224h" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224i" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange']].map(([id, name, note, c]) => `
       <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
 }
@@ -706,7 +719,7 @@ function bind() {
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.id === 'set') { state.set = el.value; renderAnimal(); touch(); return; }
-    if (el.id === 'skin') { state.skin = el.value || null; touch(); return; }
+    if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
     if (el.dataset.mineral) { state.minerals[+el.dataset.mineral] = +el.value; touch(); return; }
     if (el.dataset.calc && el.type === 'radio') { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
@@ -803,7 +816,7 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  json = await (await fetch(SP.book + '?v=20261224h')).json();
+  json = await (await fetch(SP.book + '?v=20261224i')).json();
   book = base = new SP.Engine(json, null).book;
   COMP = MINE.compCols(json, SP);
   mine = loadMine();

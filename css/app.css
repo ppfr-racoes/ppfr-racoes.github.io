@@ -122,6 +122,16 @@ details.settings[open] summary { margin-bottom: 14px; }
 .minerals td { padding: 3px 0; }
 .minerals .seg span { padding: 5px 10px; font-size: 13px; }
 
+/* skin colour: illustrative swatches (js/app.js skinSwatch) */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.sw { position: relative; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #BFC4BD; border-radius: var(--r); cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.sw:hover { background: var(--hover); }
+.sw input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sw:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+.sw:has(input:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 1px; }
+.sw-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(22,23,26,.18), inset 0 -4px 6px rgba(120,60,10,.12); }
+.sw-dot.sm { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
 /* ingredient search */
 .combo { position: relative; margin-bottom: 12px; }
 .combo .search { position: absolute; left: 12px; top: 13px; width: 16px; height: 16px; fill: none; stroke: var(--ink-2); stroke-width: 1.6; }

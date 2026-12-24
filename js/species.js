@@ -1,11 +1,11 @@
 // The two workbooks behind the site: PPFR Suínos (v2.0) and PPFR Frango de corte (v3.0, PNL Custo Mínimo).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224h';
-import { Frango } from '../engine/frango.js?v=20261224h';
-import { colNum, colStr } from '../engine/xl.js?v=20261224h';
-import * as SW from './sets.js?v=20261224h';
-import * as SHEET_SW from './sheet.js?v=20261224h';
-import * as SHEET_FR from './sheet-frango.js?v=20261224h';
+import { PPFR } from '../engine/ppfr.js?v=20261224i';
+import { Frango } from '../engine/frango.js?v=20261224i';
+import { colNum, colStr } from '../engine/xl.js?v=20261224i';
+import * as SW from './sets.js?v=20261224i';
+import * as SHEET_SW from './sheet.js?v=20261224i';
+import * as SHEET_FR from './sheet-frango.js?v=20261224i';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -161,6 +161,12 @@ const frango = {
     p.skin = st.skin || null;
   },
   skins: ['Low1', 'Low2', 'Medium1', 'Medium2', 'High1', 'High2'], // CorPele Q10 drop-down: A11:A16
+  // A colour's supplementation in CorPele's table (row 3 yellow, row 4 red ppm), at the lowest feed-pigment band:
+  // the band every formula gets, since no library ingredient has feed carotenoids. Drives the illustrative swatches only.
+  skinPigment(get, k) {
+    for (let c = 1; c <= 24; c++) if (get('CorPele', colStr(c) + 1) === k && get('CorPele', colStr(c) + 2) === '0.0-3.1') return { yellow: num(get('CorPele', colStr(c) + 3)), red: num(get('CorPele', colStr(c) + 4)) };
+    return { yellow: 0, red: 0 };
+  },
   // Carotenoid supplements on the list: yellow (Ingredientes CU) and red (CV) pigment, rows 44 + index.
   skinMissing: (get, ings) => ['CU', 'CV'].filter((c) => !ings.some((x) => num(get('Ingredientes', c + (44 + x.index))) > 0)),
   phytaseRange: [1, 100000], probRange: [1, 99],
