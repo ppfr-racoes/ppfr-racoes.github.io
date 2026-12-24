@@ -1,11 +1,11 @@
 // The two workbooks behind the site: PPFR Suínos (v2.0) and PPFR Frango de corte (v3.0, PNL Custo Mínimo).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224g';
-import { Frango } from '../engine/frango.js?v=20261224g';
-import { colNum, colStr } from '../engine/xl.js?v=20261224g';
-import * as SW from './sets.js?v=20261224g';
-import * as SHEET_SW from './sheet.js?v=20261224g';
-import * as SHEET_FR from './sheet-frango.js?v=20261224g';
+import { PPFR } from '../engine/ppfr.js?v=20261224h';
+import { Frango } from '../engine/frango.js?v=20261224h';
+import { colNum, colStr } from '../engine/xl.js?v=20261224h';
+import * as SW from './sets.js?v=20261224h';
+import * as SHEET_SW from './sheet.js?v=20261224h';
+import * as SHEET_FR from './sheet-frango.js?v=20261224h';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -30,6 +30,9 @@ const suinos = {
     return trim(get('Ingredientes', (lang === 'en' ? 'G' : 'C') + (r + 743))) || pt;
   },
   libMax: (get, index) => get('Ingredientes', 'E' + (47 + index)) ?? 10000,
+  // What users may add (js/mine.js): the empty library rows 349..748 (Ingredientes B unlocked) and the spare
+  // nutrients Nutrientes 162..166 = Formular 164..168, with a minimum and a maximum in the Solver (I163:I168, J164:J168).
+  rowOf: (index) => 47 + index, free: [302, 701], nutSlots: [164, 165, 166, 167, 168], nutMax: true,
   nutName(get, fr, lang) { // the workbook's translation table sits 1719 rows below Nutrientes
     const pt = trim(get('Formular', 'H' + fr));
     if (lang === 'pt') return pt;
@@ -122,6 +125,9 @@ const frango = {
     return trim(get('Ingredientes', (lang === 'en' ? 'D' : 'C') + (r + 544))) || pt;
   },
   libMax: (get, index) => get('Ingredientes', 'E' + (44 + index)) ?? 100,
+  // What users may add (js/mine.js): the empty library rows 349..554 (Ingredientes B unlocked; 343..348 are Z-score helpers)
+  // and the spare nutrients Nutrientes 87..90 and 103..105 = Formular 89..92 and 105..107, minimum only in the Solver.
+  rowOf: (index) => 44 + index, free: [305, 510], nutSlots: [89, 90, 91, 92, 105, 106, 107], nutMax: false,
   nutName(get, fr, lang) { // Nutrientes row fr - 2; its translations 182 rows below (B pt, C es, D en)
     const pt = trim(get('Formular', 'H' + fr));
     if (lang === 'pt') return pt;

@@ -3,6 +3,8 @@
 // 3. the saved Solver case; 4. energy paste; 5. every requirement set solves, judged by the workbook's own formulas;
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
+// Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
+// (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
 import { gunzipSync } from 'zlib';
 import loadHighs from '../vendor/highs.mjs';
@@ -12,6 +14,7 @@ import { run, stricter, enteringPrice, guessPrice, costOf } from '../js/run.js';
 import { CALCS } from '../js/sets.js';
 import { Frango } from '../engine/frango.js';
 import { SPECIES } from '../js/species.js';
+import * as MINE from '../js/mine.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url));
 const fresh = () => JSON.parse(read('../engine/book.json'));
@@ -168,5 +171,45 @@ const fbase = { species: 'frango', set: FR.DEFAULT_SET, calc: fcalc, ingredients
       bad.push(`${skin}: ${r.s.status} I100 ${g('I100')} I101 ${g('I101')}`);
   }
   report('broilers: skin colour', !bad.length, `${n} colours, minimums from the CorPele table and met${bad.length ? '; ' + bad.join(', ') : ''}`);
+}
+{ // 13: what users add, as the workbooks allow: empty library rows and the spare nutrient rows
+  const bad = [];
+  for (const [S, jj] of [[SPECIES.suinos, json], [FR, fjson]]) {
+    const b = new S.Engine(jj, null).book, get = (sh, a) => b.get(sh, a), F = jj.sheets.Formular, I = jj.sheets.Ingredientes;
+    const st = { species: S.id, set: S.DEFAULT_SET, calc: {}, ingredients: [], ...S.defaults(get), batch: 1000 };
+    for (const [col, c] of Object.entries(S.CALCS)) st.calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, get(c.sheet, f.cell)]));
+    if (S.id === 'suinos') { st.energy = get('Ingredientes', 'FY1') === 1 ? 'suinos' : 'porcas'; st.maxIntake = get('Nutrientes', 'DD2'); }
+    for (let r = 5; r <= 34; r++) { const index = get('Ingredientes', 'B' + r); if (index > 1) st.ingredients.push({ index, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? S.defMax }); }
+    // the spare rows are what the workbook says: placeholder names, Solver rows, and column fr - 1 behind each
+    for (const fr of S.nutSlots) {
+      const m = /SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:/.exec(F['J' + fr][0]), c7 = F[m[1] + '7'][0];
+      if (!c7.includes('Ingredientes!' + MINE.nutCol(fr) + '5')) bad.push(`${S.id} F${fr}: ${c7}`);
+      if (!/^Nutri/.test(String(F['H' + fr][1]))) bad.push(`${S.id} F${fr} is not a spare row`);
+      const p = new S.Engine(jj, null); if (!p.pairs().some(([lc, lr, , rc]) => lc === 'I' && rc === 'J' && lr === fr)) bad.push(`${S.id} F${fr}: no minimum in the Solver`);
+      if (S.nutMax !== p.pairs().some(([lc, lr, , rc]) => lc === 'J' && rc === 'K' && lr === fr)) bad.push(`${S.id} F${fr}: maximum in the Solver differs`);
+    }
+    for (let i = S.free[0]; i <= S.free[1]; i++) if (I['B' + S.rowOf(i)]?.[1]) bad.push(`${S.id} row ${S.rowOf(i)} is not empty`);
+    // a copy of the largest ingredient in an empty row, swapped in: the same formula
+    const a = run(jj, highs, st), k = a.s.E.indexOf(Math.max(...a.s.E)), src = st.ingredients[k].index, comp = MINE.compCols(jj, S), v = {};
+    for (const { col } of comp) { const x = a.p.book.get('Ingredientes', col + S.rowOf(src)); if (typeof x === 'number' && x) v[col] = x; }
+    const m = { ings: [{ index: MINE.newIndex(S, get, MINE.empty()), name: 'Cópia', v }], nuts: [] };
+    const b2 = run(jj, highs, { ...st, custom: m, ingredients: st.ingredients.map((x, i) => (i === k ? { ...x, index: m.ings[0].index } : x)) });
+    if (Math.abs(b2.s.cost - a.s.cost) > 1e-9 * a.s.cost || b2.s.E.some((e, i) => Math.abs(e - a.s.E[i]) > 1e-7)) bad.push(`${S.id} copy: ${b2.s.cost} vs ${a.s.cost}`);
+    // a new nutrient whose minimum is 5% above what the feed gives: it binds, Excel's formulas hold, the cost rises
+    const n = { fr: S.nutSlots[0], name: 'Teste', unit: 'u', min: null, max: null, v: Object.fromEntries(st.ingredients.map((x) => [x.index, 1 + (x.index % 7)])) };
+    const free = run(jj, highs, { ...st, custom: { ings: [], nuts: [n] } }), J0 = free.p.book.get('Formular', 'J' + n.fr);
+    const c = run(jj, highs, { ...st, custom: { ings: [], nuts: [{ ...n, min: J0 * 1.05 }] } }), g = (x) => c.p.book.get('Formular', x + n.fr);
+    if (c.s.status !== 'Optimal' || c.s.check.length || Math.abs(g('J') - g('I')) > 1e-7 * g('I') || c.s.cost < a.s.cost) bad.push(`${S.id} nutrient: ${c.s.status} J ${g('J')} I ${g('I')}`);
+    if (S.nutMax && g('K') !== MINE.NO_MAX) bad.push(`${S.id} nutrient without a maximum: K ${g('K')}`);
+    // link / file format: checked, merged once (twins reused), indexes mapped
+    const mm = { ings: m.ings, nuts: [{ ...n, min: 1 }] }, u = MINE.unpack(JSON.parse(JSON.stringify(MINE.pack(mm, new Set(st.ingredients.map((x) => x.index).concat(m.ings[0].index))))));
+    if (!MINE.check(u, S, comp)) bad.push(`${S.id} pack/unpack fails its check`);
+    const once = MINE.merge(S, get, MINE.empty(), u), twice = once && MINE.merge(S, get, once.m, u);
+    if (!twice || twice.m.ings.length !== 1 || twice.m.nuts.length !== 1) bad.push(`${S.id} merge twice: ${JSON.stringify(twice?.m.ings.length)}`);
+    if (MINE.check({ ings: [{ index: 5, name: 'x', v: {} }], nuts: [] }, S, comp)) bad.push(`${S.id} check accepts a library row`);
+    if (MINE.check({ ings: [], nuts: [{ fr: 8, name: 'x', unit: '', v: {} }] }, S, comp)) bad.push(`${S.id} check accepts a non-spare row`);
+    if (MINE.check({ ings: [], nuts: [{ fr: S.nutSlots[0], name: 'x', unit: '', v: { 9000: 1 } }] }, S, comp)) bad.push(`${S.id} check accepts a value outside the library`);
+  }
+  report('added ingredients and nutrients', !bad.length, `copy in an empty row = same formula, new nutrients bind, links and files checked${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

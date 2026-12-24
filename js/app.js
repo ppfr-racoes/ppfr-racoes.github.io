@@ -1,8 +1,9 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224g';
-import { applyToBook } from './sheet.js?v=20261224g';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224g';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224g';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224g';
+import loadHighs from '../vendor/highs.mjs?v=20261224h';
+import { applyToBook } from './sheet.js?v=20261224h';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224h';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224h';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224h';
+import * as MINE from './mine.js?v=20261224h';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -12,6 +13,7 @@ const LANG = 'ppfr-lang';
 // SP: the species on this page (?a=suinos or ?a=frango; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, highs, book, state, last = null, stale = true, lang;
+let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
 const t = () => tr(lang, SP?.id);
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
@@ -40,8 +42,10 @@ const plain = (v) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString(loc()
 // ---------- workbook lookups ----------
 const cell = (s, a) => book.get(s, a);
 const trim = (v) => String(v ?? '').trim();
-const ingName = (index, l = lang) => SP.ingName(cell, index, l);
-const nutName = (fr) => SP.nutName(cell, fr, lang);
+const baseCell = (s, a) => base.get(s, a);
+const mineIng = (index) => mine.ings.find((x) => x.index === index);
+const ingName = (index, l = lang) => mineIng(index)?.name ?? SP.ingName(cell, index, l);
+const nutName = (fr) => mine.nuts.find((n) => n.fr === fr)?.name ?? SP.nutName(cell, fr, lang);
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // ---------- state ----------
@@ -86,6 +90,7 @@ function formulate() {
   const err = validate();
   if (err) { renderResult({ error: err }); return; }
   const st = structuredClone(state); // the inputs this result belongs to: saving, sharing and the Costs tab use them
+  if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
   const { p, s } = run(json, highs, st);
   book = p.book; // the result screens read the workbook in its solved state
   const out = { s, p, st, set: st.set, daily: isDaily(st.set), total: SP.total(p.book.get.bind(p.book)) };
@@ -98,6 +103,7 @@ function formulate() {
 function shareURL() {
   const st = last.st, d = { ...(SP.id === 'frango' ? { a: 'f' } : {}), s: st.set, m: st.minerals, b: st.batch, i: st.ingredients.map((x) => [x.index, x.cost, x.min, x.max]), ...SP.encode(st) };
   if (CALCS[st.set]) d.c = st.calc[st.set];
+  if (st.custom) d.u = MINE.pack(st.custom, new Set(st.ingredients.map((x) => x.index)));
   return location.href.split('#')[0] + '#f=' + btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function readHash() { // the link's data, or null (no link) or false (damaged); links without "a" are swine links
@@ -112,10 +118,15 @@ function fromHash() { // null: no link; false: a damaged link; else the inputs i
   history.replaceState(null, '', location.pathname + location.search);
   if (!d || hashSpecies(d) !== SP.id) return false;
   const ok = groupOf(d.s) && Array.isArray(d.m) && d.m.length === 5 && d.m.every((v) => v === 1 || v === 2)
-    && Array.isArray(d.i) && d.i.length <= 30 && d.i.every((x) => Array.isArray(x) && LIB.includes(x[0]) && okNum(x[1]) && okNum(x[2]) && okNum(x[3]) && x[3] >= x[2]);
+    && Array.isArray(d.i) && d.i.length <= 30 && d.i.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && okNum(x[1]) && okNum(x[2]) && okNum(x[3]) && x[3] >= x[2]);
   const extra = ok && SP.decode(d);
   if (!extra) return false;
-  const st = { set: d.s, minerals: d.m, ingredients: d.i.map(([index, cost, min, max]) => ({ index, cost, min, max })), ...extra };
+  const added = d.u == null ? { m: mine, map: new Map() } : adopt(MINE.unpack(d.u));
+  if (!added) return false;
+  const ings = d.i.map(([index, cost, min, max]) => ({ index: added.map.get(index) ?? index, cost, min, max }));
+  if (!ings.every((x) => SP.lib(baseCell).includes(x.index) || added.m.ings.some((y) => y.index === x.index))) return false;
+  if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); }
+  const st = { set: d.s, minerals: d.m, ingredients: ings, ...extra };
   if (okNum(d.b, 1e-9, 1e9)) st.batch = d.b;
   const calc = CALCS[d.s];
   if (calc) {
@@ -215,7 +226,7 @@ function renderIngredients() {
   $('#ing-body').innerHTML = state.ingredients.map((x, i) => {
     const name = ingName(x.index);
     return `<tr data-i="${i}">
-      <th scope="row"><span class="ing-name">${esc(name)}</span></th>
+      <th scope="row"><span class="ing-name">${esc(name)}</span>${mineIng(x.index) ? ` <span class="chip">${esc(L.yours)}</span>` : ''}</th>
       <td><input inputmode="decimal" data-k="cost" value="${esc(plain(x.cost))}" aria-label="${esc(L.price + ' ' + L.perKg + ': ' + name)}" placeholder="0,00"></td>
       <td><input inputmode="decimal" data-k="min" value="${esc(plain(x.min))}" aria-label="${esc(`${L.min} ${SP.unit}: ${name}`)}"></td>
       <td><input inputmode="decimal" data-k="max" value="${esc(plain(x.max))}" aria-label="${esc(`${L.max} ${SP.unit}: ${name}`)}"></td>
@@ -232,7 +243,7 @@ function search(q) {
   matches = f ? LIB.filter((i) => ['pt', 'en', 'es'].some((l) => fold(ingName(i, l)).includes(f))).slice(0, 40) : [];
   active = matches.length ? 0 : -1;
   const list = $('#add-list'), add = $('#add');
-  list.innerHTML = matches.length ? matches.map((i, k) => `<li role="option" id="opt-${i}" data-index="${i}" aria-selected="${k === active}">${esc(ingName(i))}</li>`).join('')
+  list.innerHTML = matches.length ? matches.map((i, k) => `<li role="option" id="opt-${i}" data-index="${i}" aria-selected="${k === active}">${esc(ingName(i))}${mineIng(i) ? ` <span class="chip">${esc(t().yours)}</span>` : ''}</li>`).join('')
     : f ? `<li class="none" role="presentation">${esc(t().noMatch)}</li>` : '';
   list.hidden = !f; add.setAttribute('aria-expanded', !!f);
   add.setAttribute('aria-activedescendant', active >= 0 ? 'opt-' + matches[active] : '');
@@ -242,6 +253,165 @@ function pick(index) {
   state.ingredients.push({ index, cost: null, min: 0, max: SP.libMax(cell, index) });
   $('#add').value = ''; search(''); renderIngredients(); touch();
   const rows = document.querySelectorAll('#ing-body tr'); rows[rows.length - 1]?.querySelector('input')?.focus();
+}
+
+// ---------- what the user adds: new ingredients and nutrients (js/mine.js) ----------
+const mineKey = () => SP.store + '-mine';
+function loadMine() {
+  try { const m = JSON.parse(localStorage.getItem(mineKey())); if (m && MINE.check(m, SP, COMP)) return m; } catch {}
+  return MINE.empty();
+}
+const saveMine = () => { try { localStorage.setItem(mineKey(), JSON.stringify(mine)); } catch {} };
+function refreshLib() { LIB = [...SP.lib(baseCell), ...mine.ings.map((x) => x.index)]; }
+// What a link, saved formula or file brings, checked and merged into a copy: { m, map } or null.
+const adopt = (inc) => (inc && MINE.check(inc, SP, COMP) ? MINE.merge(SP, baseCell, mine, inc) : null);
+function commitMine() { saveMine(); refreshLib(); renderMine(); renderIngredients(); touch(); }
+
+function renderMine() {
+  const L = t(), rows = MINE.freeIndexes(SP, baseCell, mine), slots = SP.nutSlots.length - mine.nuts.length;
+  const lim = (v) => (v == null ? L.noLimit : plain(v));
+  const plus = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+  $('#mine-body').innerHTML = `<p class="note lead">${esc(L.mineLead)}</p>
+    ${mine.ings.length ? `<h3 class="mine-h">${esc(L.ingredients)}</h3><ul class="saved-list mine-list">${mine.ings.map((x) => `<li>
+      <span class="mine-name">${esc(x.name)}</span><span class="saved-meta">${esc(fill(L.nValues, { n: Object.keys(x.v).length }))}</span>
+      <span class="saved-act"><button type="button" class="link" data-edit-ing="${x.index}">${esc(L.edit)}</button><button type="button" class="link" data-del-ing="${x.index}">${esc(L.del)}</button></span></li>`).join('')}</ul>` : ''}
+    ${mine.nuts.length ? `<h3 class="mine-h">${esc(L.tabNutrients)}</h3><ul class="saved-list mine-list">${mine.nuts.map((n) => `<li>
+      <span class="mine-name">${esc(n.name)}${n.unit ? ` <small>${esc(n.unit)}</small>` : ''}</span>
+      <span class="saved-meta">${esc(L.minLabel)} ${esc(lim(n.min))}${SP.nutMax ? ` · ${esc(L.maxLabel)} ${esc(lim(n.max))}` : ''}</span>
+      <span class="saved-act"><button type="button" class="link" data-edit-nut="${n.fr}">${esc(L.edit)}</button><button type="button" class="link" data-del-nut="${n.fr}">${esc(L.del)}</button></span></li>`).join('')}</ul>` : ''}
+    <div class="mine-actions"><button type="button" class="act" id="new-ing"${rows ? '' : ' disabled'}>${plus}<span>${esc(L.newIng)}</span></button>
+      <button type="button" class="act" id="new-nut"${slots ? '' : ' disabled'}>${plus}<span>${esc(L.newNut)}</span></button></div>
+    <p class="note">${esc(fill(L.mineSlots, { a: rows, b: slots }))} ${esc(L.mineOnly)}</p>
+    <p class="mine-files">${mine.ings.length || mine.nuts.length ? `<button type="button" class="link" id="mine-export">${esc(L.exportMine)}</button>` : ''}
+      <button type="button" class="link" id="mine-import">${esc(L.importMine)}</button></p>`;
+}
+
+// The editor: one dialog for a new or changed ingredient or nutrient.
+const ed = () => $('#editor');
+function numInput(attrs, v, label) { return `<input inputmode="decimal" ${attrs} value="${esc(plain(v))}" aria-label="${esc(label)}">`; }
+function editIng(index) {
+  const L = t(), x = index == null ? null : mineIng(index);
+  const used = new Set(), groups = SP.chartRows.map(([a, b], g) => {
+    const cols = COMP.filter((c) => c.fr - SP.chartOff >= a && c.fr - SP.chartOff <= b);
+    cols.forEach((c) => used.add(c));
+    return { name: L.chartGroups[g], cols };
+  });
+  const rest = COMP.filter((c) => !used.has(c));
+  if (rest.length) groups.push({ name: L.otherGroup, cols: rest });
+  const field = (name, unit, input) => `<label class="ef"><span class="ef-n">${esc(name)}</span><span class="ef-u">${esc(unit)}</span>${input}</label>`;
+  const comp = groups.filter((g) => g.cols.length).map((g, k) => `<details class="ed-group"${k === 0 ? ' open' : ''}><summary>${esc(g.name)}</summary><div class="ef-grid">
+    ${g.cols.map(({ fr, col }) => { const n = nutName(fr), u = trim(baseCell('Ingredientes', col + '4')).replace(/^-$/, ''); return field(n, u, numInput(`data-col="${col}"`, x?.v[col], `${n} ${u}`)); }).join('')}</div></details>`).join('');
+  const nuts = mine.nuts.length ? `<details class="ed-group" open><summary>${esc(L.yourNuts)}</summary><div class="ef-grid">
+    ${mine.nuts.map((n) => field(n.name, n.unit, numInput(`data-nut="${n.fr}"`, x ? n.v[x.index] : null, `${n.name} ${n.unit}`))).join('')}</div></details>` : '';
+  const lib = [...SP.lib(baseCell), ...mine.ings.map((y) => y.index)].filter((i) => i !== index)
+    .map((i) => [i, ingName(i)]).sort((a, b) => a[1].localeCompare(b[1], loc()));
+  ed().innerHTML = `<form class="ed" data-kind="ing"${x ? ` data-index="${x.index}"` : ''} novalidate>
+    <header class="ed-head"><h2 id="ed-title">${esc(x ? L.edIngEdit : L.newIng)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body">
+      <div class="field wide"><label class="label" for="ed-name">${esc(L.ingNameLabel)}</label><input id="ed-name" maxlength="80" value="${esc(x?.name ?? '')}" autocomplete="off"><span class="range" id="ed-name-r"></span></div>
+      <div class="field wide"><label class="label" for="ed-copy">${esc(L.copyFrom)}</label><select id="ed-copy"><option value="">${esc(L.copyNone)}</option>${lib.map(([i, n]) => `<option value="${i}">${esc(n)}</option>`).join('')}</select></div>
+      <p class="note">${esc(L.compNote)}</p>
+      <div class="combo ed-filter"><svg class="search" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="ed-filter" type="search" placeholder="${esc(L.filterNut)}" aria-label="${esc(L.filterNut)}" autocomplete="off"></div>
+      ${nuts}${comp}
+    </div>
+    <footer class="ed-foot">${x ? `<button type="button" class="link danger" data-del-ing="${x.index}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
+      <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
+  ed().showModal(); $('#ed-name').focus();
+}
+function editNut(fr) {
+  const L = t(), n = fr == null ? null : mine.nuts.find((y) => y.fr === fr);
+  const list = [...new Set([...state.ingredients.map((x) => x.index), ...mine.ings.map((x) => x.index)])];
+  const rows = list.map((i) => `<tr><th scope="row">${esc(ingName(i))}</th><td>${numInput(`data-index="${i}"`, n?.v[i], ingName(i))}</td></tr>`).join('');
+  const lim = (id, label, v) => `<div class="field"><label class="label" for="${id}">${esc(label)}</label><div class="num"><input id="${id}" inputmode="decimal" value="${esc(plain(v))}" placeholder="${esc(L.noLimit)}" aria-describedby="${id}-r"></div><span class="range" id="${id}-r"></span></div>`;
+  ed().innerHTML = `<form class="ed" data-kind="nut"${n ? ` data-fr="${n.fr}"` : ''} novalidate>
+    <header class="ed-head"><h2 id="ed-title">${esc(n ? L.edNutEdit : L.newNut)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body">
+      <div class="grid"><div class="field"><label class="label" for="ed-name">${esc(L.nutNameLabel)}</label><input id="ed-name" maxlength="80" value="${esc(n?.name ?? '')}" autocomplete="off"><span class="range" id="ed-name-r"></span></div>
+        <div class="field"><label class="label" for="ed-unit">${esc(L.unitLabel)}</label><input id="ed-unit" maxlength="20" value="${esc(n?.unit ?? '')}" autocomplete="off"></div>
+        ${lim('ed-min', L.minLabel, n?.min)}${SP.nutMax ? lim('ed-max', L.maxLabel, n?.max) : ''}</div>
+      <p class="note">${esc(L.nutBasis)}</p>
+      <h3 class="mine-h">${esc(L.nutValues)}</h3>
+      ${rows ? `<table class="data ed-vals"><tbody>${rows}</tbody></table>` : `<p class="note">${esc(L.nutNoIngs)}</p>`}
+      <p class="note">${esc(L.nutValuesNote)}</p>
+    </div>
+    <footer class="ed-foot">${n ? `<button type="button" class="link danger" data-del-nut="${n.fr}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
+      <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
+  ed().showModal(); $('#ed-name').focus();
+}
+// Reads a number field: undefined when empty, NaN (and marked) when not a number.
+function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-invalid', Number.isNaN(v)); return v === null ? undefined : v; }
+function saveEditor(form) {
+  const L = t(), name = $('#ed-name').value.trim();
+  $('#ed-name').setAttribute('aria-invalid', !name); $('#ed-name-r').dataset.err = name ? '' : L.needName;
+  let bad = !name;
+  if (form.dataset.kind === 'ing') {
+    const v = {}, nv = {};
+    form.querySelectorAll('[data-col]').forEach((el) => { const x = readNum(el); if (Number.isNaN(x)) bad = true; else if (x !== undefined && x !== 0) v[el.dataset.col] = x; });
+    form.querySelectorAll('[data-nut]').forEach((el) => { const x = readNum(el); if (Number.isNaN(x)) bad = true; else nv[el.dataset.nut] = x; });
+    if (bad) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
+    let index = form.dataset.index ? +form.dataset.index : null;
+    if (index == null) { index = MINE.newIndex(SP, baseCell, mine); if (index == null) { toast(L.mineFull); return; } mine.ings.push({ index, name, v }); }
+    else Object.assign(mineIng(index), { name, v });
+    for (const n of mine.nuts) { const x = nv[n.fr]; if (x === undefined) delete n.v[index]; else n.v[index] = x; }
+  } else {
+    const min = readNum($('#ed-min')), max = SP.nutMax ? readNum($('#ed-max')) : undefined, vals = {};
+    if (Number.isNaN(min) || Number.isNaN(max)) bad = true;
+    if (min !== undefined && max !== undefined && max < min) { bad = true; $('#ed-max').setAttribute('aria-invalid', true); $('#ed-max-r').dataset.err = L.maxBelowMin; }
+    form.querySelectorAll('[data-index]').forEach((el) => { const x = readNum(el); if (Number.isNaN(x)) bad = true; else vals[el.dataset.index] = x; });
+    if (bad) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
+    let n = form.dataset.fr ? mine.nuts.find((y) => y.fr === +form.dataset.fr) : null;
+    if (!n) { const fr = MINE.newSlot(SP, mine); if (fr == null) { toast(L.mineFull); return; } n = { fr, v: {} }; mine.nuts.push(n); }
+    Object.assign(n, { name, unit: $('#ed-unit').value.trim(), min: min ?? null, max: max ?? null });
+    for (const [i, x] of Object.entries(vals)) { if (x === undefined || x === 0) delete n.v[i]; else n.v[i] = x; }
+  }
+  ed().close(); commitMine();
+}
+function copyInto(src) { // the editor's fields take another ingredient's composition
+  const custom = mineIng(src);
+  ed().querySelectorAll('[data-col]').forEach((el) => {
+    const v = custom ? custom.v[el.dataset.col] : baseCell('Ingredientes', el.dataset.col + SP.rowOf(src));
+    el.value = typeof v === 'number' && v !== 0 ? plain(v) : ''; el.removeAttribute('aria-invalid');
+  });
+  ed().querySelectorAll('[data-nut]').forEach((el) => { el.value = plain(mine.nuts.find((n) => n.fr === +el.dataset.nut)?.v[src]); });
+}
+function filterEditor(q) {
+  const f = fold(q.trim());
+  ed().querySelectorAll('.ed-group').forEach((g) => {
+    let any = false;
+    g.querySelectorAll('.ef').forEach((el) => { const on = !f || fold(el.textContent).includes(f); el.hidden = !on; any ||= on; });
+    g.hidden = !any; if (f && any) g.open = true;
+  });
+}
+function delIng(index) {
+  const x = mineIng(index);
+  if (!x || !confirm(fill(t().delIngAsk, { x: x.name }))) return false;
+  mine.ings = mine.ings.filter((y) => y !== x);
+  mine.nuts.forEach((n) => delete n.v[index]);
+  state.ingredients = state.ingredients.filter((y) => y.index !== index);
+  return true;
+}
+function delNut(fr) {
+  const n = mine.nuts.find((y) => y.fr === fr);
+  if (!n || !confirm(fill(t().delNutAsk, { x: n.name }))) return false;
+  mine.nuts = mine.nuts.filter((y) => y !== n);
+  return true;
+}
+function exportMine() {
+  const blob = new Blob([JSON.stringify({ app: 'PPFR', species: SP.id, v: 1, ings: mine.ings, nuts: mine.nuts }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ppfr-${SP.id}-${t().fileName}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function importMine(file) {
+  const L = t();
+  let d = null;
+  try { d = JSON.parse(await file.text()); } catch {}
+  if (!d || d.app !== 'PPFR' || d.species !== SP.id) { toast(L.importBad); return; }
+  const inc = { ings: d.ings, nuts: d.nuts };
+  if (!MINE.check(inc, SP, COMP)) { toast(L.importBad); return; }
+  const added = MINE.merge(SP, baseCell, mine, inc);
+  if (!added) { toast(L.mineFull); return; }
+  mine = added.m; commitMine();
+  toast(fill(L.importOk, { a: inc.ings.length, b: inc.nuts.length }));
 }
 
 // ---------- rendering: result column ----------
@@ -359,7 +529,7 @@ function nutrientTable({ p }) {
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
       <td class="n fig ${c.min ? '' : 'info'}">${auto(num(I))}</td><td class="n fig prov">${auto(num(J))}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}</td>
-      <td class="n fig ${c.max ? '' : 'info'}">${auto(num(K))}</td><td class="n stars">${esc(stars)}</td>
+      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX ? '—' : auto(num(K))}</td><td class="n stars">${esc(stars)}</td>
       ${SP.perKgFeed ? `<td class="n fig per">${typeof N === 'number' ? `${auto(N)} <small>${esc(O === '-' ? '' : O)}</small>` : ''}</td>` : ''}</tr>`);
   }
   return `<div class="filter seg" role="radiogroup" aria-label="${esc(L.tabNutrients)}">
@@ -488,7 +658,7 @@ function renderChrome() {
 const id2name = (L) => (SP.id === 'suinos' ? L.spSuinos : L.spFrango);
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224g" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224h" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange']].map(([id, name, note, c]) => `
       <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
 }
@@ -497,7 +667,7 @@ function setBusy(loading, working) {
   b.disabled = loading || working;
   b.querySelector('span').textContent = loading ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
-function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
+function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- events ----------
 function bind() {
@@ -520,6 +690,15 @@ function bind() {
       return;
     }
     if (e.target.closest('#print')) { document.querySelectorAll('[role="tabpanel"]').forEach((p) => (p.hidden = false)); print(); return; }
+    if (e.target.closest('#new-ing')) { editIng(null); return; }
+    if (e.target.closest('#new-nut')) { editNut(null); return; }
+    const ei = e.target.closest('[data-edit-ing]'); if (ei) { editIng(+ei.dataset.editIng); return; }
+    const en = e.target.closest('[data-edit-nut]'); if (en) { editNut(+en.dataset.editNut); return; }
+    const di = e.target.closest('[data-del-ing]'); if (di) { if (delIng(+di.dataset.delIng)) { if (ed().open) ed().close(); commitMine(); } return; }
+    const dn = e.target.closest('[data-del-nut]'); if (dn) { if (delNut(+dn.dataset.delNut)) { if (ed().open) ed().close(); commitMine(); } return; }
+    if (e.target.closest('#editor [data-close]')) { ed().close(); return; }
+    if (e.target.closest('#mine-export')) { exportMine(); return; }
+    if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
     if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; renderIngredients(); touch(); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
@@ -531,6 +710,8 @@ function bind() {
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
     if (el.dataset.mineral) { state.minerals[+el.dataset.mineral] = +el.value; touch(); return; }
     if (el.dataset.calc && el.type === 'radio') { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
+    if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
+    if (el.id === 'mine-file') { if (el.files[0]) importMine(el.files[0]); el.value = ''; return; }
     if (el.id === 'compare') { compareId = el.value || null; refreshCompare(); $('#compare')?.focus(); return; }
     if (el.classList.contains('saved-name')) {
       const list = readSaved(), f = list.find((x) => x.id === el.closest('li').dataset.id);
@@ -558,8 +739,10 @@ function bind() {
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
     if (el.id === 'batch') { if (v > 0) { state.batch = v; save(); const p = $('#panel-mix'); if (p && last) { const keep = el.selectionStart; p.innerHTML = mixTable(last); const b = $('#batch'); b.focus(); b.setSelectionRange(keep, keep); } } return; }
+    if (el.id === 'ed-filter') { filterEditor(el.value); return; }
     if (el.id === 'add') search(el.value);
   });
+  ed().addEventListener('submit', (e) => { e.preventDefault(); saveEditor(e.target); });
   $('#saved-list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.saved-name')) { e.preventDefault(); e.target.blur(); } });
   $('#add').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -595,7 +778,11 @@ function selectTab(tab) {
 function openSaved(id) {
   const f = readSaved().find((x) => x.id === id);
   if (!f) return;
-  Object.assign(state, structuredClone(f.st), { species: SP.id });
+  const { custom, ...st } = structuredClone(f.st), added = custom ? adopt(custom) : { m: mine, map: new Map() };
+  if (!added) { toast(t().mineFull); return; }
+  if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); renderMine(); }
+  st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
+  Object.assign(state, st, { species: SP.id });
   save(); renderAnimal(); renderIngredients(); touch();
   if (highs) $('#setup').requestSubmit();
 }
@@ -616,9 +803,11 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  json = await (await fetch(SP.book + '?v=20261224g')).json();
-  book = new SP.Engine(json, null).book;
-  LIB = SP.lib(cell);
+  json = await (await fetch(SP.book + '?v=20261224h')).json();
+  book = base = new SP.Engine(json, null).book;
+  COMP = MINE.compCols(json, SP);
+  mine = loadMine();
+  refreshLib();
   state = load();
   const shared = fromHash();
   if (shared) { Object.assign(state, shared); save(); }
@@ -640,9 +829,11 @@ async function start() {
     .catch((err) => { console.warn('Google Sheet not read, using the embedded Excel copy:', err); });
   const solver = loadHighs().then((h) => { highs = h; });
   await Promise.allSettled([sheet, solver]);
-  book = new SP.Engine(json, null).book; // names and defaults now come from the sheet
-  LIB = SP.lib(cell);
-  renderChrome(); renderAnimal(); renderIngredients();
+  book = base = new SP.Engine(json, null).book; // names and defaults now come from the sheet
+  const moved = MINE.relocate(SP, baseCell, mine); // a row the author has since filled: the user's ingredient moves
+  if (moved.size) { state.ingredients.forEach((x) => { x.index = moved.get(x.index) ?? x.index; }); saveMine(); save(); }
+  refreshLib();
+  renderChrome(); renderAnimal(); renderIngredients(); renderMine();
   if (highs) { formulate(); stale = false; }
   setBusy(!highs, false);
 }

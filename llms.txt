@@ -4,7 +4,8 @@
 
 - The app runs the original Excel workbooks' formulas in the browser and solves their Solver models with the HiGHS optimiser.
 - Users choose the animal (swine or broilers), a category and phase (or a requirement calculator), list ingredients with prices and limits, and get the formula, mixing sheet, nutrient levels, charts and a cost analysis.
-- Swine ingredient and requirement data are read from the author's public Google Sheet.
-- Prices and formulas stay in the user's browser.
+- Ingredient and requirement data are read from the author's public Google Sheets (one per species).
+- As in the Excel workbooks, users can add their own ingredients (in the library's empty rows) and nutrients (in the spare nutrient rows) without changing existing data.
+- Prices, formulas and added ingredients stay in the user's browser.
 
 App: https://ppfr-racoes.github.io/ (swine: ?a=suinos, broilers: ?a=frango)

@@ -332,6 +332,53 @@ table.data { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- print: the specification sheet ---------- */
+/* what the user adds (js/mine.js): the panel and its editor */
+.mine-h { margin: 16px 0 4px; font: 800 12px/1.2 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.mine-name { grid-column: 1; min-width: 0; font-weight: 700; font-size: 14.5px; overflow-wrap: anywhere; }
+.mine-name small { font-weight: 500; color: var(--ink-3); }
+.mine-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.mine-actions .act svg { stroke-width: 1.8; }
+.act:disabled { opacity: .45; cursor: not-allowed; }
+.act.primary { background: var(--ink); border-color: var(--ink); color: var(--yellow); }
+.mine-files { display: flex; flex-wrap: wrap; gap: 18px; margin: 2px 0 0; }
+.note.lead { margin-top: 0; }
+button.link.danger:hover { color: var(--bad); }
+.editor { width: min(780px, calc(100vw - 24px)); max-height: min(90vh, 920px); padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 60px rgba(22,23,26,.3); }
+.editor[open] { display: flex; }
+.editor::backdrop { background: rgba(22,23,26,.5); }
+.ed { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.ed-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--rule-2); }
+.ed-head h2 { margin: 0; }
+.ed-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; }
+.ed-body .note { margin-top: 0; }
+.ed-body .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); column-gap: 18px; }
+.ed-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--rule-2); background: var(--hover); border-radius: 0 0 12px 12px; }
+.ed-foot .grow { flex: 1; }
+#ed-name, #ed-unit, #ed-filter { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid #BFC4BD; border-radius: var(--r); background: var(--paper); }
+#ed-filter { padding-left: 36px; }
+#ed-name:focus, #ed-unit:focus, #ed-filter:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(245,197,24,.55); }
+#ed-name[aria-invalid="true"] { border-color: var(--bad); }
+.ed-group { border-top: 1px solid var(--rule-2); padding: 10px 0 4px; }
+.ed-group[hidden], .ef[hidden] { display: none; }
+.ed-group summary { cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.ed-group summary::-webkit-details-marker { display: none; }
+.ed-group summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .2s var(--ease); }
+.ed-group[open] summary::before { transform: rotate(45deg); }
+.ef-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; margin: 10px 0 8px; }
+.ef { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 3px 8px; font-size: 12.5px; }
+.ef-n { color: var(--ink-2); font-weight: 600; line-height: 1.25; }
+.ef-u { color: var(--ink-3); white-space: nowrap; }
+.ef input, .ed-vals input { grid-column: 1 / -1; width: 100%; padding: 6px 8px; border: 1px solid #BFC4BD; border-radius: 5px; background: var(--paper); text-align: right; }
+.ef input:focus, .ed-vals input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(245,197,24,.55); }
+.ef input[aria-invalid="true"], .ed-vals input[aria-invalid="true"] { border-color: var(--bad); background: var(--bad-bg); }
+.ed-vals { width: 100%; }
+.ed-vals th { text-align: left; font-weight: 500; font-size: 14px; padding: 5px 12px 5px 0; }
+.ed-vals td { width: 10em; padding: 3px 0; }
+@media (max-width: 599px) {
+  .editor { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .ed-foot { border-radius: 0; }
+}
+
 @media print {
   @page { margin: 14mm 12mm; }
   body { background: #fff; font-size: 10.5pt; }
