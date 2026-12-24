@@ -5,6 +5,7 @@
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
+// Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -303,5 +304,69 @@ if (part(15)) {
   if (!back || back.maxIntake !== pbase.maxIntake || back.yolk !== pbase.yolk || back.energy !== pbase.energy) b3.push('link round trip');
   if (PO.decode({ ...d, k: 15 }) || PO.decode({ ...d, p: 7000 }) || PO.decode({ ...d, x: -1 })) b3.push('link accepts a bad setting');
   report('hens: phytase, yolk colour, energy, links', !b3.length, `no phytase level on a 61-point grid is cheaper; yolk 0–14 met, cost rises with it; EMGalinhas = saved; links checked${b3.length ? '; ' + b3.slice(0, 5).join(', ') : ''}`);
+}
+// 16. Dairy cattle, least cost (engine/leite.json, the v2.0 dairy workbook of July 2012).
+if (part(16)) {
+  const { Leite } = await import('../engine/leite.js'), LE = SPECIES.leite, lj = JSON.parse(read('../engine/leite.json')), F = 'Formular';
+  const book = new Book(lj); let n = 0, nb = 0;
+  for (const [s, cells] of Object.entries(lj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    const v = book.get(s, a);
+    n++; if (!same(v, cached) && String(v).replace(/(\d)\.(\d)/g, '$1,$2') !== cached) nb++; // Excel joined text with decimal commas
+  }
+  report('dairy: formulas', nb === 0, `${n} formulas, ${nb} mismatches`);
+  const get = (s, a) => book.get(s, a), saved = [], ings = [];
+  for (let r = 5; r <= 34; r++) {
+    const i = get('Ingredientes', 'B' + r); if (!(i > 1)) continue;
+    const x = { cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 };
+    saved.push({ index: i, ...x }); ings.push({ index: LE.listIndex(r, i), ...x });
+  }
+  const base = { species: 'leite', set: 'R', calc: {}, ingredients: saved, ...LE.defaults(get), batch: 450 };
+  // The table R pasted by the app is what the workbook holds in C:D, and the saved Solver answer is found again.
+  const { p, s } = run(lj, highs, base), diff = Math.max(...s.E.map((e, i) => Math.abs(e - (get(F, 'E' + (8 + i)) || 0))));
+  let paste = 0; for (let r = 2; r <= 40; r++) for (const c of ['C', 'D']) if (!same(p.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
+  report('dairy: saved Solver case', !paste && !s.check.length && Math.abs(s.cost / get(F, 'K1') - 1) < 1e-9 && diff < 1e-6, `cost ${s.cost} vs Excel ${get(F, 'K1')}, max amount diff ${diff.toExponential(1)} kg, ${paste} table cells differ`);
+  // Every table, with the workbook's list and with the ingredients its menus show: optimal, or shown to have no diet.
+  const bad = [], none = []; let opt = 0;
+  for (const list of [saved, ings]) for (const set of LE.GROUPS.flatMap((g) => g.cols)) {
+    const st = { ...base, set, ingredients: list, maxIntake: LE.intakeOf(lj, set) }, r = run(lj, highs, st);
+    if (r.s.status === 'Optimal') { opt++; if (r.s.check.length) bad.push(`${set}: ${r.s.check[0]}`); } else { none.push(set); if (!r.p.diagnose(r.s.model).rows?.length) bad.push(`${set}: no diagnosis`); }
+  }
+  report('dairy: all 28 tables x 2 lists', !bad.length && none.every((x) => x === 'AW'), `${opt} optimal with no violations; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
+  // The degradable protein row. Random prices and extra feeds in every table, and six cases with a higher minimum: the workbook's
+  // own J11 meets it, and wherever it binds no diet on a grid of the three intakes behind it, each solved exactly, is cheaper.
+  const b2 = [], how = {}; let seed = 7, bind = 0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648), lib = LE.lib(get).filter((i) => i <= 193), cases = [];
+  for (let t = 0; t < 4; t++) for (const set of LE.GROUPS.flatMap((g) => g.cols)) {
+    const list = ings.map((x) => ({ ...x, cost: x.cost * (0.7 + 0.6 * rnd()) }));
+    for (let k = 0; k < 4; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (list.length < 30 && !list.some((x) => x.index === index)) list.push({ index, cost: 0.05 + rnd() * 1.2, min: 0, max: 100 }); }
+    cases.push([set, null, list]);
+  }
+  for (const [set, need] of [['R', 1.95], ['R', 2.1], ['R', 2.3], ['AF', 3.4], ['H', 1.6], ['BA', 2.0]]) cases.push([set, need, ings]);
+  for (const [set, need, list] of cases) {
+    const q = new Leite(lj, highs); LE.configure(q, { ...base, set, ingredients: list, maxIntake: LE.intakeOf(lj, set) }); if (need) q.set('Nutrientes', 'C10', need);
+    const x = q.solve(), h = x.how ?? x.status; how[h] = (how[h] ?? 0) + 1;
+    if (x.check?.length) b2.push(`${set} ${need ?? ''}: ${x.check}`);
+    if (h === 'free' || (h !== 'Optimal' && !x.how && !need)) continue;
+    bind++; const g = q.search(q.parts(), 9, 1)?.cost ?? Infinity, c = x.how ? x.cost : Infinity;
+    if (g < c - 1e-6 * c) b2.push(`${set} ${need ?? ''} ${h}: ${c} vs grid ${g}`);
+  }
+  report('dairy: degradable protein', !b2.length, `${cases.length} cases (${JSON.stringify(how)}), ${bind} binding, none beaten by a 10 x 10 x 10 grid${b2.length ? '; ' + b2.join(', ') : ''}`);
+  // Costs, link, labels, what users add.
+  const b3 = [], st = { ...base, ingredients: ings }, r0 = run(lj, highs, st), c0 = costOf(r0, st);
+  for (const [fr, side] of [[9, 'min'], [10, 'min'], [14, 'min'], [26, 'min'], [16, 'max'], [18, 'max'], [8, 'max']]) { const v = stricter(lj, highs, st, fr, side); if (v == null || v < c0 - 1e-9) b3.push(`stricter ${fr} ${side} ${v}`); }
+  const k = st.ingredients.findIndex((x, i) => r0.s.E[i] < 1e-9 && x.cost > 0), gen = enteringPrice(lj, highs, st, k, guessPrice(r0.s, k, st)); let step; do step = gen.next(); while (!step.done);
+  if (step.value != null) { const at = (c) => run(lj, highs, { ...st, ingredients: st.ingredients.map((x, i) => (i === k ? { ...x, cost: c } : x)) }).s.E[k] > 1e-8; if (at(step.value * 1.02 + 0.01) || !at(step.value * 0.98 - 0.01)) b3.push(`entering price ${step.value}`); }
+  if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake }) || LE.decode({ x: 500 })) b3.push('link');
+  const { tr } = await import('../js/i18n.js');
+  for (const l of ['pt', 'en', 'es']) { const seen = new Set(LE.GROUPS.flatMap((g) => g.cols).map((c) => LE.setLabel(c, (a) => book.get('Nutrientes', a), tr(l, 'leite'), 'pt-BR'))); if (seen.size !== 28 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}: ${seen.size}`); }
+  const cols = MINE.compCols(lj, LE), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LE.rowOf(ings[2].index))]).filter(([, y]) => typeof y === 'number'));
+  const own = { ings: [{ index: 200, name: 'Minha silagem', v }], nuts: [{ fr: 41, name: 'Teste', unit: 'g', min: 50, max: null, v: { 200: 3 } }] };
+  if (!MINE.check(own, LE, cols)) b3.push('added items refused');
+  const a = run(lj, highs, { ...st, ingredients: ings.map((x, i) => (i === 2 ? { ...x, index: 200 } : x)), custom: { ings: own.ings, nuts: [] } });
+  if (Math.abs(a.s.cost - r0.s.cost) > 0.01) b3.push(`copied ingredient: ${a.s.cost} vs ${r0.s.cost}`);
+  const w = run(lj, highs, { ...st, ingredients: ings.map((x, i) => (i === 2 ? { ...x, index: 200 } : x)), custom: own });
+  if (w.s.status !== 'Optimal' || w.p.book.get(F, 'J41') < 50 - 1e-6) b3.push(`added nutrient: ${w.s.status} ${w.p.book.get(F, 'J41')}`);
+  report('dairy: costs, link, labels, added items', !b3.length, `menus' list costs ${c0.toFixed(4)} per cow per day${b3.length ? '; ' + b3.join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

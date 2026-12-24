@@ -1,15 +1,16 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224p';
-import { Frango } from '../engine/frango.js?v=20261224p';
-import { Lucro } from '../engine/lucro.js?v=20261224p';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224p';
-import { colNum, colStr } from '../engine/xl.js?v=20261224p';
-import * as SW from './sets.js?v=20261224p';
-import * as SHEET_SW from './sheet.js?v=20261224p';
-import * as SHEET_FR from './sheet-frango.js?v=20261224p';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224p';
+import { PPFR } from '../engine/ppfr.js?v=20261224q';
+import { Frango } from '../engine/frango.js?v=20261224q';
+import { Lucro } from '../engine/lucro.js?v=20261224q';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224q';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224q';
+import { colNum, colStr } from '../engine/xl.js?v=20261224q';
+import * as SW from './sets.js?v=20261224q';
+import * as SHEET_SW from './sheet.js?v=20261224q';
+import * as SHEET_FR from './sheet-frango.js?v=20261224q';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224q';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -300,5 +301,77 @@ const poedeiras = {
     return st;
   },
 };
-export const SPECIES = { suinos, frango, lucro, poedeiras };
+
+// ---------- dairy cattle ----------
+// Macro1..Macro28 copy a pair of Nutrientes columns (minimum, maximum) into C:D. The 22 pairs BN..DE are empty slots for the
+// user's own tables and are not offered.
+const LE_GROUPS = [
+  { id: 'l400', fam: 'lac', cols: ['H', 'J', 'L', 'N'] }, { id: 'l500', fam: 'lac', cols: ['P', 'R', 'T', 'V', 'X'] },
+  { id: 'l600', fam: 'lac', cols: ['Z', 'AB', 'AD', 'AF', 'AH'] }, { id: 'l700', fam: 'lac', cols: ['AJ', 'AL', 'AN', 'AP', 'AR'] },
+  { id: 'fresh', fam: 'fresh', cols: ['AU', 'AW', 'AY'] }, { id: 'dry', fam: 'dry', cols: ['BA', 'BC', 'BE'] },
+  { id: 'heifer', fam: 'heifer', cols: ['BG'] }, { id: 'pre', fam: 'pre', cols: ['BI', 'BK'] },
+];
+const leGroupOf = (col) => LE_GROUPS.find((g) => g.cols.includes(col));
+const LE_NUT = { // Formular rows 8..40 in English and Spanish: the workbook has the names in Portuguese only
+  en: ['Dry matter intake', 'TDN', 'Crude protein', 'Rumen-degradable protein (RDP)', 'NDF', 'Ether extract', 'Ca', 'P', 'Mg', 'Na', 'K', 'S', 'Cu', 'Zn', 'Fe', 'Mn', 'I', 'Co', 'Se', 'Vitamin A', 'Vitamin D', 'Vitamin E', 'mEq (Na+K)-(Cl+S)', 'Cl', 'Crude protein from NPN', 'Digestible energy', 'ADF', 'Lysine', 'Methionine', 'Mo', 'Forage', 'Concentrate', 'Concentrate, dry matter'],
+  es: ['Consumo de MS', 'NDT', 'PB', 'PDR', 'FDN', 'EE', 'Ca', 'P', 'Mg', 'Na', 'K', 'S', 'Cu', 'Zn', 'Fe', 'Mn', 'I', 'Co', 'Se', 'Vitamina A', 'Vitamina D', 'Vitamina E', 'mEq (Na+K)-(Cl+S)', 'Cl', 'PB del NNP', 'Energía digestible', 'FDA', 'Lisina', 'Metionina', 'Mo', 'Forraje', 'Concentrado', 'Concentrado, materia seca'],
+  pt: { 31: 'PB do NNP', 32: 'Energia digestível', 39: 'Concentrado, matéria seca', 38: 'Concentrado' }, // by Nutrientes row, where the workbook abbreviates
+};
+// Header text, Nutrientes rows 2..5: "500", "20", "4.3", "3.4" on the lactation tables; sentences on the others.
+function leLabel(col, get, t, locale) {
+  const n = (v) => Number(String(v).replace(',', '.')).toLocaleString(locale), h = [2, 3, 4, 5].map((r) => trim(get(col + r)).replace(/\s+/g, ' '));
+  const fam = leGroupOf(col).fam, all = h.join(' '), find = (re) => re.exec(all)?.[1];
+  const milk = fam === 'lac' ? h[1] : find(/Leite \(kg\/dia\) ([\d.,]+)/), fat = fam === 'lac' ? h[2] : find(/Gordura \(%\) ([\d.,]+)/), prot = fam === 'lac' ? h[3] : find(/Proteína \(%\) ([\d.,]+)/);
+  const parts = fam === 'pre' ? [/Aniônica/.test(all) ? t.anionic : t.standardDiet] : fam === 'heifer' ? [t.heifer] : [];
+  parts.push(`${n(h[0])} kg`);
+  if (milk) parts.push(t.milk.replace('{v}', n(milk)));
+  if (fat) parts.push(t.fat.replace('{v}', n(fat)));
+  if (prot) parts.push(t.milkProtein.replace('{v}', n(prot)));
+  const days = find(/Gestação \(d\) (\d+)/);
+  if (days) parts.push(t.pregnant.replace('{v}', days));
+  return parts.join(' · ');
+}
+const leite = {
+  id: 'leite', Engine: Leite, book: 'engine/leite.json', sheet: null, hash: 'b',
+  store: 'ppfr-leite-v1', saved: 'ppfr-leite-saved',
+  GROUPS: LE_GROUPS, CALCS: {}, DEFAULT_SET: 'R', // the table the saved workbook holds in C:D (500 kg, 20 kg of milk)
+  groupOf: leGroupOf, familyOf: (col) => leGroupOf(col).fam, isDaily: () => true, setLabel: leLabel,
+  famTag: { lac: 'green', fresh: 'orange', dry: 'yellow', heifer: 'pink', pre: 'blue' },
+  source: () => 'Lana, 2007 (Sistema Viçosa)', // Nutrientes H44
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, herd: true, batchCell: 'E5',
+  lib(get) { // drop-down $B$46:$B$300 (index 1 = row 46): the named rows
+    const out = [];
+    for (let i = 2; i <= 255; i++) if (trim(get('Ingredientes', 'B' + (45 + i)))) out.push(i);
+    return out;
+  },
+  // The workbook's drop-downs of slots 24, 25 and 29 list from row 47, one row lower than the others, so its formulas read
+  // the ingredient above the one shown (it shows sodium selenite and uses cobalt sulphate). Here: the ingredient shown.
+  listIndex: (row, saved) => ([24, 25, 29].includes(row) ? saved + 1 : saved),
+  ingName: (get, index) => trim(get('Ingredientes', 'B' + (45 + index))), // NRC 2001 feeds in English, the Brazilian ones in Portuguese
+  libMax: (get, index) => get('Ingredientes', 'E' + (45 + index)) ?? 100,
+  // What users may add: the empty library rows 239..300 and the one spare nutrient, Nutrientes 40 = Formular 41 (minimum and maximum).
+  rowOf: (index) => 45 + index, free: [194, 255], nutSlots: [41], nutMax: true,
+  nutName(get, fr, lang) {
+    if (fr > 40) return trim(get('Formular', 'H' + fr));
+    return (lang === 'pt' ? LE_NUT.pt[fr - 1] : LE_NUT[lang]?.[fr - 8]) ?? trim(get('Formular', 'H' + fr)).replace(/\s*\((?:kg|g|mg|UI)\)$/, '').replace(/^Vit /, 'Vitamina ');
+  },
+  total: (get) => num(get('Formular', 'E39')), // as fed
+  nutRows: [8, 41], perKgFeed: false, skipCost: [],
+  chartRows: [[4, 9], [10, 15], [16, 22], [23, 25], [26, 37]], chartOff: 4, chartMaxRow: null,
+  intakeOf: (json, col) => json.sheets.Nutrientes[nextCol(col) + '7'][0], intakeRange: [1, 60], // the table's maximum dry matter intake, kg/day
+  costUnit: (daily, L) => L.costDay,
+  facts: (cell, L, fmt) => [
+    [L.dmIntake, fmt(num(cell('Formular', 'J8')), 2), L.kgDay], [L.fedIntake, fmt(num(cell('Formular', 'E39')), 2), L.kgDay],
+    [L.concShare, fmt((num(cell('Formular', 'J40')) / num(cell('Formular', 'J8'))) * 100, 1), '%'], [L.costTon, fmt(num(cell('Formular', 'J2')), 2), ''],
+  ],
+  defaults: (get) => ({ minerals: [1, 1, 1, 1, 1], maxIntake: get('Nutrientes', 'D7') }), // minerals: no such choice in this workbook
+  configure(p, st) {
+    p.useRequirementColumn(st.set);
+    p.set('Nutrientes', 'D7', st.maxIntake); // the fat maximum (D12) is a share of it, as in the workbook
+    p.useIngredients(st.ingredients);
+  },
+  encode: (st) => ({ x: st.maxIntake }),
+  decode: (d) => (okNum(d.x, ...leite.intakeRange) ? { maxIntake: d.x } : false),
+};
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite };
 export { okNum, okCalc, okProfit };

@@ -268,7 +268,7 @@ table.data { font-size: 14px; }
 .field.inline { flex-direction: row; align-items: center; gap: 12px; }
 
 /* Formula tab: compare with a saved formula */
-.compare { margin-bottom: 12px; } .compare select { width: auto; max-width: 100%; min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
+.compare { margin-bottom: 12px; } .compare select { width: auto; min-width: 0; max-width: 100%; min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
 .formula .was { color: var(--ink-3); }
 .formula .diff { font-weight: 700; } .formula .diff.zero { font-weight: 500; color: var(--ink-3); }
 .formula tr.gone th { color: var(--ink-3); }

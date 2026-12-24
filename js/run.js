@@ -1,9 +1,10 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261224p';
-import { apply } from './mine.js?v=20261224p';
+import { SPECIES } from './species.js?v=20261224q';
+import { apply } from './mine.js?v=20261224q';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
+export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
 export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 
 export const configure = (p, st) => { speciesOf(st).configure(p, st); if (st.custom) apply(p, speciesOf(st), st.custom); };
@@ -19,10 +20,12 @@ export const costOf = ({ p, s }, st) => (s.status !== 'Optimal' ? null : Number(
 // The cost (see costOf) when one binding requirement is made 1% stricter: a minimum raised, a maximum lowered.
 // Formular I_r / K_r read Nutrientes C / D of row r - 2 (some times J8), so scaling that cell scales the limit.
 export function stricter(json, highs, st, fr, side) {
-  const a = (side === 'min' ? 'C' : 'D') + (fr - 2);
+  const a = (side === 'min' ? 'C' : 'D') + (fr - nutOff(speciesOf(st)));
   return costOf(run(json, highs, st, (p) => {
+    const f = p.book.raw('Nutrientes', a)?.[0], k = side === 'min' ? 1 + MIN_STEP : 1 - MIN_STEP;
+    if (speciesOf(st).limitsFollowDiet && typeof f === 'string' && f.startsWith('=')) { p.set('Nutrientes', a, `=(${f.slice(1)})*${k}`); return; } // dairy: some maximums grow with the intake
     const v = Number(p.book.get('Nutrientes', a)) || 0;
-    p.set('Nutrientes', a, v * (side === 'min' ? 1 + MIN_STEP : 1 - MIN_STEP));
+    p.set('Nutrientes', a, v * k);
   }), st);
 }
 

@@ -1,10 +1,10 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20261224p';
-import { applyToBook } from './sheet.js?v=20261224p';
-import { SPECIES } from './species.js?v=20261224p';
-import { run, stricter, enteringPrice, costOf } from './run.js?v=20261224p';
-import { withProfit } from '../engine/lucro.js?v=20261224p';
+import loadHighs from '../vendor/highs.mjs?v=20261224q';
+import { applyToBook } from './sheet.js?v=20261224q';
+import { SPECIES } from './species.js?v=20261224q';
+import { run, stricter, enteringPrice, costOf } from './run.js?v=20261224q';
+import { withProfit } from '../engine/lucro.js?v=20261224q';
 
 let json, highs, costsJob = 0; // costsJob: the Costs run in progress; 0 stops it
 const tick = () => new Promise((r) => setTimeout(r)); // lets a new formulation in between two steps of the Costs run
@@ -14,8 +14,9 @@ const actions = {
   async init({ species }) {
     const S = SPECIES[species], solver = loadHighs();
     solver.catch(() => {}); // reported by the await below
-    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261224p`, import.meta.url))).json();
-    const sheet = Promise.race([S.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
+    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261224q`, import.meta.url))).json();
+    // dairy has no Google Sheet yet: it always uses the embedded Excel copy
+    const sheet = !S.sheet ? Promise.resolve([]) : Promise.race([S.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
       .then((d) => S.sheet.mapToWorkbook(d));
     sheet.catch(() => {});
     const [b, patch] = await Promise.all([getJSON(S.book), S.patch && getJSON(S.patch)]);
