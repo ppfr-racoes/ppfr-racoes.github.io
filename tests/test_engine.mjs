@@ -367,6 +367,10 @@ if (part(16)) {
   if (Math.abs(a.s.cost - r0.s.cost) > 0.01) b3.push(`copied ingredient: ${a.s.cost} vs ${r0.s.cost}`);
   const w = run(lj, highs, { ...st, ingredients: ings.map((x, i) => (i === 2 ? { ...x, index: 200 } : x)), custom: own });
   if (w.s.status !== 'Optimal' || w.p.book.get(F, 'J41') < 50 - 1e-6) b3.push(`added nutrient: ${w.s.status} ${w.p.book.get(F, 'J41')}`);
+  const L0 = LE.lib(get); // every feed has its own name in the three languages; meals and fats of animal origin are out
+  for (const l of ['pt', 'en', 'es']) { const all = L0.map((i) => LE.ingName(get, i, l)); if (all.some((x) => !x) || new Set(all).size !== all.length) b3.push(`feed names ${l}: ${all.filter((x, i) => !x || all.indexOf(x) !== i)}`); }
+  const wb = (i) => get('Ingredientes', 'B' + (45 + i)); if (L0.length !== 173 || L0.some((i) => /BLOOD|FEATHER|FISH|MEAT|tallow|hydrogenated|Peixe/i.test(wb(i)))) b3.push(`feeds: ${L0.length}`);
+  for (const i of L0) if (i <= 122 && (LE.ingName(get, i, 'pt') === wb(i) || LE.ingName(get, i, 'es') === wb(i)) || (i > 122 && i !== 177 && LE.ingName(get, i, 'en') === wb(i))) b3.push(`not translated: ${wb(i)}`);
   report('dairy: costs, link, labels, added items', !b3.length, `menus' list costs ${c0.toFixed(4)} per cow per day${b3.length ? '; ' + b3.join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

@@ -1,16 +1,17 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224q';
-import { Frango } from '../engine/frango.js?v=20261224q';
-import { Lucro } from '../engine/lucro.js?v=20261224q';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224q';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224q';
-import { colNum, colStr } from '../engine/xl.js?v=20261224q';
-import * as SW from './sets.js?v=20261224q';
-import * as SHEET_SW from './sheet.js?v=20261224q';
-import * as SHEET_FR from './sheet-frango.js?v=20261224q';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224q';
+import { PPFR } from '../engine/ppfr.js?v=20261224r';
+import { Frango } from '../engine/frango.js?v=20261224r';
+import { Lucro } from '../engine/lucro.js?v=20261224r';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224r';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224r';
+import { feedName, BANNED } from './names-leite.js?v=20261224r';
+import { colNum, colStr } from '../engine/xl.js?v=20261224r';
+import * as SW from './sets.js?v=20261224r';
+import * as SHEET_SW from './sheet.js?v=20261224r';
+import * as SHEET_FR from './sheet-frango.js?v=20261224r';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224r';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -341,13 +342,13 @@ const leite = {
   unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, herd: true, batchCell: 'E5',
   lib(get) { // drop-down $B$46:$B$300 (index 1 = row 46): the named rows
     const out = [];
-    for (let i = 2; i <= 255; i++) if (trim(get('Ingredientes', 'B' + (45 + i)))) out.push(i);
+    for (let i = 2; i <= 255; i++) if (!BANNED.has(i) && trim(get('Ingredientes', 'B' + (45 + i)))) out.push(i);
     return out;
   },
   // The workbook's drop-downs of slots 24, 25 and 29 list from row 47, one row lower than the others, so its formulas read
   // the ingredient above the one shown (it shows sodium selenite and uses cobalt sulphate). Here: the ingredient shown.
   listIndex: (row, saved) => ([24, 25, 29].includes(row) ? saved + 1 : saved),
-  ingName: (get, index) => trim(get('Ingredientes', 'B' + (45 + index))), // NRC 2001 feeds in English, the Brazilian ones in Portuguese
+  ingName: (get, index, lang) => feedName(index, lang) ?? trim(get('Ingredientes', 'B' + (45 + index))),
   libMax: (get, index) => get('Ingredientes', 'E' + (45 + index)) ?? 100,
   // What users may add: the empty library rows 239..300 and the one spare nutrient, Nutrientes 40 = Formular 41 (minimum and maximum).
   rowOf: (index) => 45 + index, free: [194, 255], nutSlots: [41], nutMax: true,
