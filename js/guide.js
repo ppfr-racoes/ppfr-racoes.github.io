@@ -16,18 +16,19 @@ const pt = {
   why: 'Por quê?',
   go: 'Mostrar na tela',
   optional: 'opcional',
-  onlyFrango: 'só frango de corte', onlyLucro: 'só lucro máximo', onlyPoedeiras: 'só poedeiras e codornas',
+  onlyFrango: 'só frango de corte', onlyLucro: 'só frango, lucro máximo', onlyPoedeiras: 'só poedeiras e codornas', onlyLeiteLucro: 'só leite, lucro máximo',
   end: 'Seus preços e sua lista ficam guardados neste navegador. Da próxima vez, é só abrir e formular.',
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Escolha o animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
         do: [{ all: 'Clique em Suínos, em Bovinos ou, no cartão Aves, em Frango de corte ou em Poedeiras e codornas.', suinos: 'No alto da página, clique em Suínos, Aves ou Bovinos; em Aves, escolha ao lado Frango de corte ou Poedeiras e codornas.', frango: 'No alto da página, clique em Suínos, Aves ou Bovinos; em Aves, escolha ao lado Frango de corte ou Poedeiras e codornas.' },
-          { all: 'No frango de corte, o objetivo pode ser custo mínimo ou lucro máximo.', frango: 'No frango de corte, escolha também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.' }],
+          { all: 'No frango de corte e nas vacas de leite, o objetivo pode ser custo mínimo ou lucro máximo.', leite: 'Nas vacas de leite, escolha também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.', frango: 'No frango de corte, escolha também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.' }],
         why: 'Cada animal tem as próprias tabelas de exigência e a própria biblioteca de ingredientes, como nos programas em Excel do autor.' },
       { title: 'Escolha a exigência nutricional', go: ['#set'],
         do: [
           'No quadro Animal, abra a lista Exigência nutricional.',
           { suinos: 'Escolha o grupo (leitões, machos castrados, fêmeas, machos inteiros, gestação ou lactação) e a fase, pelo peso.',
+            leitelucro: 'Escolha a tabela pelo peso da vaca e pelo máximo de leite que ela pode dar. São as vacas em lactação, depois das três primeiras semanas.',
             leite: 'Escolha o grupo (vacas em lactação, recém-paridas, secas, novilhas ou pré-parto) e a tabela, pelo peso da vaca e pela produção de leite.',
             poedeiras: 'Escolha o grupo (frangas, poedeiras leves ou semipesadas, matrizes pesadas, galos reprodutores ou codornas) e a fase. Cada grupo tem uma tabela em g por ave por dia e outra em base 100 (% da ração).',
             frango: 'Escolha o sexo e o desempenho (machos, fêmeas ou sexo misto; médio ou superior) e a fase, pela idade e pelo peso.',
@@ -49,6 +50,9 @@ const pt = {
       { title: 'Informe o lote e o preço do frango', only: 'lucro', go: ['.profit'],
         do: ['Em Lote e preço, escreva o preço do kg do frango e a idade de abate (de 7 a 56 dias).', 'Escolha o lote (machos, fêmeas ou misto), a ração (farelada ou peletizada) e se o preço vale para o peso vivo ou para a carcaça (carcaça só a partir de 14 dias).', 'Em Energia da ração, deixe A de maior lucro para o programa achar a melhor, ou escolha Fixa e escreva a energia (de 2.850 a 3.300 kcal/kg).'],
         why: 'A energia da ração muda o custo da ração e também o peso e o consumo do frango, pelas equações de Guevara (2004). O programa pesa as duas coisas, como o Solver da planilha Lucro Máximo do autor, e acha a energia que dá mais lucro.' },
+      { title: 'Informe o preço do leite', only: 'leitelucro', go: ['.profit'],
+        do: ['Em Leite, escreva o preço que você recebe por kg de leite.', 'Em Leite máximo da vaca, deixe o valor da tabela ou escreva o máximo que as suas vacas conseguem dar por dia (até 60 kg).'],
+        why: 'O programa não parte de uma produção fixa: escolhe juntos a dieta e quanto leite produzir. Cada kg de leite a mais pede mais energia que o anterior, então chega um ponto em que o leite extra não paga a comida.' },
       { title: 'Escolha a cor da pele', only: 'frango', go: ['.swatches'],
         do: ['Escolha Não pigmentar se o seu mercado não pede pele amarelada.', 'Se pede, escolha a cor pela bolinha: Baixa, Média ou Alta, da mais clara à mais forte.'],
         why: 'A cor da pele vem dos pigmentos da ração (carotenoides). Ao escolher uma cor, o programa passa a exigir um mínimo de carotenoide amarelo e vermelho; por isso a lista precisa ter suplementos desses pigmentos.' },
@@ -90,6 +94,7 @@ const pt = {
         do: ['Clique no botão amarelo Formular, embaixo da lista. No celular, ele fica preso no pé da tela.', 'Se mudar alguma coisa depois, o resultado avisa “Desatualizado: clique em Formular”. É só clicar de novo.'],
         why: { suinos: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.',
           frango: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.',
+          leitelucro: 'O programa faz as mesmas contas do Solver da planilha Lucro Máximo: entre todas as dietas e produções de leite possíveis, acha as que juntas deixam mais lucro por vaca por dia e cumprem todas as exigências e limites.',
           lucro: 'O programa faz as contas da planilha Lucro Máximo: para cada energia da ração, acha a ração de menor custo que cumpre as exigências e os limites, e fica com a que dá mais lucro por 1000 aves.',
           all: 'O programa faz as mesmas contas do Solver do Excel: entre todas as combinações possíveis, acha a de menor custo que cumpre todas as exigências e todos os limites.' } },
     ] },
@@ -97,6 +102,7 @@ const pt = {
       { title: 'Leia o resultado', go: ['#result .tabs', '#result'],
         do: [
           { suinos: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.', frango: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.',
+            leitelucro: 'Lucro: o número grande é o lucro por vaca por dia. Ao lado, quanto leite dá esse lucro, a receita, o custo da dieta e o consumo.',
             leite: 'Custo: o número grande é o custo por vaca por dia. Ao lado, o consumo de matéria seca, o peso da dieta como é servida, a parte de concentrado e o custo da tonelada.',
             poedeiras: 'Custo: o número grande é o custo por 1000 aves por dia (nas exigências em base 100, o custo de 100 kg de ração). Ao lado, o consumo e o custo por ave por dia.',
             lucro: 'Lucro: o número grande é o lucro por 1000 aves. Ao lado, a energia da ração, o custo de 1 kg de ração, o peso, o consumo, a conversão e os cortes.', all: 'Custo: o número grande é o custo de 100 kg de ração. Ao lado, o custo de 1 kg.' },
@@ -105,6 +111,7 @@ const pt = {
           'Nutrientes: a exigência e o que a ração fornece. “Restrição ativa” quer dizer que o nutriente ficou bem no limite.',
           'Gráficos: cada nutriente em % da exigência.',
           { suinos: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.', frango: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.',
+            leitelucro: 'Lucro × leite: o lucro em cada produção de leite, com o ponto de lucro máximo marcado.',
             lucro: 'Lucro × energia: o lucro em cada energia da ração, com o ponto de lucro máximo marcado.', all: 'Custos: o que mais pesa no preço da ração, e a que preço um ingrediente que ficou de fora passaria a entrar.' },
         ],
         why: { leite: 'A Ficha do rebanho é o que vai para o cocho ou para o vagão misturador. As outras abas ajudam a entender a dieta e a deixá-la mais barata.', all: 'A Ficha de mistura é o que vai para o misturador. As outras abas ajudam a entender a fórmula e a deixá-la mais barata.' } },
@@ -136,18 +143,19 @@ const en = {
   why: 'Why?',
   go: 'Show me',
   optional: 'optional',
-  onlyFrango: 'broilers only', onlyLucro: 'maximum profit only', onlyPoedeiras: 'layers and quails only',
+  onlyFrango: 'broilers only', onlyLucro: 'broilers, maximum profit only', onlyPoedeiras: 'layers and quails only', onlyLeiteLucro: 'dairy, maximum profit only',
   end: 'Your prices and your list stay saved in this browser. Next time, just open the page and formulate.',
   phases: [
     { name: 'Before formulating', steps: [
       { title: 'Choose the animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
         do: [{ all: 'Click Swine, Cattle or, on the Poultry tag, Broilers or Layers and quails.', suinos: 'At the top of the page, click Swine, Poultry or Cattle; under Poultry, choose Broilers or Layers and quails next to it.', frango: 'At the top of the page, click Swine, Poultry or Cattle; under Poultry, choose Broilers or Layers and quails next to it.' },
-          { all: 'For broilers, the goal can be least cost or maximum profit.', frango: 'For broilers, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.' }],
+          { all: 'For broilers and dairy cows, the goal can be least cost or maximum profit.', leite: 'For dairy cows, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.', frango: 'For broilers, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.' }],
         why: 'Each animal has its own requirement tables and its own ingredient library, as in the author’s Excel programs.' },
       { title: 'Choose the nutritional requirement', go: ['#set'],
         do: [
           'In the Animal panel, open the Nutritional requirement list.',
           { suinos: 'Choose the group (piglets, barrows, gilts, entire males, gestation or lactation) and the phase, by weight.',
+            leitelucro: 'Choose the table by the cow’s weight and the most milk she can give. These are lactating cows, after the first three weeks.',
             leite: 'Choose the group (lactating, fresh or dry cows, heifers or close-up) and the table, by the cow’s weight and milk yield.',
             poedeiras: 'Choose the group (pullets, white or brown layers, broiler breeders, cockerels or quails) and the phase. Each group has a table in g per bird per day and another on a 100 basis (% of the feed).',
             frango: 'Choose the sex and performance (males, females or as hatched; standard or high) and the phase, by age and weight.',
@@ -169,6 +177,9 @@ const en = {
       { title: 'Enter the flock and the broiler price', only: 'lucro', go: ['.profit'],
         do: ['Under Flock and price, enter the price of a kg of broiler and the slaughter age (days 7 to 56).', 'Choose the flock (males, females or as hatched), the feed form (mash or pellets) and whether the price is per kg of live weight or of carcass (carcass from day 14 on).', 'Under Feed energy, leave The most profitable for the program to find the best one, or choose Fixed and enter the energy (2,850 to 3,300 kcal/kg).'],
         why: "The feed's energy changes the cost of the feed and also the broiler's weight and intake, through Guevara's (2004) equations. The program weighs both, as the Solver in the author's Maximum Profit workbook does, and finds the energy that earns the most." },
+      { title: 'Enter the milk price', only: 'leitelucro', go: ['.profit'],
+        do: ['Under Milk, enter the price you receive per kg of milk.', 'Under Most milk the cow can give, keep the value from the table or enter the most your cows can give per day (up to 60 kg).'],
+        why: 'The program does not start from a fixed yield: it chooses the diet and the milk yield together. Each extra kg of milk needs more energy than the one before, so there comes a point where the extra milk does not pay for the feed.' },
       { title: 'Choose the skin colour', only: 'frango', go: ['.swatches'],
         do: ['Choose No pigmentation if your market does not ask for yellow skin.', 'If it does, choose the colour by its dot: Low, Medium or High, from lightest to strongest.'],
         why: 'Skin colour comes from pigments in the feed (carotenoids). When you choose a colour, the program requires a minimum of yellow and red carotenoid, so the list needs supplements of those pigments.' },
@@ -210,6 +221,7 @@ const en = {
         do: ['Press the yellow Formulate button below the list. On a phone, it stays fixed at the bottom of the screen.', 'If you change anything afterwards, the result says “Out of date: press Formulate”. Just press it again.'],
         why: { suinos: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.',
           frango: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.',
+          leitelucro: 'The program does the same sums as the Solver in the Maximum Profit workbook: of all possible diets and milk yields, it finds the pair that earns the most per cow per day and meets every requirement and limit.',
           lucro: 'The program does the sums of the Maximum Profit workbook: at each feed energy it finds the least-cost feed that meets the requirements and limits, and keeps the one that earns the most per 1000 birds.',
           all: 'The program does the same sums as the Excel Solver: of all possible combinations, it finds the least-cost one that meets every requirement and every limit.' } },
     ] },
@@ -217,6 +229,7 @@ const en = {
       { title: 'Read the result', go: ['#result .tabs', '#result'],
         do: [
           { suinos: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.', frango: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.',
+            leitelucro: 'Profit: the big number is the profit per cow per day. Next to it, the milk yield that earns it, the income, the cost of the diet and the intake.',
             leite: 'Cost: the big number is the cost per cow per day. Next to it, the dry matter intake, the weight of the diet as fed, the share of concentrate and the cost per tonne.',
             poedeiras: 'Cost: the big number is the cost per 1000 birds per day (on a 100 basis, the cost of 100 kg of feed). Next to it, the intake and the cost per bird per day.',
             lucro: 'Profit: the big number is the profit per 1000 birds. Next to it, the feed energy, the cost of 1 kg of feed, the weight, the intake, the feed conversion and the cuts.', all: 'Cost: the big number is the cost of 100 kg of feed. Next to it, the cost of 1 kg.' },
@@ -225,6 +238,7 @@ const en = {
           'Nutrients: the requirement and what the feed supplies. “Active constraint” means the nutrient ended up right at its limit.',
           'Charts: each nutrient as % of the requirement.',
           { suinos: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.', frango: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.',
+            leitelucro: 'Profit × milk: the profit at each milk yield, with the maximum-profit point marked.',
             lucro: 'Profit × energy: the profit at each feed energy, with the maximum-profit point marked.', all: 'Costs: what weighs most on the price of the feed, and at what price a left-out ingredient would come in.' },
         ],
         why: { leite: 'The Herd sheet is what goes to the trough or the mixer wagon. The other tabs help you understand the diet and make it cheaper.', all: 'The Mixing sheet is what goes to the mixer. The other tabs help you understand the formula and make it cheaper.' } },
@@ -256,18 +270,19 @@ const es = {
   why: '¿Por qué?',
   go: 'Mostrar en pantalla',
   optional: 'opcional',
-  onlyFrango: 'solo pollos de engorde', onlyLucro: 'solo máxima ganancia', onlyPoedeiras: 'solo ponedoras y codornices',
+  onlyFrango: 'solo pollos de engorde', onlyLucro: 'solo pollos, máxima ganancia', onlyPoedeiras: 'solo ponedoras y codornices', onlyLeiteLucro: 'solo leche, máxima ganancia',
   end: 'Sus precios y su lista quedan guardados en este navegador. La próxima vez, basta con abrir y formular.',
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Elija el animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
         do: [{ all: 'Haga clic en Cerdos, en Bovinos o, en la tarjeta Aves, en Pollos de engorde o en Ponedoras y codornices.', suinos: 'En la parte superior de la página, haga clic en Cerdos, Aves o Bovinos; en Aves, elija al lado Pollos de engorde o Ponedoras y codornices.', frango: 'En la parte superior de la página, haga clic en Cerdos, Aves o Bovinos; en Aves, elija al lado Pollos de engorde o Ponedoras y codornices.' },
-          { all: 'En los pollos de engorde, el objetivo puede ser costo mínimo o máxima ganancia.', frango: 'En los pollos de engorde, elija también el objetivo, arriba en el cuadro Animal: Costo mínimo o Máxima ganancia.' }],
+          { all: 'En los pollos de engorde y las vacas de leche, el objetivo puede ser costo mínimo o máxima ganancia.', leite: 'En las vacas de leche, elija también el objetivo, arriba en el cuadro Animal: Costo mínimo o Máxima ganancia.', frango: 'En los pollos de engorde, elija también el objetivo, arriba en el cuadro Animal: Costo mínimo o Máxima ganancia.' }],
         why: 'Cada animal tiene sus propias tablas de requerimientos y su propia biblioteca de ingredientes, como en los programas en Excel del autor.' },
       { title: 'Elija el requerimiento nutricional', go: ['#set'],
         do: [
           'En el panel Animal, abra la lista Requerimiento nutricional.',
           { suinos: 'Elija el grupo (lechones, machos castrados, hembras, machos enteros, gestación o lactación) y la fase, según el peso.',
+            leitelucro: 'Elija la tabla por el peso de la vaca y el máximo de leche que puede dar. Son las vacas en lactancia, después de las tres primeras semanas.',
             leite: 'Elija el grupo (vacas en lactancia, recién paridas, secas, vaquillonas o preparto) y la tabla, por el peso de la vaca y la producción de leche.',
             poedeiras: 'Elija el grupo (pollitas, ponedoras livianas o semipesadas, reproductoras pesadas, gallos o codornices) y la fase. Cada grupo tiene una tabla en g por ave por día y otra en base 100 (% de la ración).',
             frango: 'Elija el sexo y el desempeño (machos, hembras o sexos mixtos; medio o alto) y la fase, según la edad y el peso.',
@@ -289,6 +304,9 @@ const es = {
       { title: 'Indique el lote y el precio del pollo', only: 'lucro', go: ['.profit'],
         do: ['En Lote y precio, escriba el precio del kg de pollo y la edad de faena (de 7 a 56 días).', 'Elija el lote (machos, hembras o mixto), la ración (harina o peletizada) y si el precio es por kg de peso vivo o de canal (canal solo desde el día 14).', 'En Energía de la ración, deje La de mayor ganancia para que el programa encuentre la mejor, o elija Fija y escriba la energía (de 2.850 a 3.300 kcal/kg).'],
         why: 'La energía de la ración cambia el costo de la ración y también el peso y el consumo del pollo, según las ecuaciones de Guevara (2004). El programa pesa las dos cosas, como el Solver de la planilla Lucro Máximo del autor, y encuentra la energía que deja más ganancia.' },
+      { title: 'Indique el precio de la leche', only: 'leitelucro', go: ['.profit'],
+        do: ['En Leche, escriba el precio que recibe por kg de leche.', 'En Leche máxima de la vaca, deje el valor de la tabla o escriba lo máximo que sus vacas pueden dar por día (hasta 60 kg).'],
+        why: 'El programa no parte de una producción fija: elige juntos la dieta y cuánta leche producir. Cada kg de leche adicional pide más energía que el anterior, así que llega un punto en que la leche extra no paga el alimento.' },
       { title: 'Elija el color de la piel', only: 'frango', go: ['.swatches'],
         do: ['Elija Sin pigmentar si su mercado no pide piel amarilla.', 'Si la pide, elija el color por el círculo: Baja, Media o Alta, del más claro al más intenso.'],
         why: 'El color de la piel viene de los pigmentos de la ración (carotenoides). Al elegir un color, el programa exige un mínimo de carotenoide amarillo y rojo; por eso la lista necesita suplementos de esos pigmentos.' },
@@ -330,6 +348,7 @@ const es = {
         do: ['Haga clic en el botón amarillo Formular, debajo de la lista. En el celular, queda fijo al pie de la pantalla.', 'Si cambia algo después, el resultado avisa “Desactualizado: haga clic en Formular”. Basta con hacer clic de nuevo.'],
         why: { suinos: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.',
           frango: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.',
+          leitelucro: 'El programa hace las mismas cuentas que el Solver de la planilla Lucro Máximo: entre todas las dietas y producciones de leche posibles, encuentra las que juntas dejan más ganancia por vaca por día y cumplen todos los requerimientos y límites.',
           lucro: 'El programa hace las cuentas de la planilla Lucro Máximo: para cada energía de la ración encuentra la ración de menor costo que cumple los requerimientos y los límites, y se queda con la que deja más ganancia por 1000 aves.',
           all: 'El programa hace las mismas cuentas que el Solver de Excel: entre todas las combinaciones posibles, encuentra la de menor costo que cumple todos los requerimientos y todos los límites.' } },
     ] },
@@ -337,6 +356,7 @@ const es = {
       { title: 'Lea el resultado', go: ['#result .tabs', '#result'],
         do: [
           { suinos: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.', frango: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.',
+            leitelucro: 'Ganancia: el número grande es la ganancia por vaca por día. Al lado, cuánta leche deja esa ganancia, el ingreso, el costo de la dieta y el consumo.',
             leite: 'Costo: el número grande es el costo por vaca por día. Al lado, el consumo de materia seca, el peso de la dieta tal como se ofrece, la parte de concentrado y el costo de la tonelada.',
             poedeiras: 'Costo: el número grande es el costo por 1000 aves por día (en base 100, el costo de 100 kg de ración). Al lado, el consumo y el costo por ave por día.',
             lucro: 'Ganancia: el número grande es la ganancia por 1000 aves. Al lado, la energía de la ración, el costo de 1 kg de ración, el peso, el consumo, la conversión y los cortes.', all: 'Costo: el número grande es el costo de 100 kg de ración. Al lado, el costo de 1 kg.' },
@@ -345,6 +365,7 @@ const es = {
           'Nutrientes: el requerimiento y lo que aporta la ración. “Restricción activa” quiere decir que el nutriente quedó justo en el límite.',
           'Gráficos: cada nutriente en % del requerimiento.',
           { suinos: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.', frango: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.',
+            leitelucro: 'Ganancia × leche: la ganancia en cada producción de leche, con el punto de máxima ganancia marcado.',
             lucro: 'Ganancia × energía: la ganancia en cada energía de la ración, con el punto de máxima ganancia marcado.', all: 'Costos: lo que más pesa en el precio de la ración, y a qué precio entraría un ingrediente que quedó fuera.' },
         ],
         why: { leite: 'La Hoja del rebaño es lo que va al comedero o al carro mezclador. Las otras pestañas ayudan a entender la dieta y a abaratarla.', all: 'La Hoja de mezcla es lo que va a la mezcladora. Las otras pestañas ayudan a entender la fórmula y a abaratarla.' } },
@@ -371,7 +392,7 @@ const GUIDES = { pt, en, es };
 export function guide(lang, sp) {
   const g = GUIDES[lang] ?? pt, key = sp ?? 'all';
   // lucro: the broiler texts unless it has its own; hens and dairy: the swine ones (per day); { leite, all }: "all" is everyone else's
-  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'suinos'], all: ['all'] }[key];
+  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'suinos'], leitelucro: ['leitelucro', 'leite', 'suinos'], all: ['all'] }[key];
   const pick = (v) => {
     if (v == null || typeof v === 'string' || Array.isArray(v)) return v;
     const k = first.find((x) => v[x] != null);
@@ -381,9 +402,9 @@ export function guide(lang, sp) {
     ...g,
     phases: g.phases.map((ph) => ({
       name: ph.name,
-      steps: ph.steps.filter((s) => s.not !== key && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
+      steps: ph.steps.filter((s) => s.not !== (key === 'leitelucro' ? 'leite' : key) && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
         title: pick(s.title), why: pick(s.why), go: pick(s.go), optional: !!s.optional,
-        only: !sp && s.only ? ({ lucro: g.onlyLucro, poedeiras: g.onlyPoedeiras }[s.only] ?? g.onlyFrango) : null,
+        only: !sp && s.only ? ({ lucro: g.onlyLucro, poedeiras: g.onlyPoedeiras, leitelucro: g.onlyLeiteLucro }[s.only] ?? g.onlyFrango) : null,
         do: s.do.map(pick).filter(Boolean),
       })),
     })),

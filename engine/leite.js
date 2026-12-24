@@ -4,8 +4,8 @@
 // - the maximum of most minerals is a share of the dry matter intake (Minerais!F18:F28 = level × Formular J8): linear in the amounts;
 // - the rumen-degradable protein (PDR, row 11) of the NRC 2001 feeds follows the passage rate (sheet "Kp e PDR"), which changes
 //   with the dry matter intake (J8) and the concentrate (J40) and fibre (NDF, J12) in it. This is the only nonlinear row (see solve).
-import { PPFR } from './ppfr.js?v=20261224r';
-import { colNum, colStr } from './xl.js?v=20261224r';
+import { PPFR } from './ppfr.js?v=20261224s';
+import { colNum, colStr } from './xl.js?v=20261224s';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const DM = 'J8', CONC = 'J40', NDF = 'J12', PDR = 11, MEQ = 30;
@@ -15,14 +15,16 @@ export const nextCol = (col) => colStr(colNum(col) + 1);
 const moved = (f, k) => (typeof f !== 'string' || !f.startsWith('=') ? f
   : f.replace(/(^|[^$A-Za-z0-9!'])([A-Z]{1,3})(\$?\d+)(?![\w(])/g, (m, pre, c, r) => pre + colStr(colNum(c) + k) + r));
 
-export class Leite extends PPFR {
-  // Macro1..Macro50: a table's two columns (minimum, maximum), rows 2..40, pasted into C2:D40.
-  useRequirementColumn(col) {
-    for (const [from, to] of [[col, 'C'], [nextCol(col), 'D']]) for (let r = 2; r <= 40; r++) {
-      const cell = this.json.sheets.Nutrientes[from + r];
-      this.book.set('Nutrientes', to + r, cell ? moved(cell[0], colNum(to) - colNum(from)) : null);
-    }
+// What the table buttons (Macro1..) do: a table's two columns (minimum, maximum), rows 2..last, pasted into C:D.
+export function useTable(p, col, last) {
+  for (const [from, to] of [[col, 'C'], [nextCol(col), 'D']]) for (let r = 2; r <= last; r++) {
+    const cell = p.json.sheets.Nutrientes[from + r];
+    p.book.set('Nutrientes', to + r, cell ? moved(cell[0], colNum(to) - colNum(from)) : null);
   }
+}
+
+export class Leite extends PPFR {
+  useRequirementColumn(col) { useTable(this, col, 40); }
   // Up to 30 ingredients: {index (library row 45 + index), cost per kg, min kg, max kg}; unused slots get index 1 (blank row 46).
   useIngredients(list) {
     ROWS.forEach((_, i) => {

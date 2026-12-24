@@ -1,7 +1,7 @@
 // Reads the author's Google Sheet "PPFR Poedeiras e codornas - Base de dados" and maps it onto the hens workbook (poedeiras.json).
 // As for swine (sheet.js): only literal cells are replaced; the workbook's formulas always stay as the author wrote them.
-import { colNum, colStr } from '../engine/xl.js?v=20261224r';
-import { gviz, csv } from './sheet.js?v=20261224r';
+import { colNum, colStr } from '../engine/xl.js?v=20261224s';
+import { gviz, csv } from './sheet.js?v=20261224s';
 
 export const SHEET_ID = '1_jTdkU53dsFKXVThnN4E6cxlwc4L74giyMb2THlO-80';
 const base = `https://docs.google.com/spreadsheets/d/${SHEET_ID}`;

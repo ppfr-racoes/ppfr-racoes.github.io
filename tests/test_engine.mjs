@@ -373,4 +373,55 @@ if (part(16)) {
   for (const i of L0) if (i <= 122 && (LE.ingName(get, i, 'pt') === wb(i) || LE.ingName(get, i, 'es') === wb(i)) || (i > 122 && i !== 177 && LE.ingName(get, i, 'en') === wb(i))) b3.push(`not translated: ${wb(i)}`);
   report('dairy: costs, link, labels, added items', !b3.length, `menus' list costs ${c0.toFixed(4)} per cow per day${b3.length ? '; ' + b3.join(', ') : ''}`);
 }
+// 17. Dairy cattle, maximum profit (engine/leitelucro.json, the v1.1 workbook of July 2012).
+if (part(17)) {
+  const { LeiteLucro } = await import('../engine/leitelucro.js'), LL = SPECIES.leitelucro, lj = JSON.parse(read('../engine/leitelucro.json')), F = 'Formular';
+  const book = new Book(lj), get = (s, a) => book.get(s, a); let n = 0, nb = 0;
+  for (const [s, cells] of Object.entries(lj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    const v = book.get(s, a);
+    n++; if (!same(v, cached) && String(v).replace(/(\d)\.(\d)/g, '$1,$2') !== cached) nb++;
+  }
+  report('dairy profit: formulas', nb === 0, `${n} formulas, ${nb} mismatches`);
+  const ings = [];
+  for (let r = 5; r <= 29; r++) { const i = get('Ingredientes', 'B' + r); if (LL.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
+  const base = { species: 'leitelucro', set: 'AH', calc: {}, ingredients: ings, ...LL.defaults(get), batch: 130 };
+  const { p, s } = run(lj, highs, base), diff = Math.max(...s.E.map((e, i) => Math.abs(e - (get(F, 'E' + (8 + i)) || 0))));
+  let paste = 0; for (let r = 2; r <= 38; r++) for (const c of ['C', 'D']) if (!same(p.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
+  report('dairy profit: saved Solver case', !paste && !s.check.length && Math.abs(s.profit.value / get(F, 'K1') - 1) < 1e-9 && diff < 1e-6 && Math.abs(s.profit.milk - get(F, 'E33')) < 1e-6,
+    `profit ${s.profit.value} vs Excel ${get(F, 'K1')}, milk ${s.profit.milk.toFixed(4)} kg, max amount diff ${diff.toExponential(1)} kg, ${paste} table cells differ`);
+  // Random prices, feeds and milk limits in every table: feasible for the workbook's own formulas, and no milk yield on the curve earns more.
+  const bad = []; let seed = 5, opt = 0; const none = [];
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648), lib = LL.lib(get);
+  for (let t = 0; t < 6; t++) for (const set of LL.GROUPS.flatMap((g) => g.cols)) {
+    const list = ings.map((x) => ({ ...x, cost: x.cost * (0.7 + 0.6 * rnd()) })), index = lib[Math.floor(rnd() * lib.length)];
+    if (t && !list.some((x) => x.index === index)) list.push({ index, cost: 0.05 + rnd(), min: 0, max: 100 });
+    const st = { ...base, set, ingredients: list, maxIntake: LL.intakeOf(lj, set), profit: t ? { price: 0.1 + 0.9 * rnd(), milk: Math.round(60 * rnd()) } : { price: 0.7, milk: LL.milkOf(lj, set) } }, r = run(lj, highs, st);
+    if (r.s.status !== 'Optimal') { none.push(set); if (!r.p.diagnose(r.s.model).rows?.length) bad.push(`${set}: no diagnosis`); continue; }
+    opt++; const q = r.s.profit;
+    if (r.s.check.length) bad.push(`${set}: ${r.s.check[0]}`);
+    if (Math.max(...q.curve.map((c) => c.profit), -Infinity) > q.value + 1e-6) bad.push(`${set}: the curve beats the answer`);
+    if (Math.abs(q.income - r.p.book.get(F, 'L4') - q.value) > 1e-6 || q.milk > st.profit.milk + 1e-6) bad.push(`${set}: sums`);
+    for (const fr of LL.nutList) { const [I, J, K] = LL.shown((a, b) => r.p.book.get(a, b), fr); if (I > J + 1e-5 * Math.max(1, I) || J > K + 1e-5 * Math.max(1, K)) bad.push(`${set}: shown row ${fr}`); }
+  }
+  report('dairy profit: 19 tables x 6', !bad.length, `${opt} optimal with no violations, no curve point earns more; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
+  // Link, labels, names, what users add.
+  const b3 = [], { tr } = await import('../js/i18n.js');
+  if (JSON.stringify(LL.decode(JSON.parse(JSON.stringify(LL.encode(base))))) !== JSON.stringify({ maxIntake: base.maxIntake, profit: base.profit }) || LL.decode({ x: 20, l: { price: 1, milk: 99 } })) b3.push('link');
+  for (const l of ['pt', 'en', 'es']) {
+    const seen = new Set(LL.GROUPS.flatMap((g) => g.cols).map((c) => LL.setLabel(c, (a) => get('Nutrientes', a), tr(l, 'leitelucro'), 'pt-BR'))), names = lib.map((i) => LL.ingName(get, i, l));
+    if (seen.size !== 19 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}`);
+    if (names.some((x) => !x) || new Set(names).size !== lib.length) b3.push(`names ${l}`);
+  }
+  if (lib.length !== 61 || lib.some((i) => /Peixe/.test(get('Ingredientes', 'B' + (58 + i))))) b3.push(`feeds ${lib.length}`);
+  const plainName = (x) => String(x ?? '').replace(/\s+/g, ' ').trim(), other = JSON.parse(read('../engine/leite.json')).sheets.Ingredientes; // the names come from the other workbook's rows
+  for (const i of lib) if (i !== 62 && plainName(other['B' + (45 + i + 125)]?.[0]) !== plainName(get('Ingredientes', 'B' + (58 + i)))) b3.push(`library row ${i}`);
+  const cols = MINE.compCols(lj, LL), src = ings.findIndex((x) => x.index === 23), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LL.rowOf(23))]).filter(([, y]) => typeof y === 'number'));
+  const own = { ings: [{ index: 69, name: 'Meu milho', v }], nuts: [{ fr: 35, name: 'Teste', unit: 'g', min: 50, max: null, v: { 1: 1, 69: 3 } }] }, swap = ings.map((x, i) => (i === src ? { ...x, index: 69 } : x));
+  if (!MINE.check(own, LL, cols)) b3.push('added items refused');
+  const a = run(lj, highs, { ...base, ingredients: swap, custom: { ings: own.ings, nuts: [] } }), w = run(lj, highs, { ...base, ingredients: swap, custom: own });
+  if (Math.abs(a.s.profit?.value - s.profit.value) > 0.01) b3.push(`copied feed: ${a.s.profit?.value}`);
+  if (w.s.status !== 'Optimal' || w.p.book.get(F, 'J35') < 50 - 1e-6) b3.push(`added nutrient: ${w.s.status} ${w.p.book.get(F, 'J35')}`);
+  report('dairy profit: link, labels, names, added items', !b3.length, `${lib.length} feeds, ${cols.length} composition columns${b3.length ? '; ' + b3.join(', ') : ''}`);
+}
 process.exitCode = failed ? 1 : 0;

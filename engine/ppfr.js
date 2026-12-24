@@ -1,5 +1,5 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224r';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261224s';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -191,14 +191,14 @@ export class PPFR {
     // each violation relative to its own size: the requirement, or for rows with rhs 0 (ratios) the row at full intake
     const full = this.fullScale();
     const w = cons.map((c) => 1 / Math.max(Math.abs(c.rhs) > 1e-12 ? Math.abs(c.rhs) : Math.max(...c.coef.map(Math.abs)) * full, 1e-9));
-    const L = ['Minimize', ' v: ' + w.map((x, k) => `${num(x)} s${k}`).join(' '), 'Subject To'];
-    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.sense === '>=' ? '+' : '-'} 1 s${k} ${c.sense} ${c.rhs.toPrecision(17)}`));
+    const L = ['Minimize', ' v: ' + w.map((x, k) => (cons[k].hard ? '' : `${num(x)} s${k}`)).filter(Boolean).join(' '), 'Subject To'];
+    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.hard ? '' : `${c.sense === '>=' ? '+' : '-'} 1 s${k} `}${c.sense} ${c.rhs.toPrecision(17)}`));
     L.push('Bounds'); lo.forEach((l, i) => L.push(` ${l} <= x${i} <= ${hi[i] === Infinity ? 'inf' : hi[i]}`));
     L.push('End');
     const res = this.highs.solve(L.join('\n'), { output_flag: false });
     if (res.Status !== 'Optimal') return { status: res.Status };
-    const E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
-    ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));
+    const E = lo.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
+    E.forEach((e, i) => this.book.set(F, 'E' + (8 + i), e));
     const rows = [...new Set(cons.filter((c, k) => (res.Columns['s' + k]?.Primal ?? 0) > 1e-9).map((c) => c.r))];
     return { E, rows };
   }

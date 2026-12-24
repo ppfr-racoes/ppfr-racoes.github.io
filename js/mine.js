@@ -1,7 +1,7 @@
 // What a user adds, the way the author's Excel allows it: new ingredients in the library's empty rows and new
 // nutrients in its spare "Nutriente" rows. Nothing that exists is changed. Kept in this browser (and in saved formulas,
 // share links and files); written into each formulation's own copy of the workbook, like typing into those rows.
-import { colStr } from '../engine/xl.js?v=20261224r';
+import { colStr } from '../engine/xl.js?v=20261224s';
 
 const trim = (v) => String(v ?? '').trim();
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -17,9 +17,9 @@ export function compCols(json, S) {
   const F = json.sheets.Formular, I = json.sheets.Ingredientes, free = S.rowOf(S.free[0]), out = [];
   const spare = new Set(S.nutSlots.map(nutCol));
   for (let fr = S.nutRows[0]; fr <= S.nutRows[1]; fr++) {
-    const m = /SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
+    const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:37|46),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
     const q = m && /^=Ingredientes!\$?([A-Z]+)\$?5(?:\/(?:100|1000))?$/.exec(String(F[m[1] + '7']?.[0] ?? ''));
-    if (q && !spare.has(q[1]) && I[q[1] + free] == null) out.push({ fr, col: q[1] });
+    if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1]) && I[q[1] + free] == null) out.push({ fr, col: q[1] });
   }
   return out;
 }
@@ -38,7 +38,7 @@ export function check(m, S, cols) {
   for (const n of m.nuts) {
     if (!S.nutSlots.includes(n?.fr) || frs.has(n.fr) || !okName(n.name) || typeof n.unit !== 'string' || n.unit.length > 20) return false;
     if (!(n.min == null || fin(n.min)) || !(n.max == null || fin(n.max))) return false;
-    if (!okVals(n.v, (k) => /^\d{1,4}$/.test(k) && +k >= 2 && +k <= S.free[1])) return false; // library rows only
+    if (!okVals(n.v, (k) => /^\d{1,4}$/.test(k) && +k >= (S.minIndex ?? 2) && +k <= S.free[1])) return false; // library rows only
     frs.add(n.fr);
   }
   return true;
@@ -49,7 +49,10 @@ export function apply(p, S, m) {
   for (const x of m.ings) {
     const r = S.rowOf(x.index);
     p.set('Ingredientes', 'B' + r, x.name);
-    for (const [col, v] of Object.entries(x.v)) p.set('Ingredientes', col + r, v);
+    for (const [col, v] of Object.entries(x.v)) {
+      p.set('Ingredientes', col + r, v);
+      if (S.alsoIn?.[col]) p.set('Ingredientes', S.alsoIn[col] + r, v);
+    }
   }
   for (const n of m.nuts) {
     const nr = n.fr - (S.nutOff ?? 2), col = nutCol(n.fr);

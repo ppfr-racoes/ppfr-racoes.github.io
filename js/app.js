@@ -1,34 +1,34 @@
-import { startSolver, call } from './solver.js?v=20261224r';
-import { applyToBook } from './sheet.js?v=20261224r';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224r';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224r';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261224r';
-import * as MINE from './mine.js?v=20261224r';
-import { guide } from './guide.js?v=20261224r';
-import { withProfit } from '../engine/lucro.js?v=20261224r';
+import { startSolver, call } from './solver.js?v=20261224s';
+import { applyToBook } from './sheet.js?v=20261224s';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224s';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224s';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261224s';
+import * as MINE from './mine.js?v=20261224s';
+import { guide } from './guide.js?v=20261224s';
+import { withProfit } from '../engine/lucro.js?v=20261224s';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MINERALS = ['cu', 'fe', 'mn', 'se', 'zn']; // the species' mineral source cells, in this order (see species.js)
 const LANG = 'ppfr-lang';
 
-// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras or ?a=leite; none: the choice screen). Its groups, cells and names: species.js.
+// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite or ?a=leitelucro; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
 let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
 const t = () => tr(lang, SP?.id);
 // The animals: one tag each on the first screen and one tab each in the top bar. An animal with several programs shows them
-// as a second row; a program with a second goal (broilers: least cost or maximum profit, two workbooks) shows a goal switch.
+// as a second row; a program with a second goal (broilers, dairy: least cost or maximum profit, two workbooks) shows a goal switch.
 const ANIMALS = [
   { id: 'suinos', color: 'yellow', note: 'pickSuinos', progs: [{ id: 'suinos' }] },
   { id: 'aves', color: 'pink', note: 'pickAves', progs: [{ id: 'frango', goals: ['frango', 'lucro'] }, { id: 'poedeiras' }] },
-  { id: 'bovinos', color: 'green', note: 'pickBovinos', progs: [{ id: 'leite' }] },
+  { id: 'bovinos', color: 'green', note: 'pickBovinos', progs: [{ id: 'leite', goals: ['leite', 'leitelucro'] }] },
 ];
 const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
 const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
 const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos })[a.id];
-const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite })[id];
+const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
   SP = SPECIES[id];
@@ -67,9 +67,9 @@ const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 // ---------- state ----------
 function defaults() { // always from the workbook as saved, never from a solved copy
   const pristine = new SP.Engine(json, null).book, cell = (s, a) => pristine.get(s, a), ings = [];
-  for (let r = 5; r <= 34; r++) {
+  for (let r = 5; r < 5 + maxIngs(); r++) {
     const saved = cell('Ingredientes', 'B' + r), index = saved > 1 ? SP.listIndex?.(r, saved) ?? saved : saved;
-    if (index > 1) ings.push({ index, cost: cell('Ingredientes', 'C' + r), min: cell('Ingredientes', 'D' + r) ?? 0, max: cell('Ingredientes', 'E' + r) ?? SP.defMax });
+    if (SP.isFeed ? SP.isFeed(index) : index > 1) ings.push({ index, cost: cell('Ingredientes', 'C' + r), min: cell('Ingredientes', 'D' + r) ?? 0, max: cell('Ingredientes', 'E' + r) ?? SP.defMax });
   }
   const calc = {};
   for (const [col, c] of Object.entries(CALCS)) calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, cell(c.sheet, f.cell)]));
@@ -145,7 +145,7 @@ function fromHash() { // null: no link; false: a damaged link; else the inputs i
   history.replaceState(null, '', location.pathname + location.search);
   if (!d || hashSpecies(d) !== SP.id) return false;
   const ok = groupOf(d.s) && Array.isArray(d.m) && d.m.length === 5 && d.m.every((v) => v === 1 || v === 2)
-    && Array.isArray(d.i) && d.i.length <= 30 && d.i.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && okNum(x[1]) && okNum(x[2]) && okNum(x[3]) && x[3] >= x[2]);
+    && Array.isArray(d.i) && d.i.length <= maxIngs() && d.i.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && okNum(x[1]) && okNum(x[2]) && okNum(x[3]) && x[3] >= x[2]);
   const extra = ok && SP.decode(d);
   if (!extra) return false;
   const added = d.u == null ? { m: mine, map: new Map() } : adopt(MINE.unpack(d.u));
@@ -225,7 +225,9 @@ function renderAnimal() {
   const ref = SP.intakeOf ? SP.intakeOf(json, state.set) : get(state.set + '6'), IR = SP.intakeRange ?? [200, 20000];
   const pr = state.profit, PR = SP.profitRange;
   const segField = (k, label, opts, cur) => `<div class="field"><span class="label" id="pr-${k}-l">${esc(label)}</span><div class="seg" role="radiogroup" aria-labelledby="pr-${k}-l">${segs('pr-' + k, opts, cur, ` data-pr="${k}"`)}</div></div>`;
-  const profit = pr ? `<fieldset class="calc profit"><legend>${esc(L.profitInputs)}</legend><div class="grid">
+  const profit = PR?.milk ? `<fieldset class="calc profit"><legend>${esc(L.profitInputs)}</legend><div class="grid">
+      ${numField('pr-price', L.milkPrice, pr.price, PR.price, L.perKg, ' data-pr="price"')}${numField('pr-milk', L.milkMax, pr.milk, PR.milk, L.kgDay, ' data-pr="milk"')}</div>
+      <p class="note">${esc(L.profitNote)}</p></fieldset>` : pr ? `<fieldset class="calc profit"><legend>${esc(L.profitInputs)}</legend><div class="grid">
       ${numField('pr-price', L.birdPrice, pr.price, PR.price, L.perKg, ' data-pr="price"')}${numField('pr-age', L.birdAge, pr.age, PR.age, L.days, ' data-pr="age"')}</div>
       ${segField('lot', L.lot, [[1, L.lotM], [2, L.lotF], [3, L.lotA]], pr.lot)}
       ${segField('feed', L.feedForm, [[1, L.mash], [2, L.pellets]], pr.feed)}
@@ -244,10 +246,10 @@ function renderAnimal() {
     : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>
       <fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${L.probNames.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
       <p class="note">${esc(L.probNote)}</p></fieldset>`;
-  const goals = progOf(SP.id).goals; // broilers: least cost (?a=frango) or maximum profit (?a=lucro), each its own workbook
+  const goals = progOf(SP.id).goals; // least cost (?a=frango, ?a=leite) or maximum profit (?a=lucro, ?a=leitelucro), each its own workbook
   $('#animal').innerHTML = `
     ${goals ? `<div class="field wide"><span class="label" id="goal-l">${esc(L.goal)}</span><nav class="seg" aria-labelledby="goal-l">${goals.map((id) =>
-      `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(id === 'lucro' ? L.pickLucroName : L.goalCost)}</a>`).join('')}</nav></div>` : ''}
+      `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(id === 'lucro' || id === 'leitelucro' ? L.pickLucroName : L.goalCost)}</a>`).join('')}</nav></div>` : ''}
     <div class="field wide"><label class="label" for="set">${esc(L.requirement)}</label>
       <select id="set">${opts}</select>
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))} · Excel <span class="code">Nutrientes!${state.set}</span></p></div>
@@ -261,7 +263,7 @@ function renderAnimal() {
     ${SP.yolkRange && SP.hasYolk(state.set) ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
     ${SP.noSettings ? '' : `<details class="settings"><summary>${esc(L.settings)}</summary>${settings}</details>`}`;
   checkFields();
-  if (pr) syncCarcass();
+  if (pr?.age) syncCarcass();
 }
 function syncCarcass() { // the workbook gives carcass yields from day 14 on (S30: IF(P11 > 13, …, ""))
   const c = $('input[name="pr-weight"][value="2"]'), off = state.profit.age <= 13;
@@ -286,7 +288,7 @@ function fieldsOk() { return !document.querySelector('#animal [aria-invalid="tru
 
 function renderIngredients() {
   const L = t(), n = state.ingredients.length;
-  $('#ing-count').textContent = fill(L.of30, { n });
+  $('#ing-count').textContent = fill(L.of30, { n, m: maxIngs() });
   $('#ing-body').innerHTML = state.ingredients.map((x, i) => {
     const name = ingName(x.index);
     return `<tr data-i="${i}">
@@ -297,7 +299,7 @@ function renderIngredients() {
       <td><button class="icon" data-remove="${i}" aria-label="${esc(fill(L.remove, { x: name }))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`;
   }).join('');
   const add = $('#add');
-  add.disabled = n >= 30; add.placeholder = n >= 30 ? L.full : fill(L.searchPh, { n: LIB.length });
+  add.disabled = n >= maxIngs(); add.placeholder = n >= maxIngs() ? fill(L.full, { m: maxIngs() }) : fill(L.searchPh, { n: LIB.length });
 }
 
 // ---------- ingredient search (combobox) ----------
@@ -313,13 +315,14 @@ function search(q) {
   add.setAttribute('aria-activedescendant', active >= 0 ? 'opt-' + matches[active] : '');
 }
 function pick(index) {
-  if (state.ingredients.length >= 30) return;
+  if (state.ingredients.length >= maxIngs()) return;
   state.ingredients.push({ index, cost: null, min: 0, max: SP.libMax(cell, index) });
   $('#add').value = ''; search(''); renderIngredients(); touch();
   const rows = document.querySelectorAll('#ing-body tr'); rows[rows.length - 1]?.querySelector('input')?.focus();
 }
 
 // ---------- what the user adds: new ingredients and nutrients (js/mine.js) ----------
+const maxIngs = () => SP.maxIngs ?? 30;
 const kin = () => SP.kin ?? SP.id; // the profit page shares the broiler page's own ingredients and nutrients
 const mineKey = () => SPECIES[kin()].store + '-mine';
 function loadMine() {
@@ -495,6 +498,11 @@ function constraintRows(p) {
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
 
+const factRows = (xs) => xs.map(([k, v, u]) => `<div><dt>${esc(k)}</dt><dd class="fig">${v} <small>${esc(u)}</small></dd></div>`).join('');
+// A nutrient's figures as shown: requirement, supplied, maximum; and the workbook's shortfall stars (no meaning for a negative requirement).
+const shown = (fr) => SP.shown?.(cell, fr) ?? ['I', 'J', 'K'].map((c) => num(cell('Formular', c + fr)));
+const starsOf = (fr) => (SP.noStars || num(cell('Formular', 'I' + fr)) < 0 ? '' : trim(cell('Formular', 'M' + fr)));
+
 function renderResult(r) {
   const L = t(), box = $('#result');
   box.classList.remove('is-stale');
@@ -515,13 +523,13 @@ function renderResult(r) {
     </figure>` : '';
   const facts = optimal ? `<dl class="facts">
       <div><dt>${esc(L.requirement)}</dt><dd>${esc(L.g[groupOf(set).id])}<br>${esc(label)}</dd></div>
-      ${pf ? `<div><dt>${esc(r.st.profit.energy == null ? L.bestEnergy : L.energyAt)}</dt><dd class="fig">${fmt(pf.energy * 1000, 0)} <small>kcal/kg</small></dd></div>
+      ${pf && SP.profitFacts ? factRows(SP.profitFacts(pf, cell, L, fmt)) : pf ? `<div><dt>${esc(r.st.profit.energy == null ? L.bestEnergy : L.energyAt)}</dt><dd class="fig">${fmt(pf.energy * 1000, 0)} <small>kcal/kg</small></dd></div>
       <div><dt>${esc(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>
       <div><dt>${esc(L.bodyWeight)}</dt><dd class="fig">${fmt(pf.weight, 0)} <small>g</small></dd></div>
       <div><dt>${esc(L.feedIntake)}</dt><dd class="fig">${fmt(pf.intake, 0)} <small>g</small></dd></div>
       <div><dt>${esc(L.fcr)}</dt><dd class="fig">${fmt(pf.fcr, 3)}</dd></div>
       ${pf.carcass != null ? `<div><dt>${esc(L.cuts)}</dt><dd>${esc(fill(L.cutsTxt, { c: fmt(pf.carcass, 0), b: fmt(pf.breast, 0), t: fmt(pf.thigh, 0) }))}</dd></div>` : ''}` :
-      SP.facts ? SP.facts(cell, L, fmt).map(([k, v, u]) => `<div><dt>${esc(k)}</dt><dd class="fig">${v} <small>${esc(u)}</small></dd></div>`).join('') :
+      SP.facts ? factRows(SP.facts(cell, L, fmt)) :
       daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${esc(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
@@ -597,17 +605,17 @@ function mixTable({ s, st }) {
 let onlyActive = false;
 function nutrientTable({ p }) {
   const L = t(), cons = constraintRows(p), rows = [];
-  for (let fr = SP.nutRows[0]; fr <= SP.nutRows[1]; fr++) {
+  for (const fr of SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i)) {
     const name = nutName(fr);
     if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; // the workbooks' unused placeholder rows
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
     const bindMin = c.min && near(num(J), num(I)), bindMax = c.max && near(num(J), num(K));
-    const stars = num(cell('Formular', 'I' + fr)) < 0 ? '' : trim(cell('Formular', 'M' + fr)); // the workbook's 95% rule has no meaning for a negative requirement
+    const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
     const active = bindMin || bindMax || !!stars;
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
-      <td class="n fig ${c.min ? '' : 'info'}">${auto(num(I))}</td><td class="n fig prov">${auto(num(J))}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}</td>
-      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX ? '—' : auto(num(K))}</td><td class="n stars">${esc(stars)}</td>
+      <td class="n fig ${c.min ? '' : 'info'}">${auto(vI)}</td><td class="n fig prov">${auto(vJ)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}</td>
+      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX ? '—' : auto(vK)}</td><td class="n stars">${esc(stars)}</td>
       ${SP.perKgFeed ? `<td class="n fig per">${typeof N === 'number' ? `${auto(N)} <small>${esc(O === '-' ? '' : O)}</small>` : ''}</td>` : ''}</tr>`);
   }
   return `<div class="filter seg" role="radiogroup" aria-label="${esc(L.tabNutrients)}">
@@ -624,12 +632,12 @@ function charts({ p }) {
   const L = t(), cons = constraintRows(p);
   const groups = SP.chartRows.map(([a, b], g) => {
     const rows = [];
-    for (let gr = a; gr <= b; gr++) {
-      const P = cell('Gráficos', 'P' + gr);
-      if (typeof P !== 'number' || !Number.isFinite(P) || num(cell('Gráficos', 'R' + gr)) < 0) continue; // #DIV/0!: no requirement, as in Excel
-      const fr = gr + SP.chartOff, Q = num(cell('Gráficos', 'Q' + gr)), R = num(cell('Gráficos', 'R' + gr)), c = cons.get(fr) || {};
-      const stars = num(cell('Formular', 'I' + fr)) < 0 ? '' : trim(cell('Formular', 'M' + fr)); // the workbook's 95% rule has no meaning for a negative requirement
-      const bound = (c.min && near(Q, num(cell('Formular', 'I' + fr)))) || (c.max && near(Q, num(cell('Formular', 'K' + fr))));
+    for (const gr of SP.chartLists?.[g] ?? Array.from({ length: b - a + 1 }, (_, i) => a + i)) {
+      const fr = gr + SP.chartOff, own = SP.shown && shown(fr), Q = own ? own[1] : num(cell('Gráficos', 'Q' + gr)), R = own ? own[0] : num(cell('Gráficos', 'R' + gr)), P = own ? (Q / R) * 100 : cell('Gráficos', 'P' + gr);
+      if (typeof P !== 'number' || !Number.isFinite(P) || R < 0) continue; // #DIV/0!: no requirement, as in Excel
+      const c = cons.get(fr) || {};
+      const stars = starsOf(fr), lim = own ?? ['I', 'J', 'K'].map((k) => num(cell('Formular', k + fr)));
+      const bound = (c.min && near(Q, lim[0])) || (c.max && near(Q, lim[2]));
       const state = stars ? 'short' : bound ? 'bound' : 'ok', u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const w = Math.min(P, CHART_MAX) / CHART_MAX * 100;
       const status = state === 'short' ? `${stars} ${L.chartShort}` : state === 'bound' ? L.chartBound : '';
@@ -645,27 +653,28 @@ function charts({ p }) {
   return `<p class="legend chart-note">${esc(L.chartNote)}</p><div class="charts">${groups}</div>`;
 }
 
-// The profit page's curve: the profit at each energy of the search (each point a least-cost formulation at that energy).
+// The profit pages' curve: the profit at each energy of the feed (broilers) or amount of milk (dairy); each point is a least-cost formulation.
+const axis = () => SP.curve ?? { k: 1000, step: 100, d: 0, unit: 'kcal/kg' }, bestAt = (pf) => pf.milk ?? pf.energy; // Mcal/kg shown as kcal/kg
 const CW = 640, CH = 270, CM = { l: 70, r: 18, t: 18, b: 44 };
 function curveScale(pf) {
-  const pts = [...pf.curve].sort((a, b) => a.E - b.E), ys = pts.map((p) => p.profit);
-  const x0 = pts[0].E * 1000, x1 = pts.at(-1).E * 1000;
+  const pts = [...pf.curve].sort((a, b) => a.E - b.E), ys = pts.map((p) => p.profit), { k } = axis();
+  const x0 = pts[0].E * k, x1 = Math.max(pts.at(-1).E, bestAt(pf)) * k;
   let y0 = Math.min(...ys, pf.value), y1 = Math.max(...ys, pf.value);
-  const raw = (y1 - y0) / 4 || Math.abs(y1) / 10 || 1, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find((k) => k * mag >= raw) * mag;
+  const raw = (y1 - y0) / 4 || Math.abs(y1) / 10 || 1, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) * mag;
   y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step; if (y1 === y0) y1 = y0 + step;
-  const X = (e) => CM.l + ((e * 1000 - x0) / (x1 - x0)) * (CW - CM.l - CM.r), Y = (v) => CH - CM.b - ((v - y0) / (y1 - y0)) * (CH - CM.t - CM.b);
+  const X = (e) => CM.l + ((e * k - x0) / (x1 - x0)) * (CW - CM.l - CM.r), Y = (v) => CH - CM.b - ((v - y0) / (y1 - y0)) * (CH - CM.t - CM.b);
   return { pts, x0, x1, y0, y1, step, X, Y };
 }
 function profitCurve({ s }) {
-  const L = t(), pf = s.profit, { pts, x0, x1, y0, y1, step, X, Y } = curveScale(pf);
+  const L = t(), pf = s.profit, { pts, x0, x1, y0, y1, step, X, Y } = curveScale(pf), ax = axis();
   const yt = []; for (let v = y0; v <= y1 + step / 2; v += step) yt.push(v);
-  const xt = []; for (let v = Math.ceil(x0 / 100) * 100; v <= x1 + 1e-6; v += 100) xt.push(v);
+  const xt = []; for (let v = Math.ceil(x0 / ax.step) * ax.step; v <= x1 + 1e-6; v += ax.step) xt.push(v);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.E).toFixed(1)},${Y(p.profit).toFixed(1)}`).join('');
-  const bx = X(pf.energy), by = Y(pf.value), right = bx > CW * 0.62;
+  const bx = X(bestAt(pf)), by = Y(pf.value), right = bx > CW * 0.62;
   return `<p class="legend lead">${esc(L.curveNote)}</p>
-    <div class="pcurve"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(fill(L.curveAria, { e: fmt(pf.energy * 1000, 0), v: fmt(pf.value, 2) }))}">
+    <div class="pcurve"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(fill(L.curveAria, { e: fmt(bestAt(pf) * ax.k, ax.d), v: fmt(pf.value, 2) }))}">
       ${yt.map((v) => `<line class="pc-grid" x1="${CM.l}" x2="${CW - CM.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="pc-tick" x="${CM.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v, step < 1 ? 2 : 0)}</text>`).join('')}
-      ${xt.map((v) => `<text class="pc-tick" x="${X(v / 1000).toFixed(1)}" y="${CH - CM.b + 20}" text-anchor="middle">${fmt(v, 0)}</text>`).join('')}
+      ${xt.map((v) => `<text class="pc-tick" x="${X(v / ax.k).toFixed(1)}" y="${CH - CM.b + 20}" text-anchor="middle">${fmt(v, 0)}</text>`).join('')}
       <text class="pc-axis" x="${(CM.l + CW - CM.r) / 2}" y="${CH - 6}" text-anchor="middle">${esc(L.curveX)}</text>
       <text class="pc-axis" transform="translate(16 ${(CM.t + CH - CM.b) / 2}) rotate(-90)" text-anchor="middle">${esc(L.profitPer1000)}</text>
       <path class="pc-line" d="${line}"/>
@@ -675,16 +684,16 @@ function profitCurve({ s }) {
       <rect class="pc-hit" x="${CM.l}" y="${CM.t}" width="${CW - CM.l - CM.r}" height="${CH - CM.t - CM.b}"/>
     </svg><div class="pc-tip" hidden></div></div>
     <details class="pc-table"><summary>${esc(L.curveTable)}</summary><table class="data"><thead><tr><th scope="col" class="n">${esc(L.curveX)}</th><th scope="col" class="n">${esc(L.profitPer1000)}</th><th scope="col" class="n">${esc(L.costPer100)}</th></tr></thead>
-      <tbody>${pts.map((p) => `<tr><td class="n fig">${fmt(p.E * 1000, 1)}</td><td class="n fig">${fmt(p.profit, 2)}</td><td class="n fig">${fmt(p.cost, 2)}</td></tr>`).join('')}</tbody></table></details>`;
+      <tbody>${pts.map((p) => `<tr><td class="n fig">${fmt(p.E * ax.k, 1)}</td><td class="n fig">${fmt(p.profit, 2)}</td><td class="n fig">${fmt(p.cost, 2)}</td></tr>`).join('')}</tbody></table></details>`;
 }
 function bindCurve(box, pf) { // crosshair and tooltip at the nearest point
-  const svg = $('svg', box), g = $('.pc-hover', svg), tip = $('.pc-tip', box), { pts, X, Y } = curveScale(pf), L = t();
+  const svg = $('svg', box), g = $('.pc-hover', svg), tip = $('.pc-tip', box), { pts, X, Y } = curveScale(pf), L = t(), ax = axis();
   const show = (e) => {
     const rc = svg.getBoundingClientRect(), vx = ((e.clientX - rc.left) / rc.width) * CW;
     const p = pts.reduce((a, b) => (Math.abs(X(b.E) - vx) < Math.abs(X(a.E) - vx) ? b : a)), px = X(p.E), py = Y(p.profit);
     g.hidden = false; $('.pc-cross', g).setAttribute('x1', px); $('.pc-cross', g).setAttribute('x2', px); $('.pc-dot', g).setAttribute('cx', px); $('.pc-dot', g).setAttribute('cy', py);
     tip.hidden = false;
-    tip.innerHTML = `<b>${fmt(p.E * 1000, 0)} kcal/kg</b><span>${esc(L.profitShort)}: ${fmt(p.profit, 2)}</span><span>${esc(L.costShort)}: ${fmt(p.cost, 2)}</span>`;
+    tip.innerHTML = `<b>${fmt(p.E * ax.k, ax.d)} ${ax.unit}</b><span>${esc(L.profitShort)}: ${fmt(p.profit, 2)}</span><span>${esc(L.costShort)}: ${fmt(p.cost, 2)}</span>`;
     const left = (px / CW) * rc.width, top = (py / CH) * rc.height;
     tip.style.left = `${left}px`; tip.style.top = `${top}px`; tip.classList.toggle('flip', left > rc.width * 0.6);
   };
@@ -786,7 +795,7 @@ const id2name = (L) => spName(L, SP.id);
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224r" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224s" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -874,7 +883,7 @@ function bind() {
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.id === 'set') { state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
+    if (el.id === 'set') { state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
@@ -984,7 +993,7 @@ async function start() {
   startSolver();
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261224r')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261224s')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

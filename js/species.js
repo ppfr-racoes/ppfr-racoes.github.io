@@ -1,17 +1,18 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer) and PPFR Poedeiras e codornas (version 2, August 2024).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224r';
-import { Frango } from '../engine/frango.js?v=20261224r';
-import { Lucro } from '../engine/lucro.js?v=20261224r';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224r';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224r';
-import { feedName, BANNED } from './names-leite.js?v=20261224r';
-import { colNum, colStr } from '../engine/xl.js?v=20261224r';
-import * as SW from './sets.js?v=20261224r';
-import * as SHEET_SW from './sheet.js?v=20261224r';
-import * as SHEET_FR from './sheet-frango.js?v=20261224r';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224r';
+import { PPFR } from '../engine/ppfr.js?v=20261224s';
+import { Frango } from '../engine/frango.js?v=20261224s';
+import { Lucro } from '../engine/lucro.js?v=20261224s';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224s';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224s';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224s';
+import { feedName, BANNED } from './names-leite.js?v=20261224s';
+import { colNum, colStr } from '../engine/xl.js?v=20261224s';
+import * as SW from './sets.js?v=20261224s';
+import * as SHEET_SW from './sheet.js?v=20261224s';
+import * as SHEET_FR from './sheet-frango.js?v=20261224s';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224s';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -374,5 +375,53 @@ const leite = {
   encode: (st) => ({ x: st.maxIntake }),
   decode: (d) => (okNum(d.x, ...leite.intakeRange) ? { maxIntake: d.x } : false),
 };
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite };
+
+// ---------- dairy cattle, maximum profit ----------
+// A workbook of its own (engine/leitelucro.js), with the Brazilian feeds only and the 19 lactation tables. Its library is the
+// other workbook's from row 126 on (index + 125), except for one vitamin premix. The user's inputs: milk price and most milk.
+const LL_GROUPS = LE_GROUPS.slice(0, 4), LL_PR = { price: [0, 300], milk: [0, 60] }; // A44's spin 0..30000 cents; the steps add up to 60 kg
+const LL_VIT = { pt: 'Vit. A, D e E comercial', en: 'Vitamins A, D and E, commercial', es: 'Vitaminas A, D y E comerciales' }; // index 62
+const LL_NDT = { pt: 'NDT', en: 'TDN', es: 'NDT' };
+const okMilk = (q) => q && okNum(q.price, ...LL_PR.price) && okNum(q.milk, ...LL_PR.milk);
+const leitelucro = {
+  ...leite, id: 'leitelucro', Engine: LeiteLucro, book: 'engine/leitelucro.json', hash: 'bl',
+  store: 'ppfr-leitelucro-v1', saved: 'ppfr-leitelucro-saved', noCosts: true, profitRange: LL_PR,
+  GROUPS: LL_GROUPS, DEFAULT_SET: 'AH', // the saved workbook holds this table (600 kg) with the most milk set to 55 kg
+  groupOf: (col) => LL_GROUPS.find((g) => g.cols.includes(col)),
+  lib(get) { // drop-down $B$59:$B$201 (index 1 = row 59): the named rows
+    const out = [];
+    for (let i = 1; i <= 143; i++) if (!BANNED.has(i + 125) && trim(get('Ingredientes', 'B' + (58 + i)))) out.push(i);
+    return out;
+  },
+  maxIngs: FEEDS, isFeed: (i) => i >= 1 && i !== BLANK, listIndex: undefined,
+  ingName: (get, index, lang) => (index === 62 ? LL_VIT[lang] : feedName(index + 125, lang)) ?? trim(get('Ingredientes', 'B' + (58 + index))),
+  libMax: (get, index) => get('Ingredientes', 'E' + (58 + index)) ?? 100,
+  // Added feeds: the empty library rows 127..201. The TDN is also written in AF, the column the milk's TDN balance adds up.
+  rowOf: (index) => 58 + index, free: [69, 143], nutSlots: [35, 36, 37, 38], minIndex: 1, compSkip: ['AF', 'AG'], alsoIn: { H: 'AF' },
+  nutName: (get, fr, lang) => (fr === 33 || fr === 9 ? LL_NDT[lang] : fr > 32 ? trim(get('Formular', 'H' + fr)) : leite.nutName(get, fr, lang)),
+  total: (get) => num(get('Formular', 'E48')), // as fed
+  // The Solver balances protein, Ca, P and TDN: what the diet gives (Formular M) less what the milk takes must reach the cow's
+  // maintenance (I). Shown the usual way round: maintenance + milk is the requirement, and the diet's total what is supplied.
+  shown(get, fr) {
+    const [I, J, K] = ['I', 'J', 'K'].map((c) => num(get('Formular', c + fr))), milk = [10, 14, 15, 33].includes(fr) ? num(get('Formular', 'M' + fr)) - J : 0;
+    return [I + milk, J + milk, K + milk];
+  },
+  nutList: [8, 33, ...Array.from({ length: 23 }, (_, i) => 10 + i), 35, 36, 37, 38], // rows 9 (the same TDN, without a limit) and 34 (milk = steps) are not shown
+  noStars: true, // this workbook has no such column in Formular
+  nutRows: [8, 38], chartRows: [[4, 9], [10, 15], [16, 22], [23, 25], [26, 34]], chartLists: { 0: [29, 6, 7, 8, 9], 4: [26, 27, 28, 31, 32, 33, 34] }, // 29 = the TDN, shown with the energy
+  curve: { k: 1, step: 5, d: 1, unit: 'kg' },
+  costUnit: (daily, L) => L.profitPer1000,
+  facts: undefined,
+  profitFacts: (pf, cell, L, fmt) => [
+    [L.bestMilk, fmt(pf.milk, 1), L.kgDay], [L.milkIncome, fmt(pf.income, 2), L.perCowDay], [L.dietCost, fmt(pf.feedCost, 2), L.perCowDay],
+    ...(pf.milk > 0.05 ? [[L.costPerMilk, fmt(pf.feedCost / pf.milk, 3), '']] : []),
+    [L.dmIntake, fmt(num(cell('Formular', 'J8')), 2), L.kgDay], [L.fedIntake, fmt(num(cell('Formular', 'E48')), 2), L.kgDay], [L.costTon, fmt(num(cell('Formular', 'C3')), 2), ''],
+  ],
+  milkOf: (json, col) => json.sheets.Nutrientes[col + '3'][0], // the table's most milk, written by its button
+  defaults: (get) => ({ ...leite.defaults(get), profit: { price: get('Ingredientes', 'A44') / 100, milk: get('Nutrientes', 'C3') } }),
+  configure(p, st) { leite.configure(p, st); p.useMilk(st.profit); },
+  encode: (st) => ({ ...leite.encode(st), l: st.profit }),
+  decode(d) { const b = leite.decode(d); return b && okMilk(d.l) ? { ...b, profit: { price: d.l.price, milk: d.l.milk } } : false; },
+};
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro };
 export { okNum, okCalc, okProfit };
