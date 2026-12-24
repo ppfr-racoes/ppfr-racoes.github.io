@@ -1,7 +1,7 @@
 // What a user adds, the way the author's Excel allows it: new ingredients in the library's empty rows and new
 // nutrients in its spare "Nutriente" rows. Nothing that exists is changed. Kept in this browser (and in saved formulas,
 // share links and files); written into each formulation's own copy of the workbook, like typing into those rows.
-import { colStr } from '../engine/xl.js?v=20261224i';
+import { colStr } from '../engine/xl.js?v=20261224j';
 
 const trim = (v) => String(v ?? '').trim();
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);

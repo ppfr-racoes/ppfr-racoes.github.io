@@ -1,9 +1,10 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224i';
-import { applyToBook } from './sheet.js?v=20261224i';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224i';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224i';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224i';
-import * as MINE from './mine.js?v=20261224i';
+import loadHighs from '../vendor/highs.mjs?v=20261224j';
+import { applyToBook } from './sheet.js?v=20261224j';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224j';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224j';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224j';
+import * as MINE from './mine.js?v=20261224j';
+import { guide } from './guide.js?v=20261224j';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -671,7 +672,8 @@ function renderChrome() {
 const id2name = (L) => (SP.id === 'suinos' ? L.spSuinos : L.spFrango);
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224i" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224j" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+    <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange']].map(([id, name, note, c]) => `
       <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
 }
@@ -681,6 +683,41 @@ function setBusy(loading, working) {
   b.querySelector('span').textContent = loading ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
+
+// ---------- "Como usar": the step-by-step guide ----------
+function openGuide() {
+  const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  dlg.innerHTML = `<header class="ed-head"><h2 id="g-title">${esc(g.title)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body g-body">
+      <p class="g-lead">${esc(g.lead)}</p>
+      <ol class="g-flow">${g.flow.map(([a, b]) => `<li><strong>${esc(a)}</strong> ${esc(b)}</li>`).join('')}</ol>
+      ${g.phases.map((ph) => `<section class="g-phase"><h3>${esc(ph.name)}</h3><ol class="g-steps">${ph.steps.map((s) => `<li class="g-step">
+        <h4>${esc(s.title)}${s.optional ? ` <span class="g-tag">${esc(g.optional)}</span>` : ''}${s.only ? ` <span class="g-tag">${esc(s.only)}</span>` : ''}</h4>
+        ${list(s.do)}
+        <p class="g-why"><strong>${esc(g.why)}</strong> ${esc(s.why)}</p>
+        ${s.go && (SP || s.go[0] === '.pick-list') ? `<button type="button" class="act g-go" data-go="${esc(s.go.join('|'))}">${esc(g.go)} <span aria-hidden="true">↗</span></button>` : ''}</li>`).join('')}</ol></section>`).join('')}
+      <p class="g-end">${esc(g.end)}</p>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.ed-body').scrollTop = 0;
+}
+function spot(sels) { // close the guide and point at the part of the page a step talks about
+  $('#guide').close();
+  const el = sels.split('|').map((q) => document.querySelector(q)).find(Boolean);
+  if (!el) return;
+  if (el.tagName === 'DETAILS') el.open = true;
+  el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.classList.remove('spot'); void el.offsetWidth; el.classList.add('spot');
+  setTimeout(() => el.classList.remove('spot'), 3200);
+}
+function bindGuide() {
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-howto]')) { e.preventDefault(); openGuide(); return; }
+    if (e.target.closest('#guide [data-close]')) { $('#guide').close(); return; }
+    const go = e.target.closest('#guide [data-go]'); if (go) spot(go.dataset.go);
+  });
+  if (location.hash === '#como-usar') { history.replaceState(null, '', location.pathname + location.search); openGuide(); }
+}
 
 // ---------- events ----------
 function bind() {
@@ -808,6 +845,7 @@ async function start() {
     if (link === false) history.replaceState(null, '', location.pathname);
     $('#pick').hidden = false; $('.work').hidden = true;
     renderAll();
+    bindGuide();
     document.addEventListener('click', (e) => {
       const lg = e.target.closest('[data-lang]');
       if (lg) { lang = lg.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} renderAll(); }
@@ -816,7 +854,7 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  json = await (await fetch(SP.book + '?v=20261224i')).json();
+  json = await (await fetch(SP.book + '?v=20261224j')).json();
   book = base = new SP.Engine(json, null).book;
   COMP = MINE.compCols(json, SP);
   mine = loadMine();
@@ -824,7 +862,7 @@ async function start() {
   state = load();
   const shared = fromHash();
   if (shared) { Object.assign(state, shared); save(); }
-  renderAll(); bind();
+  renderAll(); bind(); bindGuide();
   if (shared !== null) toast(shared ? t().fromLink : t().linkBad);
   addEventListener('hashchange', () => { // a link pasted into a tab that already has the app open
     const d = readHash();

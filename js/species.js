@@ -1,11 +1,11 @@
 // The two workbooks behind the site: PPFR Suínos (v2.0) and PPFR Frango de corte (v3.0, PNL Custo Mínimo).
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224i';
-import { Frango } from '../engine/frango.js?v=20261224i';
-import { colNum, colStr } from '../engine/xl.js?v=20261224i';
-import * as SW from './sets.js?v=20261224i';
-import * as SHEET_SW from './sheet.js?v=20261224i';
-import * as SHEET_FR from './sheet-frango.js?v=20261224i';
+import { PPFR } from '../engine/ppfr.js?v=20261224j';
+import { Frango } from '../engine/frango.js?v=20261224j';
+import { colNum, colStr } from '../engine/xl.js?v=20261224j';
+import * as SW from './sets.js?v=20261224j';
+import * as SHEET_SW from './sheet.js?v=20261224j';
+import * as SHEET_FR from './sheet-frango.js?v=20261224j';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);

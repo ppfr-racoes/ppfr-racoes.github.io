@@ -5,7 +5,7 @@ export const LOCALE = { pt: 'pt-BR', en: 'en-US', es: 'es-ES' };
 export const T = {
   pt: {
     tagline: 'Formulação de ração de custo mínimo para suínos',
-    about: 'Sobre', lang: 'Idioma',
+    about: 'Sobre', lang: 'Idioma', howto: 'Como usar', howtoFirst: 'Primeira vez? Veja o passo a passo',
     animal: 'Animal', requirement: 'Exigência nutricional', source: 'Fonte',
     basisDaily: 'Exigência diária (g ou kcal por animal por dia)', basisDiet: 'Exigência em % da dieta (fórmula para 100 g)',
     weight: 'Peso', age: 'Idade', days: 'dias',
@@ -161,7 +161,7 @@ export const T = {
   },
   en: {
     tagline: 'Least-cost swine feed formulation',
-    about: 'About', lang: 'Language',
+    about: 'About', lang: 'Language', howto: 'How to use', howtoFirst: 'First time? See the step-by-step guide',
     animal: 'Animal', requirement: 'Nutritional requirement', source: 'Source',
     basisDaily: 'Daily requirement (g or kcal per animal per day)', basisDiet: 'Requirement as % of the diet (formula for 100 g)',
     weight: 'Weight', age: 'Age', days: 'days',
@@ -317,7 +317,7 @@ export const T = {
   },
   es: {
     tagline: 'Formulación de raciones de costo mínimo para cerdos',
-    about: 'Acerca de', lang: 'Idioma',
+    about: 'Acerca de', lang: 'Idioma', howto: 'Cómo usar', howtoFirst: '¿Primera vez? Vea el paso a paso',
     animal: 'Animal', requirement: 'Requerimiento nutricional', source: 'Fuente',
     basisDaily: 'Requerimiento diario (g o kcal por animal por día)', basisDiet: 'Requerimiento en % de la dieta (fórmula para 100 g)',
     weight: 'Peso', age: 'Edad', days: 'días',
