@@ -33,10 +33,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 20px; padding: 0 clamp(16px, 2.4vw, 32px);
   min-height: 60px; background: var(--yellow); border-bottom: 1px solid var(--yellow-deep); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
-.brand-tag { width: 26px; height: 31px; transform: rotate(-10deg); }
-.brand-tag .body { fill: var(--ink); } .brand-tag .stud { fill: var(--yellow); } .brand-tag .stamp { stroke: var(--yellow); stroke-width: 2.6; stroke-linecap: round; }
-.brand-name { font: 700 21px/1 var(--font); font-stretch: 78%; letter-spacing: .01em; text-transform: uppercase; }
-.brand-name b { font-weight: 900; }
+.brand-logo { display: block; height: 54px; width: auto; margin: 3px 0; }
 .tagline { margin: 0; font-size: 14px; color: #3A3418; min-width: 0; }
 .bar-end { margin-left: auto; display: flex; align-items: center; gap: 18px; }
 .langs { display: flex; border: 1.5px solid var(--ink); border-radius: var(--r); overflow: hidden; }
@@ -55,7 +52,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .work[hidden], .pick[hidden], .species[hidden] { display: none; }
 
 /* ---------- first screen: choose the animal ---------- */
-.pick { max-width: 1120px; margin: 0 auto; padding: clamp(36px, 7vw, 88px) clamp(16px, 3vw, 32px) clamp(28px, 5vw, 56px); }
+.pick { position: relative; max-width: 1120px; margin: 0 auto; padding: clamp(36px, 7vw, 88px) clamp(16px, 3vw, 32px) clamp(28px, 5vw, 56px); }
+.pick-logo { position: absolute; top: clamp(36px, 7vw, 88px); right: clamp(16px, 3vw, 32px); width: min(32vw, 400px); height: auto; }
+@media (max-width: 899px) { .pick-logo { display: none; } }
 .pick-title { margin: 0; font: 880 clamp(34px, 5vw, 62px)/.98 var(--font); font-stretch: 66%; text-transform: uppercase; letter-spacing: .005em; max-width: 16ch; text-wrap: balance; }
 .pick-lead { margin: 14px 0 0; max-width: 58ch; font-size: clamp(15px, 1.3vw, 17px); color: var(--ink-2); text-wrap: pretty; }
 .pick-list { list-style: none; margin: clamp(30px, 4.5vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: clamp(20px, 3vw, 40px); }

@@ -1,8 +1,8 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224f';
-import { applyToBook } from './sheet.js?v=20261224f';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224f';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224f';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224f';
+import loadHighs from '../vendor/highs.mjs?v=20261224g';
+import { applyToBook } from './sheet.js?v=20261224g';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224g';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224g';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224g';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -488,7 +488,7 @@ function renderChrome() {
 const id2name = (L) => (SP.id === 'suinos' ? L.spSuinos : L.spFrango);
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224g" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange']].map(([id, name, note, c]) => `
       <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
 }
@@ -616,7 +616,7 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  json = await (await fetch(SP.book + '?v=20261224f')).json();
+  json = await (await fetch(SP.book + '?v=20261224g')).json();
   book = new SP.Engine(json, null).book;
   LIB = SP.lib(cell);
   state = load();
