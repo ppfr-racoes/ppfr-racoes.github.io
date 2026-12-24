@@ -1,7 +1,7 @@
 // Beef feed names by library index (row 39 + index). Rows 81..201 are the NRC 2001 feeds and 3..74 the Sistema Viçosa ones, which
 // the dairy workbook also has (js/names-leite.js); 202..401 come from CQBAL, in capitals in the workbook. Commercial products
 // (minerals, premixes) keep the workbook's name in every language.
-import { feedName as dairy, BANNED as DAIRY_BANNED } from './names-leite.js?v=20261224t';
+import { feedName as dairy, BANNED as DAIRY_BANNED } from './names-leite.js?v=20261224u';
 
 // index | Portuguese | English | Spanish
 const CQ = Object.fromEntries(`
@@ -165,7 +165,7 @@ const CQ = Object.fromEntries(`
 const BOTH = new Set([205, 213, 216, 220, 228, 229, 233, 234, 248, 269, 278, 298, 299, 300, 309, 317, 320, 323, 332, 343, 344, 347, 363, 370, 371, 375, 376, 377, 378, 380, 381, 385, 387, 390, 391, 392, 393, 398, 399]);
 // Rows the dairy workbook does not have.
 const OWN = {
-  2: { pt: 'Leite mamado pelo bezerro', en: 'Milk suckled by the calf', es: 'Leche mamada por el ternero' },
+  2: { pt: 'Leite materno (bezerro lactente)', en: 'Dam’s milk (nursing calf)', es: 'Leche materna (ternero lactante)' },
   72: { pt: 'Ionóforo', en: 'Ionophore', es: 'Ionóforo' },
   73: { pt: 'Bicarbonato de sódio', en: 'Sodium bicarbonate', es: 'Bicarbonato de sodio' },
   74: { pt: 'Óxido de magnésio', en: 'Magnesium oxide', es: 'Óxido de magnesio' },

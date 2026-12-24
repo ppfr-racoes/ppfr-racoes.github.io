@@ -2,7 +2,7 @@
 const waiting = new Map();
 let worker, seq = 0;
 export function startSolver() {
-  worker = new Worker(new URL('./solver-worker.js?v=20261224t', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./solver-worker.js?v=20261224u', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     const w = waiting.get(data.id);
     if (!w) return;

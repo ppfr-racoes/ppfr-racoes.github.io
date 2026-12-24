@@ -224,6 +224,7 @@ button.link:hover { color: var(--ink); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 18px clamp(20px, 2.4vw, 36px); margin: 0; padding-bottom: 8px; flex: 1 1 300px; align-content: end; }
 .facts div:first-child { grid-column: 1 / -1; }
 .facts div { min-width: 0; }
+.lc { text-transform: none; }
 .facts dt { font-size: 12px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
 .facts dd { margin: 0; font-size: 14px; font-weight: 600; max-width: 34ch; }
 .facts dd.fig { font: 800 30px/1 var(--font); font-stretch: 68%; }
