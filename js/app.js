@@ -1,11 +1,11 @@
-import loadHighs from '../vendor/highs.mjs?v=20261224n';
-import { applyToBook } from './sheet.js?v=20261224n';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224n';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224n';
-import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224n';
-import * as MINE from './mine.js?v=20261224n';
-import { guide } from './guide.js?v=20261224n';
-import { withProfit } from '../engine/lucro.js?v=20261224n';
+import loadHighs from '../vendor/highs.mjs?v=20261224o';
+import { applyToBook } from './sheet.js?v=20261224o';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224o';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261224o';
+import { run, stricter, enteringPrice, guessPrice, costOf } from './run.js?v=20261224o';
+import * as MINE from './mine.js?v=20261224o';
+import { guide } from './guide.js?v=20261224o';
+import { withProfit } from '../engine/lucro.js?v=20261224o';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -17,6 +17,15 @@ let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, highs, book, state, last = null, stale = true, lang;
 let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
 const t = () => tr(lang, SP?.id);
+// The animals: one tag each on the first screen and one tab each in the top bar. An animal with several programs shows them
+// as a second row; a program with a second goal (broilers: least cost or maximum profit, two workbooks) shows a goal switch.
+const ANIMALS = [
+  { id: 'suinos', color: 'yellow', note: 'pickSuinos', progs: [{ id: 'suinos' }] },
+  { id: 'aves', color: 'pink', note: 'pickAves', progs: [{ id: 'frango', goals: ['frango', 'lucro'] }, { id: 'poedeiras' }] },
+];
+const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
+const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
+const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves })[a.id];
 const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
@@ -220,7 +229,10 @@ function renderAnimal() {
     : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>
       <fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${L.probNames.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
       <p class="note">${esc(L.probNote)}</p></fieldset>`;
+  const goals = progOf(SP.id).goals; // broilers: least cost (?a=frango) or maximum profit (?a=lucro), each its own workbook
   $('#animal').innerHTML = `
+    ${goals ? `<div class="field wide"><span class="label" id="goal-l">${esc(L.goal)}</span><nav class="seg" aria-labelledby="goal-l">${goals.map((id) =>
+      `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(id === 'lucro' ? L.pickLucroName : L.goalCost)}</a>`).join('')}</nav></div>` : ''}
     <div class="field wide"><label class="label" for="set">${esc(L.requirement)}</label>
       <select id="set">${opts}</select>
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))} · Excel <span class="code">Nutrientes!${state.set}</span></p></div>
@@ -744,7 +756,11 @@ function renderChrome() {
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = fill(L[el.dataset.t], { x: '', n: '' }).trim(); });
   $('#langs').innerHTML = Object.entries(LANGS).map(([k, name]) => `<button lang="${LOCALE[k]}" aria-pressed="${k === lang}" data-lang="${k}" title="${name}">${k.toUpperCase()}</button>`).join('');
   $('#tagline').textContent = SP ? L.tagline : L.taglineAll;
-  $('#species').innerHTML = SP ? Object.keys(SPECIES).map((id) => `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(spName(L, id))}</a>`).join('') : '';
+  if (SP) {
+    const a = animalOf(SP.id), pr = progOf(SP.id), many = a.progs.length > 1;
+    $('#species').innerHTML = `<div class="sp-animals">${ANIMALS.map((x) => `<a href="?a=${x.progs[0].id}"${x === a ? ` aria-current="${many ? 'true' : 'page'}"` : ''}>${esc(animalName(L, x))}</a>`).join('')}</div>`
+      + (many ? `<div class="sp-progs">${a.progs.map((p) => `<a href="?a=${p.id}"${p === pr ? ' aria-current="page"' : ''}>${esc(spName(L, p.id))}</a>`).join('')}</div>` : '');
+  } else $('#species').innerHTML = '';
   $('#species').hidden = !SP;
   document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = SP?.unit ?? ''; });
   document.title = SP ? `PPFR ${id2name(L)}: ${L.tagline.toLowerCase()}` : `PPFR: ${L.taglineAll.toLowerCase()}`;
@@ -754,10 +770,14 @@ const id2name = (L) => spName(L, SP.id);
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224n" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224o" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
-    <ul class="pick-list">${[['suinos', L.spSuinos, L.pickSuinos, 'yellow'], ['frango', L.spFrango, L.pickFrango, 'orange'], ['lucro', L.pickLucroName, L.pickLucro, 'green'], ['poedeiras', L.spPoedeiras, L.pickPoedeiras, 'pink']].map(([id, name, note, c]) => `
-      <li><a class="pick-card tag--${c}" href="?a=${id}">${tagSVG()}<span class="pick-ink"><span class="pick-name">${esc(name)}</span><span class="pick-note">${esc(note)}</span><span class="pick-go">${esc(L.pickGo)} <span aria-hidden="true">→</span></span></span></a></li>`).join('')}</ul>`;
+    <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
+      const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
+      return a.progs.length === 1 // one program: the whole tag is the link; several: one pill per program
+        ? `<li><a class="pick-card tag--${a.color}" href="?a=${a.progs[0].id}">${tagSVG()}<span class="pick-ink">${name}<span class="pick-go">${esc(L.pickGo)}${arrow}</span></span></a></li>`
+        : `<li><div class="pick-card tag--${a.color}">${tagSVG()}<div class="pick-ink">${name}<span class="pick-progs">${a.progs.map((p) => `<a class="pick-go" href="?a=${p.id}">${esc(spName(L, p.id))}${arrow}</a>`).join('')}</span></div></div></li>`;
+    }).join('')}</ul>`;
 }
 function setBusy(loading, working) {
   const b = $('#formulate');
@@ -947,7 +967,7 @@ async function start() {
   }
   useSpecies(id);
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
-  const getJSON = async (u) => (await fetch(u + '?v=20261224n')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261224o')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

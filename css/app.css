@@ -46,12 +46,18 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .howto:hover { background: #000; }
 .howto-i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: 800 11.5px/1 var(--font); }
 
-/* species switch: the two workbooks, one site */
-.species { display: flex; gap: 4px; padding: 3px; border-radius: calc(var(--r) + 3px); background: rgba(22,23,26,.1); flex: none; }
-.species a { padding: 6px 11px; border-radius: var(--r); font: 700 13.5px/1 var(--font); text-decoration: none; color: #3A3418; white-space: nowrap;
+/* animal switch: one tab per animal, then that animal's programs as a quieter second row */
+.species { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; flex: none; }
+.sp-animals { display: flex; gap: 4px; padding: 3px; border-radius: calc(var(--r) + 3px); background: rgba(22,23,26,.1); }
+.sp-animals a { padding: 6px 11px; border-radius: var(--r); font: 700 13.5px/1 var(--font); text-decoration: none; color: #3A3418; white-space: nowrap;
   transition: background-color .15s var(--ease), color .15s var(--ease); }
-.species a:hover { background: rgba(22,23,26,.08); color: var(--ink); }
-.species a[aria-current="page"] { background: var(--ink); color: var(--yellow); }
+.sp-animals a:hover { background: rgba(22,23,26,.08); color: var(--ink); }
+.sp-animals a[aria-current] { background: var(--ink); color: var(--yellow); }
+.sp-progs { display: flex; gap: 16px; }
+.sp-progs a { padding: 7px 0 5px; border-bottom: 2px solid transparent; font: 600 13.5px/1 var(--font); text-decoration: none; color: #4A4220; white-space: nowrap;
+  transition: border-color .15s var(--ease), color .15s var(--ease); }
+.sp-progs a:hover { color: var(--ink); border-bottom-color: rgba(22,23,26,.35); }
+.sp-progs a[aria-current] { color: var(--ink); font-weight: 800; border-bottom-color: var(--ink); }
 .work[hidden], .pick[hidden], .species[hidden] { display: none; }
 
 /* ---------- first screen: choose the animal ---------- */
@@ -64,9 +70,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-help a span { display: inline-block; transition: transform .3s var(--ease); } .pick-help a:hover span { transform: translateX(3px); }
 .pick-lead { margin: 14px 0 0; max-width: 58ch; font-size: clamp(15px, 1.3vw, 17px); color: var(--ink-2); text-wrap: pretty; }
 .pick-list { list-style: none; margin: clamp(30px, 4.5vw, 52px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(20px, 2.6vw, 32px); }
-/* four tags: one row on wide screens, two by two on tablets (auto-fit would leave the fourth alone) */
-@media (min-width: 640px) and (max-width: 1099px) { .pick-list { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 1100px) { .pick-list { grid-template-columns: repeat(4, 1fr); gap: clamp(18px, 1.8vw, 26px); } }
+/* one tag per animal (--n of them): side by side from tablets up, each no wider than a tag looks right */
+@media (min-width: 640px) { .pick-list { grid-template-columns: repeat(min(var(--n), 2), 1fr); max-width: calc(min(var(--n), 2) * 420px); } }
+@media (min-width: 1100px) { .pick-list { grid-template-columns: repeat(var(--n), 1fr); max-width: calc(var(--n) * 420px); } }
 .pick-card { --c: var(--yellow); --i: var(--ink); position: relative; display: block; min-height: 220px; color: var(--i); text-decoration: none;
   filter: drop-shadow(0 7px 12px rgba(22,23,26,.18)) drop-shadow(0 1px 1px rgba(22,23,26,.25)); transform-origin: 50% 8%;
   transition: transform .45s var(--ease), filter .45s var(--ease); }
@@ -75,12 +81,15 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-card:focus-visible { outline: none; } .pick-card:focus-visible .tag-shape path:first-child { stroke: var(--ink); stroke-width: 5; }
 .pick-list li { display: flex; } .pick-list .pick-card { flex: 1; display: flex; } /* equal heights in a row */
 /* In the flow (not absolute) so a longer name makes the tag taller instead of spilling out: the shape stretches (preserveAspectRatio none). */
-.pick-ink { position: relative; flex: 1; padding: calc(16.7% + 34px) 10% 7%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.pick-ink { position: relative; flex: 1; padding: calc(16.7% + 34px) 10% 7%; display: flex; flex-direction: column; gap: 10px; }
+.pick-ink > .pick-go, .pick-progs { margin-top: auto; } /* name and note at the top, the way in at the bottom */
 .pick-name { font: 880 clamp(38px, 4vw, 56px)/.92 var(--font); font-stretch: 64%; text-transform: uppercase; letter-spacing: -.005em; }
-@media (min-width: 1100px) { .pick-name { font-size: clamp(32px, 2.7vw, 42px); } } /* four across */
 .pick-note { font: 600 14px/1.35 var(--font); max-width: 34ch; opacity: .88; }
 .pick-go { align-self: flex-start; display: inline-flex; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--c); font: 800 14px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; }
-.pick-go span { transition: transform .3s var(--ease); } .pick-card:hover .pick-go span { transform: translateX(3px); }
+.pick-go span { transition: transform .3s var(--ease); } a.pick-card:hover .pick-go span, a.pick-go:hover span { transform: translateX(3px); }
+.pick-progs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+a.pick-go { text-decoration: none; text-transform: none; letter-spacing: .01em; font-size: 15px; transition: background-color .15s var(--ease); }
+a.pick-go:hover { background: #000; }
 
 /* ---------- work areas ---------- */
 .work { display: grid; grid-template-columns: minmax(440px, 600px) minmax(0, 1fr); gap: clamp(16px, 2vw, 28px); align-items: start;
@@ -120,6 +129,10 @@ fieldset.calc legend { padding: 0 8px 0 0; font-size: 12.5px; font-weight: 700; 
 .seg label + label span { border-left: 1px solid #BFC4BD; }
 .seg label:hover span { background: var(--hover); }
 .seg input:checked + span { background: var(--ink); color: var(--paper); }
+.seg a { display: block; padding: 7px 12px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+.seg a + a { border-left: 1px solid #BFC4BD; }
+.seg a:hover { background: var(--hover); }
+.seg a[aria-current] { background: var(--ink); color: var(--paper); }
 .seg input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: -3px; }
 
 details.settings { border-top: 1px solid var(--rule-2); padding-top: 12px; }
@@ -330,6 +343,7 @@ table.data { font-size: 14px; }
   .work { grid-template-columns: minmax(0, 1fr); }
   .bar { flex-wrap: wrap; gap: 10px 16px; padding-top: 10px; padding-bottom: 10px; position: static; }
   .bar-end { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .species { flex: 1 1 100%; } /* the programs drop to their own line instead of running off the screen */
   .go { position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(238,240,236,.94); border-top: 1px solid var(--rule); }
   .data thead th { top: 0; }
   .tag { width: min(320px, 82vw); }

@@ -20,7 +20,8 @@ const pt = {
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Escolha o animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Clique em Suínos, em Frango de corte, em Lucro máximo ou em Poedeiras e codornas.', suinos: 'No alto da página, clique em Suínos, em Frango de corte, em Lucro máximo ou em Poedeiras e codornas.', frango: 'No alto da página, clique em Suínos, em Frango de corte, em Lucro máximo ou em Poedeiras e codornas.' }],
+        do: [{ all: 'Clique em Suínos ou, no cartão Aves, em Frango de corte ou em Poedeiras e codornas.', suinos: 'No alto da página, clique em Suínos ou em Aves; em Aves, escolha ao lado Frango de corte ou Poedeiras e codornas.', frango: 'No alto da página, clique em Suínos ou em Aves; em Aves, escolha ao lado Frango de corte ou Poedeiras e codornas.' },
+          { all: 'No frango de corte, o objetivo pode ser custo mínimo ou lucro máximo.', frango: 'No frango de corte, escolha também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.' }],
         why: 'Cada animal tem as próprias tabelas de exigência e a própria biblioteca de ingredientes, como nos programas em Excel do autor.' },
       { title: 'Escolha a exigência nutricional', go: ['#set'],
         do: [
@@ -133,7 +134,8 @@ const en = {
   phases: [
     { name: 'Before formulating', steps: [
       { title: 'Choose the animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Click Swine, Broilers, Maximum profit or Layers and quails.', suinos: 'At the top of the page, click Swine, Broilers, Maximum profit or Layers and quails.', frango: 'At the top of the page, click Swine, Broilers, Maximum profit or Layers and quails.' }],
+        do: [{ all: 'Click Swine or, on the Poultry tag, Broilers or Layers and quails.', suinos: 'At the top of the page, click Swine or Poultry; under Poultry, choose Broilers or Layers and quails next to it.', frango: 'At the top of the page, click Swine or Poultry; under Poultry, choose Broilers or Layers and quails next to it.' },
+          { all: 'For broilers, the goal can be least cost or maximum profit.', frango: 'For broilers, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.' }],
         why: 'Each animal has its own requirement tables and its own ingredient library, as in the author’s Excel programs.' },
       { title: 'Choose the nutritional requirement', go: ['#set'],
         do: [
@@ -246,7 +248,8 @@ const es = {
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Elija el animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Haga clic en Cerdos, en Pollos de engorde, en Máxima ganancia o en Ponedoras y codornices.', suinos: 'En la parte superior de la página, haga clic en Cerdos, en Pollos de engorde, en Máxima ganancia o en Ponedoras y codornices.', frango: 'En la parte superior de la página, haga clic en Cerdos, en Pollos de engorde, en Máxima ganancia o en Ponedoras y codornices.' }],
+        do: [{ all: 'Haga clic en Cerdos o, en la tarjeta Aves, en Pollos de engorde o en Ponedoras y codornices.', suinos: 'En la parte superior de la página, haga clic en Cerdos o en Aves; en Aves, elija al lado Pollos de engorde o Ponedoras y codornices.', frango: 'En la parte superior de la página, haga clic en Cerdos o en Aves; en Aves, elija al lado Pollos de engorde o Ponedoras y codornices.' },
+          { all: 'En los pollos de engorde, el objetivo puede ser costo mínimo o máxima ganancia.', frango: 'En los pollos de engorde, elija también el objetivo, arriba en el cuadro Animal: Costo mínimo o Máxima ganancia.' }],
         why: 'Cada animal tiene sus propias tablas de requerimientos y su propia biblioteca de ingredientes, como en los programas en Excel del autor.' },
       { title: 'Elija el requerimiento nutricional', go: ['#set'],
         do: [
