@@ -6,7 +6,8 @@
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
-// Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 18 tables, inputs, costs, added items.
+// Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 35 tables, inputs, costs, added items.
+// Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 135 tables, the forage share, names, costs, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
@@ -439,7 +440,8 @@ if (part(18)) {
   const ings = [], sets = CO.GROUPS.flatMap((g) => g.cols);
   for (let r = 5; r <= 29; r++) { const i = get('Ingredientes', 'B' + r); if (CO.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
   const calc = Object.fromEntries(Object.entries(CO.CALCS).map(([c, q]) => [c, Object.fromEntries(q.fields.map((f) => [f.id, get(q.sheet, f.cell)]))]));
-  const base = { species: 'corte', set: 'AF', calc, ingredients: ings, ...CO.defaults(get), batch: 1200 }, milk = { index: MILK, cost: 0, min: 0, max: 100 };
+  const base = { species: 'corte', set: 'AF', calc, ingredients: ings, ...CO.defaults(get), batch: 1200 }, milk = { index: MILK, cost: 0, min: 0, max: 100 }, selenite = { index: CO.extra.index, cost: CO.extra.cost, min: 0, max: 100 };
+  if (get('Ingredientes', 'B' + CO.rowOf(CO.extra.index)).trim() !== 'Selenito Na (Se)' || !CO.lib(get).includes(CO.extra.index)) report('beef: selenium source', false, 'not in the library');
   const { p, s } = run(cj, highs, base), diff = Math.max(...ings.map((x, i) => Math.abs(s.E[i] - (get(F, 'E' + (8 + i)) || 0))));
   const pq = new Corte(cj, null); pq.useRequirementColumn('AF');
   let paste = 0; for (let r = 2; r <= 46; r++) for (const c of ['C', 'D']) if (!same(pq.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
@@ -450,11 +452,12 @@ if (part(18)) {
   for (let t = 0; t < 7; t++) for (const set of sets) {
     const st = structuredClone({ ...base, set });
     if (t) {
-      for (const f of CO.CALCS[set]?.fields ?? []) st.calc[set][f.id] = Math.round(f.min + rnd() * (f.id === 'bGain' ? 1500 : f.max - f.min));
+      for (const f of CO.CALCS[set]?.fields ?? []) st.calc[set][f.id] = Math.round(f.min + rnd() * (f.id === 'bGain' ? Math.min(1500, f.max - f.min) : f.max - f.min));
       for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd();
-      for (let k = 0; k < 4 && st.ingredients.length < 24; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.05 + rnd() * 2, min: 0, max: 100 }); }
+      for (let k = 0; k < 4 && st.ingredients.length < 23; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.05 + rnd() * 2, min: 0, max: 100 }); }
     }
-    if (set === 'Z') st.ingredients.push(milk);
+    if (CO.milkSet.includes(set)) st.ingredients.push(milk);
+    if (CO.notInExcel(set)) st.ingredients.push(selenite); // the 2023 selenium does not fit under the 2023 copper maximum with the example's mineral mixes alone
     const r = run(cj, highs, st), w = `${set}#${t}`, h = r.s.how ?? r.s.status; how[h] = (how[h] ?? 0) + 1; most = Math.max(most, r.s.nodes ?? 0);
     if (r.s.check?.length) bad.push(`${w}: ${r.s.check[0]}`);
     if (h === 'best found' || (!t && h !== 'proved')) bad.push(`${w}: ${h}`);
@@ -467,14 +470,14 @@ if (part(18)) {
       const x = q.lp(m); if (x.ok && x.cost < (r.s.cost ?? Infinity) - 1e-6) bad.push(`${w}: ${r.s.cost} beaten by ${x.cost}`);
     }
   }
-  report('beef: all 18 tables, random cases', !bad.length, `${JSON.stringify(how)}, up to ${most} nodes; none beaten by ${slices} diets with TDN and concentrate held${bad.length ? '; ' + bad.slice(0, 5).join(', ') : ''}`);
+  report('beef: all 35 tables, random cases', !bad.length, `${JSON.stringify(how)}, up to ${most} nodes; none beaten by ${slices} diets with TDN and concentrate held${bad.length ? '; ' + bad.slice(0, 5).join(', ') : ''}`);
   // Each input moves its table; the milk enters the calves' diet only.
   const b3 = [], L = (l) => tr(l, 'corte');
   for (const set of sets) for (const f of CO.CALCS[set]?.fields ?? []) {
     const need = (v) => { const q = new Corte(cj, highs); CO.configure(q, { ...base, set, ingredients: [...ings, milk], calc: { ...calc, [set]: { ...calc[set], [f.id]: v } } }); return [...Array.from({ length: 40 }, (_, i) => q.num(F, 'I' + (8 + i))), q.num('Ingredientes', 'E29')].join(); };
     if (need(f.min) === need(f.max)) b3.push(`${set}: ${f.id} changes nothing`);
   }
-  for (const set of ['Z', 'H']) { const r = run(cj, highs, { ...base, set, ingredients: [...ings, milk] }), e = r.s.E[ings.length], top = r.p.num('Ingredientes', 'E41'); if (r.p.num(F, 'BK' + (7 + ings.length)) !== 0) b3.push('milk counted as concentrate'); if (set === 'Z' ? !(e > 0 && e <= top + 1e-6) : e !== 0) b3.push(`milk ${set}: ${e} of ${top}`); }
+  for (const set of ['Z', 'FC', 'H']) { const r = run(cj, highs, { ...base, set, ingredients: [...ings, milk] }), e = r.s.E[ings.length], top = r.p.num('Ingredientes', 'E41'); if (r.p.num(F, 'BK' + (7 + ings.length)) !== 0) b3.push('milk counted as concentrate'); if (set !== 'H' ? !(e > 0 && e <= top + 1e-6) : e !== 0) b3.push(`milk ${set}: ${e} of ${top}`); }
   // Costs, labels, names, what users add.
   const c0 = costOf({ p, s }, base);
   for (const [fr, side] of [[9, 'min'], [10, 'min'], [11, 'min'], [12, 'min'], [17, 'min'], [22, 'min'], [8, 'max'], [30, 'max']]) { const v = stricter(cj, highs, base, fr, side); if (v == null || v < c0 - 1e-9) b3.push(`stricter ${fr} ${side} ${v}`); }
@@ -483,9 +486,10 @@ if (part(18)) {
   const all = CO.lib(get), wb = (i) => get('Ingredientes', 'B' + CO.rowOf(i));
   for (const l of ['pt', 'en', 'es']) {
     const labels = CO.GROUPS.flatMap((g) => g.cols.map((c) => `${L(l).g[g.id]} ${CO.setLabel(c, null, L(l))}`)), names = all.map((i) => CO.ingName(get, i, l)), nuts = Array.from({ length: 40 }, (_, i) => CO.nutName(get, 8 + i, l));
-    if (new Set(labels).size !== 18 || labels.some((x) => /undefined/.test(x))) b3.push(`labels ${l}`);
+    if (new Set(labels).size !== 35 || labels.some((x) => /undefined/.test(x))) b3.push(`labels ${l}`);
     if (names.some((x) => !x) || new Set(names).size !== names.length) b3.push(`feed names ${l}: ${names.filter((x, i) => !x || names.indexOf(x) !== i)}`);
     if (new Set(nuts).size !== 40 || nuts.includes(undefined)) b3.push(`nutrient names ${l}`);
+    if (!L(l).note23 || !L(l).note23cow) b3.push(`note ${l}`);
     for (const g of CO.GROUPS) if (!L(l).tagShort[g.fam]) b3.push(`tag ${l} ${g.fam}`);
     for (const c of Object.values(CO.CALCS)) for (const f of c.fields) if (!L(l)[f.id]) b3.push(`input ${l} ${f.id}`);
   }
@@ -634,5 +638,28 @@ if (part(20)) { // horses
   const c0 = costOf(now, base); for (const fr of [9, 11, 12, 33]) { const x = stricter(qj, highs, base, fr, 'min'); if (!(x > c0)) b.push(`stricter ${fr} ${x} vs ${c0}`); }
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report('horses: all 135 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
+}
+if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
+  const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), rows = JSON.parse(read('./fixtures/br-corte-2023.json')), F = 'Formular', S = cj.sheets.BRCorte2023, bad = [];
+  const colOf = (set) => Object.keys(S).find((a) => /^[A-Z]4$/.test(a) && S[a][0] === 'Nutrientes!' + set)[0], rowOf = (k) => Object.keys(S).find((a) => a[0] === 'A' && S[a][0] === k).slice(1);
+  // The table for this animal when the diet meets it exactly: dry matter at its maximum, TDN and protein at their minimum
+  const need = ({ set, kg, gain, week, milk, days }) => {
+    const p = new Corte(cj, null), put = (s, a, v) => p.book.set(s, a, v); p.useRequirementColumn(set);
+    put('Nutrientes', 'C2', kg); put('Nutrientes', 'E5', Math.round(gain * 1000));
+    if (week) put('Nutrientes', 'E4', week); if (days) put('Nutrientes', 'AX184', days); if (milk) put('BRCorte2023', colOf(set) + rowOf('PL'), milk);
+    put(F, 'J8', p.num('Nutrientes', 'D7')); put(F, 'J9', p.num(F, 'I9')); let cp = 900;
+    for (let k = 0; k < 60; k++) { put(F, 'J10', cp); cp = p.num(F, 'I10'); }
+    const from = { NDT: 9, PB: 10, Ca: 11, P: 12, PDR: 13, Mg: 16, Na: 17, K: 18, S: 19, Cu: 20, Zn: 21, Fe: 22, Mn: 23, Co: 25, Se: 26 }, alias = { EM: 'EMt', CMSl: 'CMSleite', CMSs: 'CMSsol' };
+    return (k) => (from[k] ? p.num(F, 'I' + from[k]) : k === 'CMS' ? p.num(F, 'K8') : p.num('BRCorte2023', colOf(set) + rowOf(alias[k] ?? k)));
+  };
+  let n = 0; const same = (x, want, w) => { n++; const d = (want.split('.')[1] ?? '').length; if (!(Math.abs(x - +want) <= 0.5 * 10 ** -d + 0.008 * Math.abs(+want))) bad.push(`${w}: ${x.toFixed(d + 1)}, book ${want}`); };
+  for (const r of rows) { const v = need(r); for (const k in r.want) same(v(k), r.want[k], `${r.set} ${r.kg} kg ${r.gain} ${k}`); }
+  // chapter 11: maintenance and pregnancy of a 500 kg cow at 285 days, and the gain of open cows (tables 11.3 and 11.4, score 5)
+  const c = need({ set: 'FE', kg: 500, gain: 0.2, days: 285 }); same(c('EMm'), '12.6', 'EMm'); same(c('EMgest'), '5.4', 'EMgest');
+  for (const [g, el, pl] of [[0.2, '1.12', '20'], [0.5, '3.04', '43'], [0.8, '5.06', '64']]) { const o = need({ set: 'FG', kg: 500, gain: g }); same(o('ELg'), el, 'ELg'); same(o('PLg'), pl, 'PLg'); }
+  const early = need({ set: 'FE', kg: 450, gain: 0.2, days: 135 }), late = need({ set: 'FE', kg: 450, gain: 0.2, days: 136 }), open = need({ set: 'FG', kg: 450, gain: 0.2 });
+  if (Math.abs(early('Ca') - open('Ca')) > 1e-9 || Math.abs((late('Ca') - early('Ca')) / (0.2 * 11.7 * 0.45 / 0.568) - 1) > 1e-9 || early('CMS') !== open('CMS')) bad.push('minerals or intake from day 136');
+  for (const set of ['EA', 'EK', 'FC', 'FG']) { const p = new Corte(cj, null); p.useRequirementColumn(set); for (const [r, v] of [[11, 44], [16, 4], [17, 65], [18, 20], [19, 4], [20, 40], [21, 500], [23, 1000], [24, 50], [26, 5]]) if (Math.abs(p.num(F, 'K' + r) / p.num(F, 'K8') / v - 1) > 1e-9) bad.push(`${set} maximum, row ${r}`); } // table 10.13, per kg of dry matter
+  report('beef: BR-CORTE 2023 tables', rows.length === 65 && !bad.length, `${rows.length} animals of the book, ${n} figures${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

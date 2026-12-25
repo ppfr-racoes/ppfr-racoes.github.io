@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225a';
-import { applyToBook } from './sheet.js?v=20261225a';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225a';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225a';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225a';
-import * as MINE from './mine.js?v=20261225a';
-import { withProfit } from '../engine/lucro.js?v=20261225a';
+import { startSolver, call } from './solver.js?v=20261225b';
+import { applyToBook } from './sheet.js?v=20261225b';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225b';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225b';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225b';
+import * as MINE from './mine.js?v=20261225b';
+import { withProfit } from '../engine/lucro.js?v=20261225b';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -258,7 +258,7 @@ function renderAnimal() {
       `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(pets ? spName(L, id) : id === 'lucro' || id === 'leitelucro' ? L.pickLucroName : L.goalCost)}</a>`).join('')}</nav></div>` : ''}
     <div class="field wide"><label class="label" for="set">${esc(L.requirement)}</label>
       <select id="set">${opts}</select>
-      <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))} · Excel <span class="code">Nutrientes!${state.set}</span></p></div>
+      <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))}${SP.notInExcel?.(state.set) ? '' : ` · Excel <span class="code">Nutrientes!${state.set}</span>`}</p></div>
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
     ${SP.setNote?.(state.set, L) ? `<p class="note">${esc(SP.setNote(state.set, L))}</p>` : ''}
@@ -313,7 +313,7 @@ function renderIngredients() {
 let matches = [], active = -1;
 function search(q) {
   const f = fold(q.trim());
-  matches = f ? LIB.filter((i) => (i !== SP.milk || (state.set === SP.milkSet && !hasMilk())) && ['pt', 'en', 'es'].some((l) => fold(ingName(i, l)).includes(f))).slice(0, 40) : [];
+  matches = f ? LIB.filter((i) => (i !== SP.milk || (SP.milkSet.includes(state.set) && !hasMilk())) && ['pt', 'en', 'es'].some((l) => fold(ingName(i, l)).includes(f))).slice(0, 40) : [];
   active = matches.length ? 0 : -1;
   const list = $('#add-list'), add = $('#add');
   list.innerHTML = matches.length ? matches.map((i, k) => `<li role="option" id="opt-${i}" data-index="${i}" aria-selected="${k === active}">${esc(ingName(i))}${mineIng(i) ? ` <span class="chip">${esc(t().yours)}</span>` : ''}</li>`).join('')
@@ -332,9 +332,18 @@ function pick(index) {
 const hasMilk = () => state?.ingredients.some((x) => x.index === SP.milk);
 const maxIngs = () => (SP.maxIngs ?? 30) - (SP.milk && state && !hasMilk() ? 1 : 0); // beef: the 25th place is the calf's milk
 function syncMilk() { // beef: the nursing calves' table comes with the milk they suckle; the others do without it
-  if (!SP.milk || hasMilk() === (state.set === SP.milkSet)) return;
+  if (!SP.milk || hasMilk() === SP.milkSet.includes(state.set)) return;
   if (hasMilk()) state.ingredients = state.ingredients.filter((x) => x.index !== SP.milk);
   else state.ingredients.push({ index: SP.milk, cost: 0, min: 0, max: SP.libMax(baseCell, SP.milk) });
+  renderIngredients();
+}
+// Beef: the 2023 tables open with a selenium source, which the example's mineral mixes alone do not cover. It comes when one of these
+// tables is chosen after another one, and goes, if left as it came, when they are left; removed by the user, it stays out.
+function syncExtra(before) {
+  const x = SP.extra; if (!x || x.with(state.set) === x.with(before)) return;
+  const at = state.ingredients.findIndex((y) => y.index === x.index), y = state.ingredients[at];
+  if (x.with(state.set)) { if (y || state.ingredients.length >= maxIngs()) return; state.ingredients.push({ index: x.index, cost: x.cost, min: 0, max: 100 }); }
+  else { if (!y || y.cost !== x.cost || y.min !== 0 || y.max !== 100) return; state.ingredients.splice(at, 1); }
   renderIngredients();
 }
 const kin = () => SP.kin ?? SP.id; // the profit page shares the broiler page's own ingredients and nutrients
@@ -811,7 +820,7 @@ const costDec = () => SP.costDec ?? 2; // dogs and cats: cents per animal per da
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -829,7 +838,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225a'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225b'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -895,13 +904,13 @@ function bind() {
     if (e.target.closest('#editor [data-close]')) { ed().close(); return; }
     if (e.target.closest('#mine-export')) { exportMine(); return; }
     if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
-    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; syncMilk(); renderIngredients(); touch(); return; }
+    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; syncMilk(); syncExtra(d.set); renderIngredients(); touch(); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.id === 'set') { if (SP.keepCalc) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
+    if (el.id === 'set') { const before = state.set; if (SP.keepCalc) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
@@ -1002,7 +1011,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225a', 'vendor/highs.mjs?v=20261225a', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225b', 'vendor/highs.mjs?v=20261225b', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1027,7 +1036,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225a')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225b')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

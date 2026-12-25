@@ -5,18 +5,23 @@
 // - microbial protein, hence crude (row 10) and degradable (row 13) protein and the NNP maximum (row 30): linear in the crude
 //   protein (J10) and the TDN (J9) given, but with a TDN² term;
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
+// Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261225a';
-import { useTable, nextCol } from './leite.js?v=20261225a';
+import { PPFR } from './ppfr.js?v=20261225b';
+import { useTable, nextCol } from './leite.js?v=20261225b';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
 const DM = 'J8', TDN = 'J9', CP = 'J10', CONC = 'J45';
 export const MILK = 2; // library index of the calf's own milk (row 41): only the nursing calf table allows it, up to the dam's yield (E41)
+export const CALF23 = 'FC'; // the nursing calf table of BR-CORTE 2023
 const dot = (c, E) => c.reduce((s, x, i) => s + x * E[i], 0);
 
 export class Corte extends PPFR {
-  useRequirementColumn(col) { useTable(this, col, 46); } // Macro1..Macro18
+  useRequirementColumn(col) { // Macro1..Macro18
+    useTable(this, col, 46);
+    if (col === CALF23) this.book.set('Ingredientes', 'E41', '=BRCorte2023!$Q$5'); // the most milk the calf gets: the dam's yield, by the 2023 equation
+  }
   // Up to 25 feeds: {index (library row 39 + index), cost per kg, min kg, max kg}; unused slots get index 1 (blank row 40).
   // The workbook keeps its last slot for the milk, with a limit of its own (E29) and without the concentrate formula (AR29 is
   // empty: milk is no concentrate); here both go with the milk to any slot.

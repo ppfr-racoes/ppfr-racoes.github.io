@@ -1,10 +1,10 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20261225a';
-import { applyToBook } from './sheet.js?v=20261225a';
-import { SPECIES } from './species.js?v=20261225a';
-import { run, stricter, enteringPrice, costOf } from './run.js?v=20261225a';
-import { withProfit } from '../engine/lucro.js?v=20261225a';
+import loadHighs from '../vendor/highs.mjs?v=20261225b';
+import { applyToBook } from './sheet.js?v=20261225b';
+import { SPECIES } from './species.js?v=20261225b';
+import { run, stricter, enteringPrice, costOf } from './run.js?v=20261225b';
+import { withProfit } from '../engine/lucro.js?v=20261225b';
 
 // the solver file has its own version: it changes only when HiGHS does, not at every publish
 const solver = loadHighs({ locateFile: () => new URL('../vendor/highs.wasm?v=1', import.meta.url).href });
@@ -16,7 +16,7 @@ const actions = {
   // Loads everything for a species. Returns the cells where the Google Sheet differs from the embedded Excel copy.
   async init({ species }) {
     const S = SPECIES[species];
-    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261225a`, import.meta.url))).json();
+    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261225b`, import.meta.url))).json();
     // dairy has no Google Sheet yet: it always uses the embedded Excel copy
     const sheet = !S.sheet ? Promise.resolve([]) : Promise.race([S.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
       .then((d) => S.sheet.mapToWorkbook(d));

@@ -1,24 +1,24 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat and PPFR Equinos.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225a';
-import { Frango } from '../engine/frango.js?v=20261225a';
-import { Lucro } from '../engine/lucro.js?v=20261225a';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225a';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225a';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225a';
-import { feedName, BANNED } from './names-leite.js?v=20261225a';
-import { Corte, MILK } from '../engine/corte.js?v=20261225a';
-import * as BEEF from './names-corte.js?v=20261225a';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225a';
-import * as PET from './names-pet.js?v=20261225a';
-import { Equinos, split } from '../engine/equinos.js?v=20261225a';
-import * as HORSE from './names-equinos.js?v=20261225a';
-import { colNum, colStr } from '../engine/xl.js?v=20261225a';
-import * as SW from './sets.js?v=20261225a';
-import * as SHEET_SW from './sheet.js?v=20261225a';
-import * as SHEET_FR from './sheet-frango.js?v=20261225a';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225a';
+import { PPFR } from '../engine/ppfr.js?v=20261225b';
+import { Frango } from '../engine/frango.js?v=20261225b';
+import { Lucro } from '../engine/lucro.js?v=20261225b';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225b';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225b';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225b';
+import { feedName, BANNED } from './names-leite.js?v=20261225b';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225b';
+import * as BEEF from './names-corte.js?v=20261225b';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225b';
+import * as PET from './names-pet.js?v=20261225b';
+import { Equinos, split } from '../engine/equinos.js?v=20261225b';
+import * as HORSE from './names-equinos.js?v=20261225b';
+import { colNum, colStr } from '../engine/xl.js?v=20261225b';
+import * as SW from './sets.js?v=20261225b';
+import * as SHEET_SW from './sheet.js?v=20261225b';
+import * as SHEET_FR from './sheet-frango.js?v=20261225b';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225b';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -432,26 +432,35 @@ const leitelucro = {
 
 // ---------- beef cattle ----------
 // Macro1..Macro18 (engine/corte.js). The pairs AT..DY are empty slots for the user's own tables, and rows 59..128 hold older
-// tables that no button copies: neither is offered.
+// tables that no button copies: neither is offered. From EA on: BR-CORTE 2023, added by tools/br-corte-2023.mjs, not in the workbook.
 const CO_GROUPS = [
+  { id: 'nelConf23', fam: 'conf', cols: ['EA', 'EC', 'EE'] }, { id: 'nelPast23', fam: 'past', cols: ['EG', 'EI', 'EK'] },
+  { id: 'cross23', fam: 'conf', cols: ['EM', 'EO', 'EQ'] }, { id: 'dairyCross23', fam: 'conf', cols: ['ES', 'EU', 'EW'] },
+  { id: 'calf23', fam: 'calf', cols: ['FC'] }, { id: 'cows23', fam: 'cow', cols: ['EY', 'FA', 'FE', 'FG'] },
   { id: 'nelConf', fam: 'conf', cols: ['H', 'J', 'L'] }, { id: 'nelPast', fam: 'past', cols: ['N', 'P', 'R'] },
   { id: 'cross', fam: 'conf', cols: ['T', 'V', 'X'] }, { id: 'dairyCross', fam: 'conf', cols: ['AJ', 'AL', 'AN'] },
   { id: 'calf', fam: 'calf', cols: ['Z'] }, { id: 'cows', fam: 'cow', cols: ['AB', 'AF', 'AH'] },
   { id: 'fixed', fam: 'fixed', cols: ['AP', 'AR'] },
 ];
 const coGroupOf = (col) => CO_GROUPS.find((g) => g.cols.includes(col));
-const CO_LABEL = { Z: 'calfAge', AB: 'lactating', AF: 'pregnantCows', AH: 'openCows', AP: 'fixedHeifers', AR: 'fixedBulls' };
+const CO_2023 = (col) => coGroupOf(col).id.endsWith('23');
+const CO_LABEL = { EY: 'primi23', FA: 'multi23', FC: 'calves23', FE: 'pregnant23', FG: 'open23', Z: 'calfAge', AB: 'lactating', AF: 'pregnantCows', AH: 'openCows', AP: 'fixedHeifers', AR: 'fixedBulls' };
 // What each table asks for: the sheet's spinners. cell: where the starting value is; to: where it is written (default: the same cell).
 const CO_F = {
-  weight: (col) => ({ id: 'bWeight', cell: col + '2', to: 'C2', min: 100, max: 500, unit: 'kg' }), // the table's own weight, then C2's spinner
-  gain: { id: 'bGain', cell: 'E5', min: 1, max: 3000, scale: 1000, unit: 'kg' }, // grams in the sheet
+  weight: (col, min = 100, max = 500) => ({ id: 'bWeight', cell: col + '2', to: 'C2', min, max, unit: 'kg' }), // the table's own weight, then C2's spinner
+  gain: (max = 3000) => ({ id: 'bGain', cell: 'E5', min: 1, max, scale: 1000, unit: 'kg' }), // grams in the sheet
   week: { id: 'bWeek', cell: 'E4', min: 1, max: 30, unit: 'week' },
   days: { id: 'bDays', cell: 'AX184', min: 1, max: 295, unit: 'days' }, ecc: { id: 'bEcc', cell: 'AX185', min: 1, max: 9, unit: '' },
   birth: { id: 'bBirth', cell: 'AX186', min: 25, max: 45, unit: 'kg' },
 };
-const CO_CALCS = Object.fromEntries(CO_GROUPS.filter((g) => g.id !== 'fixed').flatMap((g) => g.cols).map((col) => [col, { sheet: 'Nutrientes', fields: [
-  CO_F.weight(col), CO_F.gain, ...(col === 'Z' || col === 'AB' ? [CO_F.week] : []), ...(col === 'AF' ? [CO_F.days, CO_F.ecc, CO_F.birth] : []),
-] }]));
+const CO_RANGE = { cows23: [[300, 650], 1000], calf23: [[50, 250], 1200] }; // 2023: weights and gains near those of the book; growing cattle below
+const CO_CALCS = Object.fromEntries(CO_GROUPS.filter((g) => g.id !== 'fixed').flatMap((g) => g.cols).map((col) => {
+  const [w, top] = CO_2023(col) ? CO_RANGE[coGroupOf(col).id] ?? [[100, 600], 2000] : [[]];
+  return [col, { sheet: 'Nutrientes', fields: [
+    CO_F.weight(col, ...w), CO_F.gain(top), ...(['Z', 'AB', 'EY', 'FA', 'FC'].includes(col) ? [CO_F.week] : []),
+    ...(col === 'AF' || col === 'FE' ? [CO_F.days, CO_F.ecc, CO_F.birth] : []), ...(col === 'FG' ? [CO_F.ecc] : []),
+  ] }];
+}));
 const CO_NUT = { // Formular rows 8..47, without the units the workbook writes in the names
   pt: ['Matéria seca', 'NDT', 'Proteína bruta', 'Cálcio', 'Fósforo', 'Proteína degradável no rúmen (PDR)', 'FDN', 'Gordura', 'Magnésio', 'Sódio', 'Potássio', 'Enxofre', 'Cobre', 'Zinco', 'Ferro', 'Manganês', 'Iodo', 'Cobalto', 'Selênio', 'Cloro', 'Molibdênio', 'Volumoso', 'PB do NNP', 'Energia digestível', 'FDA', 'Lisina', 'Metionina', 'Tamponante', 'Monensina', 'Vitamina A', 'Matéria mineral', 'Matéria orgânica', 'Carboidratos não fibrosos', 'Energia metabolizável', 'Proteína não degradável no rúmen', 'PB, fração solúvel A', 'PB, fração degradável B', 'Concentrado', 'Proteína metabolizável', 'Lignina'],
   en: ['Dry matter', 'TDN', 'Crude protein', 'Calcium', 'Phosphorus', 'Rumen-degradable protein (RDP)', 'NDF', 'Fat', 'Magnesium', 'Sodium', 'Potassium', 'Sulfur', 'Copper', 'Zinc', 'Iron', 'Manganese', 'Iodine', 'Cobalt', 'Selenium', 'Chlorine', 'Molybdenum', 'Forage', 'Crude protein from NPN', 'Digestible energy', 'ADF', 'Lysine', 'Methionine', 'Buffer', 'Monensin', 'Vitamin A', 'Ash', 'Organic matter', 'Non-fibre carbohydrates', 'Metabolisable energy', 'Rumen-undegradable protein', 'CP, soluble fraction A', 'CP, degradable fraction B', 'Concentrate', 'Metabolisable protein', 'Lignin'],
@@ -463,12 +472,14 @@ const corte = {
   GROUPS: CO_GROUPS, CALCS: CO_CALCS, DEFAULT_SET: 'AF', // the saved workbook: pregnant cows, 450 kg
   groupOf: coGroupOf, familyOf: (col) => coGroupOf(col).fam, isDaily: () => true,
   setLabel: (col, get, L) => L[CO_LABEL[col]] ?? L.sexes[coGroupOf(col).cols.indexOf(col)],
-  groupInLabel: (col) => coGroupOf(col).cols.length === 3 && col !== 'AB' && col !== 'AF' && col !== 'AH', // 'Nellore · feedlot · Bulls' in the closed list
+  groupInLabel: (col) => CO_2023(col) || coGroupOf(col).cols.length === 3 && col !== 'AB' && col !== 'AF' && col !== 'AH', // 'Nellore · feedlot · Bulls' in the closed list
   savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C2')), 0)} kg · ${L.gainShort.replace('{v}', fmt(num(get('Nutrientes', 'C5')), 3))}`,
   famTag: { conf: 'orange', past: 'green', calf: 'pink', cow: 'blue', fixed: 'yellow' },
-  source: () => 'Valadares Filho et al., 2010 (BR-Corte)', // Nutrientes H130
+  source: (get, col) => (CO_2023(col) ? 'Valadares Filho et al., 2023 (BR-CORTE)' : 'Valadares Filho et al., 2016 (BR-Corte)'), // Nutrientes H130 says 2010, but the equations are those of the 2016 edition
+  notInExcel: CO_2023, setNote: (col, L) => (CO_2023(col) ? (col === 'FE' || col === 'FG' ? L.note23cow : L.note23) : ''),
   unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 25,
-  milk: MILK, milkSet: 'Z', // the calf's own milk: on the list with the nursing calves' table only (the workbook's slot 25)
+  milk: MILK, milkSet: ['Z', CALF23], // the calf's own milk: on the list with the nursing calves' tables only (the workbook's slot 25)
+  extra: { index: 63, cost: 100, with: CO_2023 }, // sodium selenite, at an example price (the library has none)
   isFeed: (i) => i > 1 && i !== MILK,
   lib(get) { // drop-down $B$40:$B$541 (index 1 = row 40, blank): the named rows
     const out = [];
