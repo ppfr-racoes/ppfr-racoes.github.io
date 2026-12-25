@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225k';
-import { applyToBook } from './sheet.js?v=20261225k';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225k';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225k';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225k';
-import * as MINE from './mine.js?v=20261225k';
-import { withProfit } from '../engine/lucro.js?v=20261225k';
+import { startSolver, call } from './solver.js?v=20261225l';
+import { applyToBook } from './sheet.js?v=20261225l';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225l';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225l';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225l';
+import * as MINE from './mine.js?v=20261225l';
+import { withProfit } from '../engine/lucro.js?v=20261225l';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -826,7 +826,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225k" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225l" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -844,7 +844,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225k'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225l'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -862,6 +862,16 @@ async function openGuide() {
   if (!dlg.open) dlg.showModal();
   dlg.querySelector('.ed-body').scrollTop = 0;
 }
+function openSources() { // version and sources of each program, from the link in the footer: same dialog as the guide
+  const L = t(), dlg = $('#guide');
+  dlg.innerHTML = `<header class="ed-head"><h2 id="g-title">${esc(L.sourcesTitle)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body g-body">
+      <dl class="src">${L.sources.map(([name, text]) => `<div><dt>${esc(name)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>
+      <p class="g-end">${esc(L.credits3)}</p>
+    </div>`;
+  if (!dlg.open) dlg.showModal();
+  dlg.querySelector('.ed-body').scrollTop = 0;
+}
 function spot(sels) { // close the guide and point at the part of the page a step talks about
   $('#guide').close();
   const el = sels.split('|').map((q) => document.querySelector(q)).find(Boolean);
@@ -874,10 +884,12 @@ function spot(sels) { // close the guide and point at the part of the page a ste
 function bindGuide() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-howto]')) { e.preventDefault(); openGuide(); return; }
+    if (e.target.closest('[data-sources]')) { e.preventDefault(); openSources(); return; }
     if (e.target.closest('#guide [data-close]')) { $('#guide').close(); return; }
     const go = e.target.closest('#guide [data-go]'); if (go) spot(go.dataset.go);
   });
   if (location.hash === '#como-usar') { history.replaceState(null, '', location.pathname + location.search); openGuide(); }
+  if (location.hash === '#fontes') { history.replaceState(null, '', location.pathname + location.search); openSources(); }
 }
 
 // ---------- events ----------
@@ -1017,7 +1029,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225k', 'vendor/highs.mjs?v=20261225k', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225l', 'vendor/highs.mjs?v=20261225l', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1042,7 +1054,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225k')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225l')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
