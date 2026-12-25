@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225g';
-import { applyToBook } from './sheet.js?v=20261225g';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225g';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225g';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225g';
-import * as MINE from './mine.js?v=20261225g';
-import { withProfit } from '../engine/lucro.js?v=20261225g';
+import { startSolver, call } from './solver.js?v=20261225h';
+import { applyToBook } from './sheet.js?v=20261225h';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225h';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225h';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225h';
+import * as MINE from './mine.js?v=20261225h';
+import { withProfit } from '../engine/lucro.js?v=20261225h';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -825,7 +825,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225g" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225h" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -843,7 +843,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225g'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225h'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1016,7 +1016,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225g', 'vendor/highs.mjs?v=20261225g', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225h', 'vendor/highs.mjs?v=20261225h', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1041,7 +1041,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225g')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225h')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

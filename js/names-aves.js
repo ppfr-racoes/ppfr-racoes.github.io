@@ -1,6 +1,6 @@
 // Feed and nutrient names of PPFR Avestruz (Ingredientes row 49 + index) and PPFR Aves, "Aves exóticas" (row 34 + index).
 // Indexes 2..147 are the same feeds, in the same order, as in PPFR Coelhos (Rostagno et al., 2005): only the ones missing there are listed here.
-import { feedName as shared } from './names-coelhos.js?v=20261225g';
+import { feedName as shared } from './names-coelhos.js?v=20261225h';
 
 // Not offered: 135, copper sulfate with no copper;
 // lysine HCl and sulfate given as 99.8% and 99.6% lysine (136 has the right one); and, exotic birds, 162: the mineral premix of 138 again.
