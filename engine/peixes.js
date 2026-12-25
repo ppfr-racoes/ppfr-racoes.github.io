@@ -2,7 +2,7 @@
 // June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225l';
+import { PPFR } from './ppfr.js?v=20261225m';
 
 const F = 'Formular';
 

@@ -107,6 +107,7 @@ export const T = {
     priceNow: 'Preço atual', entersBelow: 'Incluído abaixo de', cutCol: 'Redução', neverFree: 'não é incluído a nenhum preço',
     computing: 'Calculando {n} de {t}…', noneOut: 'Todos os ingredientes da lista foram incluídos na fórmula ou estão no limite mínimo.', noneBinding: 'Nenhuma exigência está no limite.',
     noFeed: 'sem formulação possível',
+    homeTitle: 'PPFR: Programa Prático para Formulação de Ração', // also the <title> in index.html: the name Google shows
     taglineAll: 'Formulação de ração de custo mínimo e de lucro máximo', speciesNav: 'Animal',
     spSuinos: 'Suínos', spFrango: 'Frango de corte', spAves: 'Aves', goal: 'Objetivo', goalCost: 'Custo mínimo',
     pickTitle: 'Para qual espécie animal deseja formular?',
@@ -509,6 +510,7 @@ export const T = {
     priceNow: 'Current price', entersBelow: 'Included below', cutCol: 'Cut', neverFree: 'not included at any price',
     computing: 'Calculating {n} of {t}…', noneOut: 'Every ingredient on the list was included in the formula or is at its minimum limit.', noneBinding: 'No requirement is at its limit.',
     noFeed: 'no formulation possible',
+    homeTitle: 'PPFR: practical feed formulation program',
     taglineAll: 'Least-cost and maximum-profit feed formulation', speciesNav: 'Animal',
     spSuinos: 'Swine', spFrango: 'Broilers', spAves: 'Poultry', goal: 'Goal', goalCost: 'Least cost',
     pickTitle: 'Which animal species do you want to formulate for?',
@@ -911,6 +913,7 @@ export const T = {
     priceNow: 'Precio actual', entersBelow: 'Incluido por debajo de', cutCol: 'Reducción', neverFree: 'no se incluye a ningún precio',
     computing: 'Calculando {n} de {t}…', noneOut: 'Todos los ingredientes de la lista fueron incluidos en la fórmula o están en el límite mínimo.', noneBinding: 'Ningún requerimiento está en el límite.',
     noFeed: 'sin formulación posible',
+    homeTitle: 'PPFR: programa práctico de formulación de raciones',
     taglineAll: 'Formulación de raciones de costo mínimo y de máxima ganancia', speciesNav: 'Animal',
     spSuinos: 'Cerdos', spFrango: 'Pollos de engorde', spAves: 'Aves', goal: 'Objetivo', goalCost: 'Costo mínimo',
     pickTitle: '¿Para qué especie animal desea formular?',
