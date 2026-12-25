@@ -918,7 +918,7 @@ if (part(28)) { // minerals and vitamins in one product (minvit.json, from tools
   for (const l of ['pt', 'en', 'es']) {
     const T = tr(l, 'minvit'), names = lib.map((i) => S.ingName(() => '', i, l)), nuts = Array.from({ length: 31 }, (_, i) => S.nutName(B.get, 9 + i, l)), labels = sets.map((x) => S.setLabel(x, null, T));
     if (names.some((x) => !x) || new Set(names).size !== names.length || nuts.some((x) => !x) || new Set(nuts).size !== 31 || labels.some((x) => !x) || new Set(labels).size !== 16) bad.push(`names ${l}`);
-    if (T.chartGroups.length !== S.chartLists.length || !T.spMinvit || !T.noteFeed || S.CALCS.C.fields.length !== 30 || S.CALCS.C.fields.some((f) => !f.name(l) || !f.unit) || sets.some((x) => !S.source(B.get, x, T) || !T.tagShort[S.familyOf(x)])) bad.push(`texts ${l}`);
+    if (T.chartGroups.length !== S.chartLists.length || !T.spMinvit || !T.noteFeed || sets.some((x) => !S.setNote(x, T).startsWith(T.noteMix) || !T.noteMix) || S.CALCS.C.fields.length !== 30 || S.CALCS.C.fields.some((f) => !f.name(l) || !f.unit) || sets.some((x) => !S.source(B.get, x, T) || !T.tagShort[S.familyOf(x)])) bad.push(`texts ${l}`);
   }
   if (new Set([...S.nutList]).size !== 33 || new Set(S.chartLists.flat()).size !== 31) bad.push('nutrients missing from the table or the charts');
   report('mineral + vitamin: all 16 tables, names', !bad.length, `${JSON.stringify(how)}${bad.length ? '; ' + [...new Set(bad)].slice(0, 12).join(', ') : ''}`);

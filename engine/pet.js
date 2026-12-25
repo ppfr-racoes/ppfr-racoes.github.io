@@ -2,7 +2,7 @@
 // Solver model, solved with HiGHS. Amounts E8:E37 are g per animal per day; the Solver minimises K1, the cost per animal per day.
 // The requirements depend on the animal only, never on the diet, so the model is linear and one solve gives the optimum.
 // In pet.json the sheets carry the names of the other workbooks: BALANCEAR DIETA = Formular, Alimentos = Ingredientes.
-import { PPFR } from './ppfr.js?v=20261225i';
+import { PPFR } from './ppfr.js?v=20261225j';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 export const BLANK = 261; // the unused slots' library index in the saved workbook (row 314, blank)

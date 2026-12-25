@@ -2,29 +2,29 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225i';
-import { Frango } from '../engine/frango.js?v=20261225i';
-import { Lucro } from '../engine/lucro.js?v=20261225i';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225i';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225i';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225i';
-import { feedName, BANNED } from './names-leite.js?v=20261225i';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225i';
-import * as BEEF from './names-corte.js?v=20261225i';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225i';
-import * as PET from './names-pet.js?v=20261225i';
-import { Equinos, split } from '../engine/equinos.js?v=20261225i';
-import * as HORSE from './names-equinos.js?v=20261225i';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261225i';
-import * as FISH from './names-peixes.js?v=20261225i';
-import * as RABBIT from './names-coelhos.js?v=20261225i';
-import * as BIRD from './names-aves.js?v=20261225i';
-import * as SUPP from './names-suplementos.js?v=20261225i';
-import { colNum, colStr } from '../engine/xl.js?v=20261225i';
-import * as SW from './sets.js?v=20261225i';
-import * as SHEET_SW from './sheet.js?v=20261225i';
-import * as SHEET_FR from './sheet-frango.js?v=20261225i';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225i';
+import { PPFR } from '../engine/ppfr.js?v=20261225j';
+import { Frango } from '../engine/frango.js?v=20261225j';
+import { Lucro } from '../engine/lucro.js?v=20261225j';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225j';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225j';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225j';
+import { feedName, BANNED } from './names-leite.js?v=20261225j';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225j';
+import * as BEEF from './names-corte.js?v=20261225j';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225j';
+import * as PET from './names-pet.js?v=20261225j';
+import { Equinos, split } from '../engine/equinos.js?v=20261225j';
+import * as HORSE from './names-equinos.js?v=20261225j';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261225j';
+import * as FISH from './names-peixes.js?v=20261225j';
+import * as RABBIT from './names-coelhos.js?v=20261225j';
+import * as BIRD from './names-aves.js?v=20261225j';
+import * as SUPP from './names-suplementos.js?v=20261225j';
+import { colNum, colStr } from '../engine/xl.js?v=20261225j';
+import * as SW from './sets.js?v=20261225j';
+import * as SHEET_SW from './sheet.js?v=20261225j';
+import * as SHEET_FR from './sheet-frango.js?v=20261225j';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225j';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -864,7 +864,7 @@ const VIT_ROWS = [26, 27, 28, ...listTo(7, 30), 25, 37, 38, 39, 29];
 const minvit = supplement({
   id: 'minvit', Engine: SuplementoCompleto, hash: 'mv', off: 45, top: 39, examples: ['R'], birds: ['L', 'R'], pigs: ['W', 'AC'], exampleFam: 'bov', maxIngs: 40,
   own: [8, 37], ownRows: [...listTo(15, 8), ...VIT_ROWS.map((r) => r - 2)], units: [...Array(7).fill('g'), ...Array(9).fill('mg'), 'UI', 'UI', 'UI', 'mg', 'mg', 'mcg', ...Array(8).fill('mg')], most: 1e9,
-  DEFAULT_SET: 'aL', notInExcel: () => true, free: [164, 205], gaps: mineral.gaps, nutList: [...listTo(16, 9), ...VIT_ROWS, 40, 41],
+  DEFAULT_SET: 'aL', notInExcel: () => true, setNote: (set, L) => `${L.noteMix}\n${set[0] === 'a' ? L.noteFeed : ''}`, free: [164, 205], gaps: mineral.gaps, nutList: [...listTo(16, 9), ...VIT_ROWS, 40, 41],
   chartLists: [listTo(7, 6), listTo(8, 13), [22, 23, 24, 26], [27, 28, 29, 30, 31, 32, 21, 33, 34], [35, 25, 5]], chartRows: Array(5).fill([5, 35]),
 });
 export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico, minvit };

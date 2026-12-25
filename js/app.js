@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225i';
-import { applyToBook } from './sheet.js?v=20261225i';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225i';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225i';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225i';
-import * as MINE from './mine.js?v=20261225i';
-import { withProfit } from '../engine/lucro.js?v=20261225i';
+import { startSolver, call } from './solver.js?v=20261225j';
+import { applyToBook } from './sheet.js?v=20261225j';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225j';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225j';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225j';
+import * as MINE from './mine.js?v=20261225j';
+import { withProfit } from '../engine/lucro.js?v=20261225j';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -264,7 +264,7 @@ function renderAnimal() {
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set, L))}${SP.notInExcel?.(state.set) ? '' : ` · Excel <span class="code">${esc(SP.excelRef?.(state.set) ?? `Nutrientes!${state.set}`)}</span>`}</p></div>
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(SP.calcTitle?.(state.set, L) ?? L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
-    ${SP.setNote?.(state.set, L, cell, lang) ? `<p class="note">${esc(SP.setNote(state.set, L, cell, lang))}</p>` : ''}
+    ${(SP.setNote?.(state.set, L, cell, lang) || '').split('\n').filter(Boolean).map((x) => `<p class="note">${esc(x)}</p>`).join('')}
     ${SP.skins ? `<div class="field wide"><span class="label" id="skin-l">${esc(L.skin)}</span>
       <div class="swatches" role="radiogroup" aria-labelledby="skin-l">${[['', L.skinOff], ...SP.skins.map((k) => [k, L.skinNames[k]])].map(([k, n]) =>
         `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
@@ -826,7 +826,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225i" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225j" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -844,7 +844,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225i'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225j'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1017,7 +1017,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225i', 'vendor/highs.mjs?v=20261225i', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225j', 'vendor/highs.mjs?v=20261225j', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1042,7 +1042,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225i')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225j')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

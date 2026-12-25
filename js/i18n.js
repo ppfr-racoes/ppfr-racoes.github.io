@@ -322,6 +322,7 @@ export const T = {
       chartGroups: ['Vitaminas lipossolúveis', 'Vitaminas do complexo B e colina', 'Vitamina C, antioxidante e outros'],
     },
     minvit: { // both in one product
+      noteMix: 'Atenção: no mesmo produto, a colina e os microminerais, principalmente cobre e zinco em níveis altos, aceleram a perda de vitaminas durante o armazenamento, sobretudo das vitaminas A, K3, B1 e B2. O programa não calcula essa perda: considere-a ao definir os níveis e o prazo de validade do suplemento.',
       tagline: 'Formulação de suplemento mineral e vitamínico de custo mínimo',
       unitsNote: 'Mínimo e máximo em % do suplemento. A lista reúne os ingredientes das duas planilhas, mineral e vitamínica, e a fórmula atende às duas exigências em um só produto. O Inerte (excipiente) completa a fórmula. Os elementos que a planilha não informa para uma fonte são considerados zero. A legislação brasileira proíbe a farinha de ossos autoclavada na alimentação de ruminantes.',
       noteFeed: 'Esta tabela reúne os microminerais e as vitaminas da mesma fase. Cálcio, fósforo, sódio e os demais macrominerais não são exigidos aqui: devem ser fornecidos pela ração. A planilha não informa cobalto para suínos, nem boro para suínos, aves de postura e reprodutoras. Em inclusões baixas, pode não haver espaço para todos os ingredientes, principalmente a colina.',
@@ -708,6 +709,7 @@ export const T = {
       chartGroups: ['Fat-soluble vitamins', 'B vitamins and choline', 'Vitamin C, antioxidant and others'],
     },
     minvit: { // both in one product
+      noteMix: 'Note: in the same product, choline and trace minerals, mainly copper and zinc at high levels, speed up the loss of vitamins during storage, above all vitamins A, K3, B1 and B2. The program does not calculate this loss: take it into account when setting the levels and the shelf life of the supplement.',
       tagline: 'Least-cost mineral and vitamin supplement formulation',
       unitsNote: 'Minimum and maximum in % of the supplement. The list joins the ingredients of both workbooks, mineral and vitamin, and the formula meets both requirements in a single product. The Inert carrier completes the formula. Elements the workbook does not give for a source count as zero. Brazilian law forbids autoclaved bone meal in feed for ruminants.',
       noteFeed: 'This table joins the trace minerals and the vitamins of the same phase. Calcium, phosphorus, sodium and the other macrominerals are not required here: the feed must supply them. The workbook gives no cobalt for swine, and no boron for swine, laying birds and breeders. At low inclusions there may be no room for every ingredient, choline above all.',
@@ -1094,6 +1096,7 @@ export const T = {
       chartGroups: ['Vitaminas liposolubles', 'Vitaminas del complejo B y colina', 'Vitamina C, antioxidante y otros'],
     },
     minvit: { // both in one product
+      noteMix: 'Atención: en un mismo producto, la colina y los microminerales, principalmente el cobre y el zinc en niveles altos, aceleran la pérdida de vitaminas durante el almacenamiento, sobre todo de las vitaminas A, K3, B1 y B2. El programa no calcula esa pérdida: téngala en cuenta al definir los niveles y la vida útil del suplemento.',
       tagline: 'Formulación de suplemento mineral y vitamínico de costo mínimo',
       unitsNote: 'Mínimo y máximo en % del suplemento. La lista reúne los ingredientes de las dos planillas, mineral y vitamínica, y la fórmula cumple los dos requerimientos en un solo producto. El Inerte (excipiente) completa la fórmula. Los elementos que la planilla no informa para una fuente se consideran cero. La legislación brasileña prohíbe la harina de huesos autoclavada en la alimentación de rumiantes.',
       noteFeed: 'Esta tabla reúne los microminerales y las vitaminas de la misma fase. El calcio, el fósforo, el sodio y los demás macrominerales no se exigen aquí: debe aportarlos la ración. La planilla no informa cobalto para cerdos, ni boro para cerdos, aves de postura y reproductoras. Con inclusiones bajas, puede no haber espacio para todos los ingredientes, sobre todo la colina.',
