@@ -1,22 +1,22 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224x';
-import { Frango } from '../engine/frango.js?v=20261224x';
-import { Lucro } from '../engine/lucro.js?v=20261224x';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224x';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224x';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224x';
-import { feedName, BANNED } from './names-leite.js?v=20261224x';
-import { Corte, MILK } from '../engine/corte.js?v=20261224x';
-import * as BEEF from './names-corte.js?v=20261224x';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261224x';
-import * as PET from './names-pet.js?v=20261224x';
-import { colNum, colStr } from '../engine/xl.js?v=20261224x';
-import * as SW from './sets.js?v=20261224x';
-import * as SHEET_SW from './sheet.js?v=20261224x';
-import * as SHEET_FR from './sheet-frango.js?v=20261224x';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224x';
+import { PPFR } from '../engine/ppfr.js?v=20261224y';
+import { Frango } from '../engine/frango.js?v=20261224y';
+import { Lucro } from '../engine/lucro.js?v=20261224y';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261224y';
+import { Leite, nextCol } from '../engine/leite.js?v=20261224y';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224y';
+import { feedName, BANNED } from './names-leite.js?v=20261224y';
+import { Corte, MILK } from '../engine/corte.js?v=20261224y';
+import * as BEEF from './names-corte.js?v=20261224y';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261224y';
+import * as PET from './names-pet.js?v=20261224y';
+import { colNum, colStr } from '../engine/xl.js?v=20261224y';
+import * as SW from './sets.js?v=20261224y';
+import * as SHEET_SW from './sheet.js?v=20261224y';
+import * as SHEET_FR from './sheet-frango.js?v=20261224y';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261224y';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);

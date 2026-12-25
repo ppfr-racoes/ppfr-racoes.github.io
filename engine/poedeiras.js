@@ -4,7 +4,7 @@
 // so, as for broilers, the cost is minimised over that level. The yolk colour (CorGema!G85, a concave quadratic in the
 // yellow and red carotenoids) is held by tangent cuts: each cut is valid for the true curve, and cuts are added until the
 // workbook's own G85 meets the minimum.
-import { PPFR } from './ppfr.js?v=20261224x';
+import { PPFR } from './ppfr.js?v=20261224y';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const PHY = ['Especif. Ração', 'N97']; // FTU/kg = J95*1000/J8 (named FTU via Ingredientes!J548); read by Poedeiras!M17

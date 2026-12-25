@@ -6,8 +6,8 @@
 //   protein (J10) and the TDN (J9) given, but with a TDN² term;
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261224x';
-import { useTable, nextCol } from './leite.js?v=20261224x';
+import { PPFR } from './ppfr.js?v=20261224y';
+import { useTable, nextCol } from './leite.js?v=20261224y';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
