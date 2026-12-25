@@ -8,6 +8,7 @@
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
 // Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 35 tables, inputs, costs, added items.
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
+// Swine, the tables of Rostagno et al., 2024: 22. every figure of the book, the book's own sums, the misprints corrected, all 88 tables solved.
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 135 tables, the forage share, names, costs, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
@@ -19,6 +20,7 @@ import { Book, isErr, colNum, colStr } from '../engine/xl.js';
 import { PPFR } from '../engine/ppfr.js';
 import { run, stricter, enteringPrice, guessPrice, costOf } from '../js/run.js';
 import { CALCS } from '../js/sets.js';
+import * as SW2 from '../js/sets.js';
 import { Frango } from '../engine/frango.js';
 import { Poedeiras } from '../engine/poedeiras.js';
 import { SPECIES } from '../js/species.js';
@@ -661,5 +663,42 @@ if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   if (Math.abs(early('Ca') - open('Ca')) > 1e-9 || Math.abs((late('Ca') - early('Ca')) / (0.2 * 11.7 * 0.45 / 0.568) - 1) > 1e-9 || early('CMS') !== open('CMS')) bad.push('minerals or intake from day 136');
   for (const set of ['EA', 'EK', 'FC', 'FG']) { const p = new Corte(cj, null); p.useRequirementColumn(set); for (const [r, v] of [[11, 44], [16, 4], [17, 65], [18, 20], [19, 4], [20, 40], [21, 500], [23, 1000], [24, 50], [26, 5]]) if (Math.abs(p.num(F, 'K' + r) / p.num(F, 'K8') / v - 1) > 1e-9) bad.push(`${set} maximum, row ${r}`); } // table 10.13, per kg of dry matter
   report('beef: BR-CORTE 2023 tables', rows.length === 65 && !bad.length, `${rows.length} animals of the book, ${n} figures${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
+}
+if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagno-2024.mjs
+  const S = SPECIES.suinos, { tables, minerals: M } = JSON.parse(read('./fixtures/rostagno-2024.json')), F = 'Formular', { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.endsWith('24')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);
+  const ROW = { CP: 10, Ca: 11, aP: 12, dP: 13, K: 15, Na: 16, Cl: 17, dCP: 18, Lys: 19, Met: 20, MetCys: 21, Thr: 22, Trp: 23, Arg: 24, Val: 26, Ile: 27, Leu: 28, His: 29, Phe: 30, PheTyr: 31, dNe: 43, LA: 47, tLys: 96, tMet: 97, tMetCys: 98, tThr: 99, tTrp: 100, tArg: 101, tVal: 103, tIle: 104, tLeu: 105, tHis: 106, tPhe: 107, tPheTyr: 108 }; // Formular
+  let k = 0, n = 0, fixed = 0; const near = (x, y, t, w) => { n++; if (!(Math.abs(x - y) <= t)) bad.push(`${w}: ${x} vs ${y}`); };
+  for (const t of tables) for (let i = 0; i < t.n; i++, k++) {
+    const set = cols[k], daily = S.isDaily(set), w = `${t.table} ${set}`, sow = !!t.order, swap = SW2.swappedP(set);
+    if (S.groupOf(set).id !== t.group) bad.push(`${w} is not ${t.group}`);
+    const p = new PPFR(json, null); p.useRequirementColumn(set); const v = (r) => p.num(F, 'I' + r);
+    for (const [q, r] of Object.entries(ROW)) if (t[q]) {
+      const other = { ...(swap && { aP: 'dP', dP: 'aP' }), ...(t.table === '5.37' && { tMet: 'tMetCys', tMetCys: 'tMet' }) }, x = t[other[q] ?? q][i];
+      if (v(r) !== x) { fixed++; if (!(t.table === '6.07' && ((q === 'PheTyr' && x === 19.28) || (q === 'CP' && x === 429)))) bad.push(`${w} ${q} ${v(r)}, book ${x}`); } else n++;
+    }
+    near(v(8), daily ? t.intake[i] : 100, 0, w); near(v(9), daily ? t.MEday[i] : t.ME[i] / 10, 1e-9, w);
+    // the book's own sums: g/day = % x intake, calcium / available phosphorus, amino acids over lysine
+    const kgd = t.intake?.[i], pc = (r) => (kgd && !daily ? v(r) * kgd * (sow ? 0.01 : 10) : null);
+    if (t.LysDay?.[i]) { near(pc(19), t.LysDay[i], 0.012 * t.LysDay[i], w + ' Lys g/day'); near(pc(12), t.aPDay[i], 0.012 * t.aPDay[i], w + ' avail. P g/day'); near(pc(13), t.dPDay[i], 0.012 * t.dPDay[i], w + ' dig. P g/day'); }
+    if (!sow) near(v(11) / v(12), 2.03, 0.012, w + ' Ca/P'); if (!(v(12) > v(13))) bad.push(`${w} digestible above available P`);
+    const old = /86/.test(t.age?.[i]), kind = !sow ? 'g' : t.age ? (old ? 'g2' : 'g1') : 'l', R = { g: [33, 60, 68, 55, 100], g1: [34, 68, 77, 60, 110], g2: [35, 70, 80, 60, 112], l: [28, 56, 65, 60, 116] }[kind];
+    [20, 21, 22, 27, 31].forEach((r, q) => near(v(r) / v(19), R[q] / 100, 0.004, `${w} ratio ${r}`));
+    // trace minerals by age, inorganic and organic; iodine
+    const ph = M.phases.indexOf(sow ? 'breeders' : t.age[i] === '14-21' ? '21-35' : t.age[i]);
+    ['Cu', 'Fe', 'Mn', 'Se', 'Zn'].forEach((m, q) => { for (const [c, tb] of [[1, M.inorganic], [2, M.organic]]) { p.book.set('Nutrientes', 'DG' + (69 + q), c); near(p.num('Nutrientes', 'C' + (67 + q)), tb[m][ph], 0, `${w} ${m} ${c}`); } });
+    near(p.num('Nutrientes', 'C72'), M.inorganic.I[ph], 0, w + ' I');
+    Object.entries(M.vitamins).forEach(([m, x], q) => near(p.num('Nutrientes', 'C' + (77 + q)), x[ph], 0, `${w} vitamin ${m}`));
+    // every row the workbook fills in the 2017 table of this kind is filled here too (40, total digestible nitrogen, is not in the book)
+    for (let r = 6; r <= 166; r++) if (r !== 40 && get((sow ? (daily ? 'BA' : 'BE') : 'J') + r) != null && get(set + r) == null) bad.push(`${w} has no row ${r}`);
+  }
+  // g/day (6.07, 6.14) against % (6.08, 6.15) of the same sows
+  for (const [d, q] of [['GC', 'GK'], ['GS', 'GY']]) for (let i = 0; i < (d === 'GC' ? 8 : 6); i++) { const a = colStr(colNum(d) + i), c = colStr(colNum(q) + i); for (const r of [8, 9, 10, 16, 17, 19, 22, 29]) near(get(a + r) / (get(c + r) * get(a + 6) / 100), 1, 0.012, `${a}/${c} row ${r}`); }
+  for (const l of ['pt', 'en', 'es']) { const T = tr(l, 'suinos'), all = S.GROUPS.flatMap((g) => g.cols), seen = cols.map((c) => `${T.g[S.groupOf(c).id]} ${S.setLabel(c, get, T, 'pt-BR')}`); if (new Set(seen).size !== 88 || seen.some((x) => /undefined|NaN/.test(x)) || all.some((c) => !T.tagShort[S.familyOf(c)] || !S.famTag[S.familyOf(c)]) || !T.noteP24) bad.push('labels ' + l); }
+  const how = {}; let viol = 0;
+  for (const set of cols) for (const energy of ['suinos', 'porcas']) {
+    const p = new PPFR(fresh(), highs); p.useRequirementColumn(set); p.useEnergy(energy); if (S.isDaily(set)) p.set('Nutrientes', 'DD2', Math.max(6000, p.num('Nutrientes', 'C6')));
+    const s = p.solve(); how[s.status] = (how[s.status] ?? 0) + 1; if (s.check?.length) viol++; if (s.status !== 'Optimal') (how.sets ??= []).push(set + '/' + energy);
+  }
+  report('swine: Rostagno et al., 2024 tables', k === 88 && cols.length === 88 && !bad.length && !viol && fixed === 2, `${n} figures, ${fixed} misprints corrected besides phosphorus, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 12).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

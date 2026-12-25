@@ -28,7 +28,7 @@
 <script>
 // An animal's page (?a=): start its data and the solver at once, side by side with the app's own files.
 (function () {
-  var a = new URLSearchParams(location.search).get('a'), v = '?v=20261225b';
+  var a = new URLSearchParams(location.search).get('a'), v = '?v=20261225c';
   var data = { suinos: ['book'], frango: ['frango'], lucro: ['frango', 'lucro'], poedeiras: ['poedeiras'], leite: ['leite'], leitelucro: ['leitelucro'], corte: ['corte'], caes: ['pet'], gatos: ['pet'], equinos: ['equinos'] };
   if (!Object.hasOwn || !Object.hasOwn(data, a)) return;
   document.documentElement.classList.add('loading');
@@ -39,36 +39,36 @@
 })();
 </script>
 <link rel="preload" href="fonts/archivo-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=20261225b">
-<link rel="modulepreload" href="js/app.js?v=20261225b">
-<link rel="modulepreload" href="js/solver.js?v=20261225b">
-<link rel="modulepreload" href="js/sheet.js?v=20261225b">
-<link rel="modulepreload" href="engine/xl.js?v=20261225b">
-<link rel="modulepreload" href="js/i18n.js?v=20261225b">
-<link rel="modulepreload" href="js/species.js?v=20261225b">
-<link rel="modulepreload" href="engine/ppfr.js?v=20261225b">
-<link rel="modulepreload" href="engine/frango.js?v=20261225b">
-<link rel="modulepreload" href="engine/lucro.js?v=20261225b">
-<link rel="modulepreload" href="engine/poedeiras.js?v=20261225b">
-<link rel="modulepreload" href="engine/leite.js?v=20261225b">
-<link rel="modulepreload" href="engine/leitelucro.js?v=20261225b">
-<link rel="modulepreload" href="js/names-leite.js?v=20261225b">
-<link rel="modulepreload" href="engine/corte.js?v=20261225b">
-<link rel="modulepreload" href="js/names-corte.js?v=20261225b">
-<link rel="modulepreload" href="engine/equinos.js?v=20261225b">
-<link rel="modulepreload" href="js/names-equinos.js?v=20261225b">
-<link rel="modulepreload" href="engine/pet.js?v=20261225b">
-<link rel="modulepreload" href="js/names-pet.js?v=20261225b">
-<link rel="modulepreload" href="js/sets.js?v=20261225b">
-<link rel="modulepreload" href="js/sheet-frango.js?v=20261225b">
-<link rel="modulepreload" href="js/sheet-poedeiras.js?v=20261225b">
-<link rel="modulepreload" href="js/run.js?v=20261225b">
-<link rel="modulepreload" href="js/mine.js?v=20261225b">
+<link rel="stylesheet" href="css/app.css?v=20261225c">
+<link rel="modulepreload" href="js/app.js?v=20261225c">
+<link rel="modulepreload" href="js/solver.js?v=20261225c">
+<link rel="modulepreload" href="js/sheet.js?v=20261225c">
+<link rel="modulepreload" href="engine/xl.js?v=20261225c">
+<link rel="modulepreload" href="js/i18n.js?v=20261225c">
+<link rel="modulepreload" href="js/species.js?v=20261225c">
+<link rel="modulepreload" href="engine/ppfr.js?v=20261225c">
+<link rel="modulepreload" href="engine/frango.js?v=20261225c">
+<link rel="modulepreload" href="engine/lucro.js?v=20261225c">
+<link rel="modulepreload" href="engine/poedeiras.js?v=20261225c">
+<link rel="modulepreload" href="engine/leite.js?v=20261225c">
+<link rel="modulepreload" href="engine/leitelucro.js?v=20261225c">
+<link rel="modulepreload" href="js/names-leite.js?v=20261225c">
+<link rel="modulepreload" href="engine/corte.js?v=20261225c">
+<link rel="modulepreload" href="js/names-corte.js?v=20261225c">
+<link rel="modulepreload" href="engine/equinos.js?v=20261225c">
+<link rel="modulepreload" href="js/names-equinos.js?v=20261225c">
+<link rel="modulepreload" href="engine/pet.js?v=20261225c">
+<link rel="modulepreload" href="js/names-pet.js?v=20261225c">
+<link rel="modulepreload" href="js/sets.js?v=20261225c">
+<link rel="modulepreload" href="js/sheet-frango.js?v=20261225c">
+<link rel="modulepreload" href="js/sheet-poedeiras.js?v=20261225c">
+<link rel="modulepreload" href="js/run.js?v=20261225c">
+<link rel="modulepreload" href="js/mine.js?v=20261225c">
 </head>
 <body>
 <header class="bar">
   <a class="brand" href="./">
-    <img class="brand-logo" src="img/logo.svg?v=20261225b" alt="PPFR" width="514" height="393">
+    <img class="brand-logo" src="img/logo.svg?v=20261225c" alt="PPFR" width="514" height="393">
   </a>
   <nav class="species" id="species" aria-label="Animal" hidden></nav>
   <p class="tagline" id="tagline"></p>
@@ -137,6 +137,6 @@
 <input type="file" id="mine-file" accept="application/json,.json" hidden>
 <p class="toast" id="toast" role="status" hidden></p>
 <noscript><p class="noscript">O PPFR precisa de JavaScript para formular.</p></noscript>
-<script type="module" src="js/app.js?v=20261225b"></script>
+<script type="module" src="js/app.js?v=20261225c"></script>
 </body>
 </html>

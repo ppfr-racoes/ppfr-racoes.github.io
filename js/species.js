@@ -1,24 +1,24 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat and PPFR Equinos.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225b';
-import { Frango } from '../engine/frango.js?v=20261225b';
-import { Lucro } from '../engine/lucro.js?v=20261225b';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225b';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225b';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225b';
-import { feedName, BANNED } from './names-leite.js?v=20261225b';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225b';
-import * as BEEF from './names-corte.js?v=20261225b';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225b';
-import * as PET from './names-pet.js?v=20261225b';
-import { Equinos, split } from '../engine/equinos.js?v=20261225b';
-import * as HORSE from './names-equinos.js?v=20261225b';
-import { colNum, colStr } from '../engine/xl.js?v=20261225b';
-import * as SW from './sets.js?v=20261225b';
-import * as SHEET_SW from './sheet.js?v=20261225b';
-import * as SHEET_FR from './sheet-frango.js?v=20261225b';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225b';
+import { PPFR } from '../engine/ppfr.js?v=20261225c';
+import { Frango } from '../engine/frango.js?v=20261225c';
+import { Lucro } from '../engine/lucro.js?v=20261225c';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225c';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225c';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225c';
+import { feedName, BANNED } from './names-leite.js?v=20261225c';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225c';
+import * as BEEF from './names-corte.js?v=20261225c';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225c';
+import * as PET from './names-pet.js?v=20261225c';
+import { Equinos, split } from '../engine/equinos.js?v=20261225c';
+import * as HORSE from './names-equinos.js?v=20261225c';
+import { colNum, colStr } from '../engine/xl.js?v=20261225c';
+import * as SW from './sets.js?v=20261225c';
+import * as SHEET_SW from './sheet.js?v=20261225c';
+import * as SHEET_FR from './sheet-frango.js?v=20261225c';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225c';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -33,8 +33,9 @@ const suinos = {
   store: 'ppfr-suinos-v1', saved: 'ppfr-suinos-saved',
   GROUPS: SW.GROUPS, CALCS: SW.CALCS, DEFAULT_SET: SW.DEFAULT_SET,
   groupOf: SW.groupOf, familyOf: SW.familyOf, isDaily: SW.isDaily, setLabel: SW.setLabel,
-  famTag: { leitoes: 'orange', mc: 'blue', f: 'pink', mi: 'green', gest: 'purple', lac: 'yellow' },
-  source: () => 'Rostagno et al., 2017',
+  famTag: { leitoes: 'orange', mc: 'blue', f: 'pink', mi: 'green', mx: 'orange', gest: 'purple', lac: 'yellow' },
+  source: (get, col) => (SW.is2024(col) ? 'Rostagno et al., 2024' : 'Rostagno et al., 2017'),
+  notInExcel: SW.is2024, setNote: (col, L) => (SW.swappedP(col) ? L.noteP24 : ''),
   unit: 'g', defMax: 10000, priceScale: 1000, // amounts in g (per 100 g or per day); LP cost per g
   lib: () => Array.from({ length: 300 }, (_, i) => i + 2), // dropdown index 2..301 = library rows 49..348
   ingName(get, index, lang) {
