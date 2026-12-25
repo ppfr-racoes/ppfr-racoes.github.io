@@ -1,7 +1,7 @@
 // What a user adds, the way the author's Excel allows it: new ingredients in the library's empty rows and new
 // nutrients in its spare "Nutriente" rows. Nothing that exists is changed. Kept in this browser (and in saved formulas,
 // share links and files); written into each formulation's own copy of the workbook, like typing into those rows.
-import { colStr } from '../engine/xl.js?v=20261225d';
+import { colStr } from '../engine/xl.js?v=20261225e';
 
 const trim = (v) => String(v ?? '').trim();
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -17,7 +17,7 @@ export function compCols(json, S) {
   const F = json.sheets.Formular, I = json.sheets.Ingredientes, free = S.rowOf(S.free[0]), out = [];
   const spare = new Set(S.nutSlots.map(nutCol));
   for (let fr = S.nutRows[0]; fr <= S.nutRows[1]; fr++) {
-    const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:32|37|44|46),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
+    const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:32|37|44|46|47),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
     const q = m && /^=Ingredientes!\$?([A-Z]+)\$?5(?:\/(?:100|1000))?$/.exec(String(F[m[1] + '7']?.[0] ?? ''));
     if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1]) && (I[q[1] + free] == null || S.compOver?.includes(q[1]))) out.push({ fr, col: q[1] });
   }
@@ -57,7 +57,7 @@ export function apply(p, S, m) {
   for (const n of m.nuts) {
     const nr = n.fr - (S.nutOff ?? 2), col = nutCol(n.fr);
     p.set('Nutrientes', 'B' + nr, n.name);
-    p.set('Nutrientes', 'E' + nr, trim(n.unit) || '-');
+    p.set('Nutrientes', (S.unitCol ?? 'E') + nr, trim(n.unit) || '-');
     p.set('Nutrientes', 'C' + nr, n.min ?? 0); // after the table's column was copied into C
     if (S.nutMax) p.set('Nutrientes', 'D' + nr, n.max ?? NO_MAX);
     for (const [i, v] of Object.entries(n.v)) p.set('Ingredientes', col + S.rowOf(+i), v);

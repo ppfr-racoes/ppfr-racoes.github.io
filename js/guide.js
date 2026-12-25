@@ -1,7 +1,7 @@
 // "Como usar": the step-by-step guide for someone formulating for the first time.
 // A text is either one string or { suinos, frango, lucro, poedeiras, leite, all } (all: the first screen, before an animal is chosen;
 // lucro, the maximum-profit broiler page, takes the frango text when it has none of its own).
-// caes and gatos share pets, then the swine text. corte and equinos take the dairy text when they have none of their own. { leite, all }: dairy has its own words and every other page shares one text. not: the page that skips the step.
+// caes and gatos share pets, then the swine text. corte and equinos take the dairy text when they have none of their own. peixes and coelhos take the broiler text. { leite, all }: dairy has its own words and every other page shares one text. not: the page that skips the step.
 // Every claim here describes the app as it is; no numbers beyond those the app itself shows.
 // The three languages share one structure (tests/test_guide.mjs checks it); only the words differ.
 
@@ -21,14 +21,16 @@ const pt = {
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Selecione o animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Clique no animal desejado. Nos cartões com mais de uma opção, clique na categoria (por exemplo, Frango de corte ou Bovinos de leite).', suinos: 'No alto da página, clique em Suínos, Aves, Bovinos, Cães e gatos ou Equinos. Quando houver mais de uma categoria, selecione-a ao lado.', frango: 'No alto da página, clique em Suínos, Aves, Bovinos, Cães e gatos ou Equinos. Quando houver mais de uma categoria, selecione-a ao lado.' },
-          { equinos: '', pets: 'Em Cães e gatos, selecione a espécie no alto do quadro Animal: Cães ou Gatos.', all: 'Para frango de corte e vacas de leite, o objetivo pode ser custo mínimo ou lucro máximo.', corte: 'Em Bovinos, selecione ao lado Bovinos de leite ou Bovinos de corte.', leite: 'Para vacas de leite, selecione também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.', frango: 'Para frango de corte, selecione também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.' }],
+        do: [{ all: 'Clique no animal desejado. Nos cartões com mais de uma opção, clique na categoria (por exemplo, Frango de corte ou Bovinos de leite).', suinos: 'No alto da página, clique em Suínos, Aves, Bovinos, Cães e gatos, Equinos, Peixes ou Coelhos. Quando houver mais de uma categoria, selecione-a ao lado.', frango: 'No alto da página, clique em Suínos, Aves, Bovinos, Cães e gatos, Equinos, Peixes ou Coelhos. Quando houver mais de uma categoria, selecione-a ao lado.' },
+          { equinos: '', peixes: '', coelhos: '', pets: 'Em Cães e gatos, selecione a espécie no alto do quadro Animal: Cães ou Gatos.', all: 'Para frango de corte e vacas de leite, o objetivo pode ser custo mínimo ou lucro máximo.', corte: 'Em Bovinos, selecione ao lado Bovinos de leite ou Bovinos de corte.', leite: 'Para vacas de leite, selecione também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.', frango: 'Para frango de corte, selecione também o objetivo, no alto do quadro Animal: Custo mínimo ou Lucro máximo.' }],
         why: 'Cada espécie possui tabelas de exigência e biblioteca de ingredientes próprias, conforme as planilhas originais do autor.' },
       { title: 'Selecione a exigência nutricional', go: ['#set'],
         do: [
           'No quadro Animal, abra a lista Exigência nutricional.',
           { suinos: 'Selecione o grupo (leitões, machos castrados, fêmeas, machos inteiros, lotes mistos, gestação ou lactação) e a fase, de acordo com o peso. As tabelas com (2024) são as mais recentes.',
             leitelucro: 'Selecione a tabela de acordo com o peso da vaca e a produção máxima de leite. As tabelas se referem a vacas em lactação, após as três primeiras semanas.',
+            peixes: 'Selecione a espécie e a fase. Para tilápias, há três tabelas das Tabelas Brasileiras, 2010 (reversão sexual, pós-reversão até 100 g e a partir de 100 g). As tabelas do NRC são de tilápia, carpa, bagre-do-canal, truta e salmão.',
+            coelhos: 'Selecione a fase: crescimento (4 a 12 semanas), manutenção, gestação ou lactação.',
             equinos: 'Selecione o peso adulto (de 200 a 900 kg) e a categoria: mantença, garanhões, éguas gestantes ou em lactação, trabalho ou crescimento. Os três exemplos no início da lista incluem também as exigências de minerais e vitaminas.',
             corte: 'Selecione o tipo de animal: Nelore em confinamento ou a pasto, cruzados, bezerros ou vacas. As tabelas com (2023) são as mais recentes.',
             leite: 'Selecione o grupo (vacas em lactação, recém-paridas, secas, novilhas ou pré-parto) e a tabela, de acordo com o peso da vaca e a produção de leite.',
@@ -37,6 +39,8 @@ const pt = {
             frango: 'Selecione o sexo e o desempenho (machos, fêmeas ou sexo misto; médio ou superior) e a fase, de acordo com a idade e o peso.',
             all: 'Selecione o tipo de animal e a fase, de acordo com a idade ou o peso.' },
           { suinos: 'Se preferir, utilize uma das Calculadoras, no final da lista: informe o peso e o manejo, e o programa calcula a exigência.',
+            peixes: '',
+            coelhos: '',
             equinos: 'Em Volumoso mínimo na dieta, informe a proporção mínima de volumoso, na matéria natural. O valor inicial, 60%, é o da planilha.',
             corte: 'No quadro Animal, informe o peso vivo e o ganho de peso diário desejado. Conforme a categoria, são solicitados também a semana de lactação ou os dados da gestação.',
             leite: '',
@@ -45,6 +49,8 @@ const pt = {
             frango: 'Se preferir, utilize uma das Calculadoras, no final da lista: informe a idade (de 1 a 56 dias), e o programa calcula a exigência.',
             all: 'Se preferir, utilize uma das Calculadoras, no final da lista: o programa calcula a exigência com base no peso ou na idade.' },
           { suinos: 'Nas exigências diárias (como gestação e lactação) é exibido também o Consumo máximo, em gramas por dia. Caso não disponha de outro valor, mantenha o da tabela.',
+            peixes: 'A planilha não apresenta todos os dados para todos os ingredientes. Quando falta a energia digestível para a espécie, a proteína digestível ou os aminoácidos, um aviso é exibido abaixo do nome do ingrediente na lista, e o valor é considerado zero.',
+            coelhos: 'O Solver da planilha também limita o amido a 17% da ração e exige no mínimo 17% de fibra em detergente ácido (FDA). Por isso, mantenha na lista uma fonte de fibra, como o feno de alfafa.',
             equinos: 'Nas tabelas por peso adulto, a planilha não informa sódio, cloro, enxofre, microminerais e vitaminas. Nesse caso, defina na lista uma quantidade mínima de sal e de suplemento mineral e vitamínico.',
             corte: 'Para bezerros lactentes, o leite materno é incluído automaticamente na lista, com custo zero.',
             leite: 'O Consumo máximo de matéria seca é preenchido com o valor da tabela. Altere-o somente se dispuser de um valor próprio.',
@@ -52,6 +58,8 @@ const pt = {
             poedeiras: 'Nas exigências em g por ave por dia é exibido também o Consumo máximo de ração, preenchido com o valor da tabela. Altere-o somente se dispuser de um valor próprio.' },
         ],
         why: { suinos: 'A exigência define as quantidades de energia, proteína, aminoácidos, minerais e vitaminas que a ração deve fornecer. Essas necessidades variam conforme a categoria: as de um leitão são muito diferentes das de uma porca em lactação. As tabelas com a indicação (2024) são da edição mais recente (Rostagno et al., 2024); as demais são as da planilha original (Rostagno et al., 2017).',
+          peixes: 'A exigência define as quantidades de energia digestível, proteína, aminoácidos, minerais e vitaminas que a ração deve fornecer. Essas necessidades variam conforme a espécie e a fase: as de uma larva de tilápia em reversão sexual são muito maiores que as de um peixe com mais de 100 g.',
+          coelhos: 'A exigência define as quantidades de energia digestível, proteína, aminoácidos, fibra, minerais e vitaminas que a ração deve fornecer. Essas necessidades variam conforme a fase: as de uma fêmea em lactação são maiores que as de um animal em manutenção.',
           equinos: 'A exigência define as quantidades diárias de energia digestível, proteína, lisina e minerais que a dieta deve fornecer. Essas necessidades variam conforme a categoria: as de uma égua em lactação ou de um cavalo em trabalho intenso são muito maiores que as de um cavalo em mantença. Os exemplos e as tabelas com a indicação (2007) são do NRC, 2007; as demais, do NRC, 1989, não trazem sódio, cloro, enxofre, microminerais nem vitaminas.',
           corte: 'A exigência define as quantidades diárias de energia (NDT), proteína, minerais e vitaminas que a dieta deve fornecer. Quanto maiores o peso e o ganho informados, maior a exigência. Os cálculos seguem as equações do BR-Corte: as tabelas com a indicação (2023) são da edição mais recente (Valadares Filho et al., 2023) e as demais são as da planilha original.',
           leite: 'A exigência define as quantidades diárias de energia (NDT), proteína, fibra, minerais e vitaminas que a dieta deve fornecer. Essas necessidades variam conforme a categoria: as de uma vaca que produz 40 kg de leite são muito diferentes das de uma vaca seca. As tabelas foram adaptadas do Sistema Viçosa de Formulação de Rações (Lana, 2007).',
@@ -83,7 +91,7 @@ const pt = {
           frango: 'A fonte dos microminerais e a fitase devem corresponder às que serão efetivamente utilizadas, pois os cálculos consideram essas escolhas. O Z-score aumenta a probabilidade de a ração atender à exigência mesmo quando o milho, o farelo de soja ou o glúten de milho apresentam teores inferiores aos da tabela.',
           all: 'Essas opções adequam os cálculos aos produtos que serão efetivamente utilizados, como a fonte dos microminerais. Em caso de dúvida, os valores iniciais são adequados para começar.' } },
       { title: 'Monte a lista de ingredientes', go: ['#add'],
-        do: ['A lista é iniciada com o exemplo da planilha do autor.', 'Para adicionar, digite parte do nome na busca (por exemplo, “milho”) e clique no ingrediente.', { corte: 'Para remover, clique no × da linha. A lista comporta até 24 ingredientes.', equinos: 'Para remover, clique no × da linha. A lista comporta até 39 ingredientes.', all: 'Para remover, clique no × da linha. A lista comporta até 30 ingredientes.' }, 'Para recomeçar, clique em Restaurar o exemplo da planilha, abaixo da lista.'],
+        do: ['A lista é iniciada com o exemplo da planilha do autor.', 'Para adicionar, digite parte do nome na busca (por exemplo, “milho”) e clique no ingrediente.', { corte: 'Para remover, clique no × da linha. A lista comporta até 24 ingredientes.', equinos: 'Para remover, clique no × da linha. A lista comporta até 39 ingredientes.', peixes: 'Para remover, clique no × da linha. A lista comporta até 25 ingredientes.', coelhos: 'Para remover, clique no × da linha. A lista comporta até 24 ingredientes.', all: 'Para remover, clique no × da linha. A lista comporta até 30 ingredientes.' }, 'Para recomeçar, clique em Restaurar o exemplo da planilha, abaixo da lista.'],
         why: { leite: 'O programa utiliza somente os ingredientes da lista; por isso, inclua os que estão disponíveis ou podem ser adquiridos. Além de volumosos, grãos e farelos, a dieta requer fontes de minerais e vitaminas. Sem elas, pode não haver formulação que atenda às exigências.', all: 'O programa utiliza somente os ingredientes da lista; por isso, inclua os que estão disponíveis ou podem ser adquiridos. Além de grãos e farelos, a ração requer fontes de cálcio e fósforo, sal, aminoácidos e premix de vitaminas e minerais. Sem eles, pode não haver formulação que atenda às exigências.' } },
       { title: 'Informe os preços', go: ['.ing-wrap'],
         do: ['Na coluna Preço, informe o valor por kg de cada ingrediente.', 'Utilize a mesma moeda para todos (por exemplo, reais) e preços atualizados.'],
@@ -166,14 +174,16 @@ const en = {
   phases: [
     { name: 'Before formulating', steps: [
       { title: 'Select the animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Click the animal you want. On tags with more than one option, click the category (for example, Broilers or Dairy cattle).', suinos: 'At the top of the page, click Swine, Poultry, Cattle, Dogs and cats or Horses. When there is more than one category, choose it next to the animal.', frango: 'At the top of the page, click Swine, Poultry, Cattle, Dogs and cats or Horses. When there is more than one category, choose it next to the animal.' },
-          { equinos: '', pets: 'Under Dogs and cats, choose the species at the top of the Animal panel: Dogs or Cats.', all: 'For broilers and dairy cows, the goal can be least cost or maximum profit.', corte: 'Under Cattle, choose Dairy cattle or Beef cattle next to it.', leite: 'For dairy cows, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.', frango: 'For broilers, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.' }],
+        do: [{ all: 'Click the animal you want. On tags with more than one option, click the category (for example, Broilers or Dairy cattle).', suinos: 'At the top of the page, click Swine, Poultry, Cattle, Dogs and cats, Horses, Fish or Rabbits. When there is more than one category, choose it next to the animal.', frango: 'At the top of the page, click Swine, Poultry, Cattle, Dogs and cats, Horses, Fish or Rabbits. When there is more than one category, choose it next to the animal.' },
+          { equinos: '', peixes: '', coelhos: '', pets: 'Under Dogs and cats, choose the species at the top of the Animal panel: Dogs or Cats.', all: 'For broilers and dairy cows, the goal can be least cost or maximum profit.', corte: 'Under Cattle, choose Dairy cattle or Beef cattle next to it.', leite: 'For dairy cows, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.', frango: 'For broilers, also choose the goal at the top of the Animal panel: Least cost or Maximum profit.' }],
         why: 'Each species has its own requirement tables and ingredient library, as in the author’s original workbooks.' },
       { title: 'Select the nutritional requirement', go: ['#set'],
         do: [
           'In the Animal panel, open the Nutritional requirement list.',
           { suinos: 'Select the group (piglets, barrows, gilts, entire males, mixed-sex pigs, gestation or lactation) and the phase, by weight. The tables marked (2024) are the most recent.',
             leitelucro: 'Select the table according to the cow’s weight and maximum milk yield. The tables refer to lactating cows after the first three weeks.',
+            peixes: 'Select the species and the phase. For tilapia there are three tables from the Brazilian Tables, 2010 (sex reversal, post-reversal up to 100 g, and from 100 g). The NRC tables cover tilapia, carp, channel catfish, trout and salmon.',
+            coelhos: 'Select the phase: growth (4 to 12 weeks), maintenance, gestation or lactation.',
             equinos: 'Select the adult weight (200 to 900 kg) and the category: maintenance, stallions, pregnant or lactating mares, work or growth. The three examples at the top of the list also include the mineral and vitamin requirements.',
             corte: 'Select the kind of animal: Nellore in the feedlot or on pasture, crossbreds, calves or cows. The tables marked (2023) are the most recent.',
             leite: 'Select the group (lactating, fresh or dry cows, heifers or close-up) and the table, by the cow’s weight and milk yield.',
@@ -182,6 +192,8 @@ const en = {
             frango: 'Select the sex and performance (males, females or as hatched; standard or high) and the phase, by age and weight.',
             all: 'Select the type of animal and the phase, by age or weight.' },
           { suinos: 'If you prefer, use one of the Calculators at the end of the list: enter the weight and management, and the program calculates the requirement.',
+            peixes: '',
+            coelhos: '',
             equinos: 'Under Minimum forage in the diet, enter the minimum proportion of forage, as fed. The initial value, 60%, is the workbook’s.',
             corte: 'In the Animal panel, enter the live weight and the desired daily gain. Depending on the category, the week of lactation or the pregnancy details are also requested.',
             leite: '',
@@ -190,6 +202,8 @@ const en = {
             frango: 'If you prefer, use one of the Calculators at the end of the list: enter the age (days 1 to 56), and the program calculates the requirement.',
             all: 'If you prefer, use one of the Calculators at the end of the list: the program calculates the requirement from weight or age.' },
           { suinos: 'With daily requirements (such as gestation and lactation), Maximum intake also appears, in grams per day. If no other value is available, keep the one from the table.',
+            peixes: 'The workbook does not have every figure for every ingredient. When the digestible energy for the species, the digestible protein or the amino acids are missing, a notice appears under the ingredient’s name in the list, and the value counts as zero.',
+            coelhos: 'The workbook’s Solver also limits starch to 17% of the feed and requires at least 17% acid detergent fiber (ADF). Keep a source of fiber, such as alfalfa hay, in the list.',
             equinos: 'The tables by adult weight do not give sodium, chlorine, sulfur, trace minerals or vitamins. In that case, set a minimum amount of salt and of a mineral and vitamin supplement in the list.',
             corte: 'For nursing calves, the dam’s milk is added to the list automatically, at zero cost.',
             leite: 'Maximum dry matter intake is filled in from the table. If no other value is available, keep the one from the table.',
@@ -197,6 +211,8 @@ const en = {
             poedeiras: 'With requirements in g per bird per day, Maximum feed intake also appears, taken from the table. If no other value is available, keep the one from the table.' },
         ],
         why: { suinos: 'The requirement defines the amounts of energy, protein, amino acids, minerals and vitamins the feed must supply. These needs vary with the category: those of a piglet are very different from those of a lactating sow. The tables marked (2024) are from the latest edition (Rostagno et al., 2024); the others are those of the original workbook (Rostagno et al., 2017).',
+          peixes: 'The requirement defines the amounts of digestible energy, protein, amino acids, minerals and vitamins the feed must supply. These needs vary with the species and the phase: those of tilapia fry during sex reversal are much higher than those of a fish over 100 g.',
+          coelhos: 'The requirement defines the amounts of digestible energy, protein, amino acids, fiber, minerals and vitamins the feed must supply. These needs vary with the phase: those of a lactating doe are higher than those of an animal at maintenance.',
           equinos: 'The requirement defines the daily amounts of digestible energy, protein, lysine and minerals the diet must supply. These needs vary with the category: those of a lactating mare or a horse in intense work are much higher than those of a horse at maintenance. The examples and the tables marked (2007) are from the NRC, 2007; the others, from the NRC, 1989, give no sodium, chlorine, sulfur, trace minerals or vitamins.',
           corte: 'The requirement defines the daily amounts of energy (TDN), protein, minerals and vitamins the diet must supply. The higher the weight and gain entered, the higher the requirement. The calculations follow the BR-Corte equations: the tables marked (2023) are from the latest edition (Valadares Filho et al., 2023) and the others are those of the original workbook.',
           leite: 'The requirement defines the daily amounts of energy (TDN), protein, fibre, minerals and vitamins the diet must supply. These needs vary with the category: those of a cow producing 40 kg of milk are very different from those of a dry cow. The tables were adapted from the Sistema Viçosa de Formulação de Rações (Lana, 2007).',
@@ -228,7 +244,7 @@ const en = {
           frango: 'The trace mineral source and the phytase should match those actually used, as the calculations take these choices into account. The Z-score raises the probability that the feed meets the requirement even when the corn, soybean meal or corn gluten has lower contents than in the table.',
           all: 'These options adapt the calculations to the products actually used, such as the trace mineral source. If in doubt, the initial values are a suitable starting point.' } },
       { title: 'Build the ingredient list', go: ['#add'],
-        do: ['The list starts with the example from the author’s workbook.', 'To add one, type part of its name in the search box (for example, “corn”) and click the ingredient.', { corte: 'To remove one, click the × on its row. The list holds up to 24 ingredients.', equinos: 'To remove one, click the × on its row. The list holds up to 39 ingredients.', all: 'To remove one, click the × on its row. The list holds up to 30 ingredients.' }, 'To start over, click Restore the workbook example, below the list.'],
+        do: ['The list starts with the example from the author’s workbook.', 'To add one, type part of its name in the search box (for example, “corn”) and click the ingredient.', { corte: 'To remove one, click the × on its row. The list holds up to 24 ingredients.', equinos: 'To remove one, click the × on its row. The list holds up to 39 ingredients.', peixes: 'To remove one, click the × on its row. The list holds up to 25 ingredients.', coelhos: 'To remove one, click the × on its row. The list holds up to 24 ingredients.', all: 'To remove one, click the × on its row. The list holds up to 30 ingredients.' }, 'To start over, click Restore the workbook example, below the list.'],
         why: { leite: 'The program uses only the ingredients on the list, so include those that are available or can be purchased. Besides forages, grains and meals, the diet requires sources of minerals and vitamins. Without them, there may be no formulation that meets the requirements.', all: 'The program uses only the ingredients on the list, so include those that are available or can be purchased. Besides grains and meals, the feed requires calcium and phosphorus sources, salt, amino acids and a vitamin and mineral premix. Without them, there may be no formulation that meets the requirements.' } },
       { title: 'Enter the prices', go: ['.ing-wrap'],
         do: ['In the Price column, enter the price per kg of each ingredient.', 'Use the same currency for all of them (for example, dollars) and up-to-date prices.'],
@@ -311,14 +327,16 @@ const es = {
   phases: [
     { name: 'Antes de formular', steps: [
       { title: 'Seleccione el animal', go: { suinos: ['#species'], frango: ['#species'], all: ['.pick-list'] },
-        do: [{ all: 'Haga clic en el animal deseado. En las tarjetas con más de una opción, haga clic en la categoría (por ejemplo, Pollos de engorde o Bovinos de leche).', suinos: 'En la parte superior de la página, haga clic en Cerdos, Aves, Bovinos, Perros y gatos o Equinos. Cuando haya más de una categoría, selecciónela al lado.', frango: 'En la parte superior de la página, haga clic en Cerdos, Aves, Bovinos, Perros y gatos o Equinos. Cuando haya más de una categoría, selecciónela al lado.' },
-          { equinos: '', pets: 'En Perros y gatos, seleccione la especie arriba en el panel Animal: Perros o Gatos.', all: 'En los pollos de engorde y las vacas de leche, el objetivo puede ser costo mínimo o máxima ganancia.', corte: 'En Bovinos, seleccione al lado Bovinos de leche o Bovinos de carne.', leite: 'En las vacas de leche, seleccione también el objetivo, arriba en el panel Animal: Costo mínimo o Máxima ganancia.', frango: 'En los pollos de engorde, seleccione también el objetivo, arriba en el panel Animal: Costo mínimo o Máxima ganancia.' }],
+        do: [{ all: 'Haga clic en el animal deseado. En las tarjetas con más de una opción, haga clic en la categoría (por ejemplo, Pollos de engorde o Bovinos de leche).', suinos: 'En la parte superior de la página, haga clic en Cerdos, Aves, Bovinos, Perros y gatos, Equinos, Peces o Conejos. Cuando haya más de una categoría, selecciónela al lado.', frango: 'En la parte superior de la página, haga clic en Cerdos, Aves, Bovinos, Perros y gatos, Equinos, Peces o Conejos. Cuando haya más de una categoría, selecciónela al lado.' },
+          { equinos: '', peixes: '', coelhos: '', pets: 'En Perros y gatos, seleccione la especie arriba en el panel Animal: Perros o Gatos.', all: 'En los pollos de engorde y las vacas de leche, el objetivo puede ser costo mínimo o máxima ganancia.', corte: 'En Bovinos, seleccione al lado Bovinos de leche o Bovinos de carne.', leite: 'En las vacas de leche, seleccione también el objetivo, arriba en el panel Animal: Costo mínimo o Máxima ganancia.', frango: 'En los pollos de engorde, seleccione también el objetivo, arriba en el panel Animal: Costo mínimo o Máxima ganancia.' }],
         why: 'Cada especie cuenta con sus propias tablas de requerimientos y biblioteca de ingredientes, según las planillas originales del autor.' },
       { title: 'Seleccione el requerimiento nutricional', go: ['#set'],
         do: [
           'En el panel Animal, abra la lista Requerimiento nutricional.',
           { suinos: 'Seleccione el grupo (lechones, machos castrados, hembras, machos enteros, lotes mixtos, gestación o lactación) y la fase, según el peso. Las tablas con (2024) son las más recientes.',
             leitelucro: 'Seleccione la tabla según el peso de la vaca y la producción máxima de leche. Las tablas se refieren a vacas en lactancia, después de las tres primeras semanas.',
+            peixes: 'Seleccione la especie y la fase. Para tilapias hay tres tablas de las Tablas Brasileñas, 2010 (reversión sexual, posreversión hasta 100 g y a partir de 100 g). Las tablas del NRC son de tilapia, carpa, bagre de canal, trucha y salmón.',
+            coelhos: 'Seleccione la fase: crecimiento (4 a 12 semanas), mantenimiento, gestación o lactancia.',
             equinos: 'Seleccione el peso adulto (de 200 a 900 kg) y la categoría: mantenimiento, sementales, yeguas gestantes o en lactancia, trabajo o crecimiento. Los tres ejemplos al inicio de la lista incluyen también los requerimientos de minerales y vitaminas.',
             corte: 'Seleccione el tipo de animal: Nelore en confinamiento o en pastoreo, cruzados, terneros o vacas. Las tablas con (2023) son las más recientes.',
             leite: 'Seleccione el grupo (vacas en lactancia, recién paridas, secas, vaquillonas o preparto) y la tabla, por el peso de la vaca y la producción de leche.',
@@ -327,6 +345,8 @@ const es = {
             frango: 'Seleccione el sexo y el desempeño (machos, hembras o sexos mixtos; medio o alto) y la fase, según la edad y el peso.',
             all: 'Seleccione el tipo de animal y la fase, según la edad o el peso.' },
           { suinos: 'Si prefiere, use una de las Calculadoras, al final de la lista: indique el peso y el manejo, y el programa calcula el requerimiento.',
+            peixes: '',
+            coelhos: '',
             equinos: 'En Forraje mínimo en la dieta, indique la proporción mínima de forraje, del alimento tal como se ofrece. El valor inicial, 60%, es el de la planilla.',
             corte: 'En el panel Animal, indique el peso vivo y la ganancia de peso diaria deseada. Según la categoría, se solicitan también la semana de lactancia o los datos de la gestación.',
             leite: '',
@@ -335,6 +355,8 @@ const es = {
             frango: 'Si prefiere, use una de las Calculadoras, al final de la lista: indique la edad (de 1 a 56 días), y el programa calcula el requerimiento.',
             all: 'Si prefiere, use una de las Calculadoras, al final de la lista: el programa calcula el requerimiento según el peso o la edad.' },
           { suinos: 'En los requerimientos diarios (como gestación y lactación) aparece también el Consumo máximo, en gramos por día. Si no dispone de otro valor, mantenga el de la tabla.',
+            peixes: 'La planilla no presenta todos los datos para todos los ingredientes. Cuando falta la energía digestible para la especie, la proteína digestible o los aminoácidos, aparece un aviso debajo del nombre del ingrediente en la lista, y el valor se considera cero.',
+            coelhos: 'El Solver de la planilla también limita el almidón al 17% de la ración y exige como mínimo 17% de fibra detergente ácido (FDA). Por eso, mantenga en la lista una fuente de fibra, como el heno de alfalfa.',
             equinos: 'En las tablas por peso adulto, la planilla no indica sodio, cloro, azufre, microminerales y vitaminas. En ese caso, defina en la lista una cantidad mínima de sal y de suplemento mineral y vitamínico.',
             corte: 'En los terneros lactantes, la leche materna se incluye automáticamente en la lista, con costo cero.',
             leite: 'El Consumo máximo de materia seca se completa con el valor de la tabla. Si no dispone de otro valor, mantenga el de la tabla.',
@@ -342,6 +364,8 @@ const es = {
             poedeiras: 'En los requerimientos en g por ave por día aparece también el Consumo máximo de ración, que viene de la tabla. Si no dispone de otro valor, mantenga el de la tabla.' },
         ],
         why: { suinos: 'El requerimiento define las cantidades de energía, proteína, aminoácidos, minerales y vitaminas que la ración debe aportar. Estas necesidades varían según la categoría: las de un lechón son muy distintas de las de una cerda en lactación. Las tablas con la indicación (2024) son de la edición más reciente (Rostagno et al., 2024); las demás son las de la planilla original (Rostagno et al., 2017).',
+          peixes: 'El requerimiento define las cantidades de energía digestible, proteína, aminoácidos, minerales y vitaminas que la ración debe aportar. Esas necesidades varían según la especie y la fase: las de una larva de tilapia en reversión sexual son mucho mayores que las de un pez de más de 100 g.',
+          coelhos: 'El requerimiento define las cantidades de energía digestible, proteína, aminoácidos, fibra, minerales y vitaminas que la ración debe aportar. Esas necesidades varían según la fase: las de una hembra en lactancia son mayores que las de un animal en mantenimiento.',
           equinos: 'El requerimiento define las cantidades diarias de energía digestible, proteína, lisina y minerales que la dieta debe aportar. Esas necesidades varían según la categoría: las de una yegua en lactancia o de un caballo en trabajo intenso son mucho mayores que las de un caballo en mantenimiento. Los ejemplos y las tablas con la indicación (2007) son del NRC, 2007; las demás, del NRC, 1989, no incluyen sodio, cloro, azufre, microminerales ni vitaminas.',
           corte: 'El requerimiento define las cantidades diarias de energía (NDT), proteína, minerales y vitaminas que la dieta debe aportar. Cuanto mayores sean el peso y la ganancia indicados, mayor será el requerimiento. Los cálculos siguen las ecuaciones del BR-Corte: las tablas con la indicación (2023) son de la edición más reciente (Valadares Filho et al., 2023) y las demás son las de la planilla original.',
           leite: 'El requerimiento define las cantidades diarias de energía (NDT), proteína, fibra, minerales y vitaminas que la dieta debe aportar. Estas necesidades varían según la categoría: las de una vaca que produce 40 kg de leche son muy distintas de las de una vaca seca. Las tablas fueron adaptadas del Sistema Viçosa de Formulação de Rações (Lana, 2007).',
@@ -373,7 +397,7 @@ const es = {
           frango: 'La fuente de los microminerales y la fitasa deben corresponder a las que se utilizarán efectivamente, ya que los cálculos consideran esas elecciones. El Z-score aumenta la probabilidad de que la ración cumpla el requerimiento aun cuando el maíz, la harina de soja o el gluten de maíz presenten contenidos inferiores a los de la tabla.',
           all: 'Estas opciones adaptan los cálculos a los productos que se utilizarán efectivamente, como la fuente de los microminerales. En caso de duda, los valores iniciales son adecuados para comenzar.' } },
       { title: 'Elabore la lista de ingredientes', go: ['#add'],
-        do: ['La lista se inicia con el ejemplo de la planilla del autor.', 'Para agregar, escriba parte del nombre en el buscador (por ejemplo, “maíz”) y haga clic en el ingrediente.', { corte: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 24 ingredientes.', equinos: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 39 ingredientes.', all: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 30 ingredientes.' }, 'Para empezar de nuevo, haga clic en Restaurar el ejemplo de la planilla, debajo de la lista.'],
+        do: ['La lista se inicia con el ejemplo de la planilla del autor.', 'Para agregar, escriba parte del nombre en el buscador (por ejemplo, “maíz”) y haga clic en el ingrediente.', { corte: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 24 ingredientes.', equinos: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 39 ingredientes.', peixes: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 25 ingredientes.', coelhos: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 24 ingredientes.', all: 'Para quitar, haga clic en la × de la fila. La lista admite hasta 30 ingredientes.' }, 'Para empezar de nuevo, haga clic en Restaurar el ejemplo de la planilla, debajo de la lista.'],
         why: { leite: 'El programa utiliza solo los ingredientes de la lista; por eso, incluya los que están disponibles o se pueden adquirir. Además de forrajes, granos y harinas, la dieta requiere fuentes de minerales y vitaminas. Sin ellas, puede no haber una formulación que cumpla los requerimientos.', all: 'El programa utiliza solo los ingredientes de la lista; por eso, incluya los que están disponibles o se pueden adquirir. Además de granos y harinas, la ración requiere fuentes de calcio y fósforo, sal, aminoácidos y premezcla de vitaminas y minerales. Sin ellos, puede no haber una formulación que cumpla los requerimientos.' } },
       { title: 'Indique los precios', go: ['.ing-wrap'],
         do: ['En la columna Precio, indique el valor por kg de cada ingrediente.', 'Use la misma moneda para todos (por ejemplo, pesos) y precios actualizados.'],
@@ -446,7 +470,7 @@ const GUIDES = { pt, en, es };
 export function guide(lang, sp) {
   const g = GUIDES[lang] ?? pt, key = sp ?? 'all';
   // lucro: the broiler texts unless it has its own; hens and dairy: the swine ones (per day); { leite, all }: "all" is everyone else's
-  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'suinos'], leitelucro: ['leitelucro', 'leite', 'suinos'], corte: ['corte', 'leite', 'suinos'], caes: ['pets', 'suinos'], gatos: ['pets', 'suinos'], equinos: ['equinos', 'leite', 'suinos'], all: ['all'] }[key];
+  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'suinos'], leitelucro: ['leitelucro', 'leite', 'suinos'], corte: ['corte', 'leite', 'suinos'], caes: ['pets', 'suinos'], gatos: ['pets', 'suinos'], equinos: ['equinos', 'leite', 'suinos'], peixes: ['peixes', 'frango'], coelhos: ['coelhos', 'frango'], all: ['all'] }[key];
   const pick = (v) => {
     if (v == null || typeof v === 'string' || Array.isArray(v)) return v;
     const k = first.find((x) => v[x] != null);
@@ -456,7 +480,7 @@ export function guide(lang, sp) {
     ...g,
     phases: g.phases.map((ph) => ({
       name: ph.name,
-      steps: ph.steps.filter((s) => s.not !== (key === 'leitelucro' || key === 'corte' || key === 'equinos' || first[0] === 'pets' ? 'leite' : key) && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
+      steps: ph.steps.filter((s) => s.not !== (key === 'leitelucro' || key === 'corte' || key === 'equinos' || key === 'peixes' || key === 'coelhos' || first[0] === 'pets' ? 'leite' : key) && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
         title: pick(s.title), why: pick(s.why), go: pick(s.go), optional: !!s.optional,
         only: !sp && s.only ? ({ lucro: g.onlyLucro, poedeiras: g.onlyPoedeiras, leitelucro: g.onlyLeiteLucro }[s.only] ?? g.onlyFrango) : null,
         do: s.do.map(pick).filter(Boolean),
