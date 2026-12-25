@@ -1,5 +1,5 @@
-// Corrections to the ingredient tables of the fish and rabbit workbooks: node tools/correcoes-peixes-coelhos.mjs
-// Writes the corrected cells into engine/peixes.json and engine/coelhos.json and keeps the workbook's own values in their `workbook` key,
+// Corrections to the ingredient tables of the fish, rabbit, ostrich and exotic-bird workbooks: node tools/correcoes-peixes-coelhos.mjs
+// Writes the corrected cells into engine/peixes.json, coelhos.json, avestruz.json and exoticas.json and keeps the workbook's own values in their `workbook` key,
 // [cell of Ingredientes, value], which the tests put back to compare the saved case with Excel. Running it again changes nothing.
 import fs from 'node:fs';
 
@@ -29,3 +29,13 @@ correct('coelhos', (I, set) => {
   // becomes 0.21 + 0.29, the cystine of the alfalfa meal in the fish workbook (NRC).
   set('AO219', 420); set('Q219', 0.5);
 });
+
+// Pure amino acids whose total stands one column to the left, as in the rabbits: phenylalanine + tyrosine, histidine, isoleucine, leucine, valine.
+const aminoAcids = (I, set, rows) => [['AK', 'AM'], ['AJ', 'AK'], ['AH', 'AI'], ['AI', 'AJ'], ['AG', 'AH']].forEach(([from, to], k) => { const v = I[from + rows[k]][0]; set(to + rows[k], v); set(from + rows[k], null); });
+
+correct('avestruz', (I, set) => {
+  aminoAcids(I, set, [200, 201, 202, 203, 209]);
+  set('CE220', 100000); // vitamin B12 10%, mg/kg: the workbook has 100,000,000, more than the product itself
+});
+
+correct('exoticas', (I, set) => aminoAcids(I, set, [184, 185, 186, 187, 193]));

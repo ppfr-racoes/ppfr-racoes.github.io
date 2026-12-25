@@ -91,7 +91,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .pick-note { font: 600 14px/1.35 var(--font); max-width: 34ch; opacity: .88; }
 .pick-go { align-self: flex-start; display: inline-flex; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--c); font: 800 14px/1 var(--font); letter-spacing: .03em; text-transform: uppercase; }
 .pick-go span { transition: transform .3s var(--ease); } a.pick-card:hover .pick-go span, a.pick-go:hover span { transform: translateX(3px); }
-.pick-progs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pick-progs { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick-card.tag--blue { --c: #4A94F2; --i: var(--ink); } .pick-card.tag--purple { --c: #A98DEB; --i: var(--ink); } /* lighter than the result tag, so black lettering reads well */
 a.pick-go { text-decoration: none; text-transform: none; letter-spacing: .01em; font-size: 15px; transition: background-color .15s var(--ease); }
 a.pick-go:hover { background: #000; }
@@ -367,7 +367,7 @@ table.data { font-size: 14px; }
   .bar { flex-wrap: wrap; gap: 10px 16px; padding-top: 10px; padding-bottom: 10px; position: static; }
   .bar-end { margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
   .species { flex: 1 1 100%; } /* the programs drop to their own line instead of running off the screen */
-  .sp-animals { flex-wrap: wrap; }
+  .sp-animals, .sp-progs { flex-wrap: wrap; } .sp-progs { row-gap: 0; }
   .go { position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(238,240,236,.94); border-top: 1px solid var(--rule); }
   .data thead th { top: 0; }
   .tag { width: min(320px, 82vw); }

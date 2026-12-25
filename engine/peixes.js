@@ -1,7 +1,7 @@
-// PPFR Peixes (v2.0, March 2011) and PPFR Coelhos (v2.0, April 2013): each workbook's own formulas (via xl.js) + its saved Solver
+// PPFR Peixes (v2.0, March 2011), PPFR Coelhos (v2.0, April 2013), PPFR Avestruz and PPFR Aves (v2.0, August 2010): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225f';
+import { PPFR } from './ppfr.js?v=20261225g';
 
 const F = 'Formular';
 
@@ -65,4 +65,15 @@ export class Coelhos extends Peixes {
   get slots() { return 24; }
   get reqRows() { return [3, 105]; } // Macro1..Macro4
   constructor(...a) { super(...a); this.book.set(F, 'I1', '=K1'); } // the cost of 100 kg stands in J1 here; the site reads I1
+}
+
+export class Avestruz extends Peixes {
+  // 40 rows for ingredients, but the cost, the drop-downs and the limits cover the first 30 only.
+  get slots() { return 30; }
+  get reqRows() { return [3, 102]; } // Macro1..Macro4
+  constructor(...a) { super(...a); this.book.set(F, 'I1', '=K1'); } // as in Coelhos
+}
+
+export class Exoticas extends Peixes { // PPFR Aves: 25 rows, like the fish
+  get reqRows() { return [2, 90]; } // Macro1..Macro33
 }

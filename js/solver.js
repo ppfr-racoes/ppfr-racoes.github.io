@@ -3,7 +3,7 @@ const waiting = new Map();
 let worker, seq = 0;
 export function startSolver() {
   // index.html already started it, to save time; a worker that failed there is started again here
-  worker = window.ppfrWorker ?? new Worker(new URL('./solver-worker.js?v=20261225f', import.meta.url), { type: 'module' });
+  worker = window.ppfrWorker ?? new Worker(new URL('./solver-worker.js?v=20261225g', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     const w = waiting.get(data.id);
     if (!w) return;

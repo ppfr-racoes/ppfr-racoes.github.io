@@ -1,28 +1,29 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
-// PPFR Peixes and PPFR Coelhos.
+// PPFR Peixes, PPFR Coelhos, PPFR Avestruz and PPFR Aves.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225f';
-import { Frango } from '../engine/frango.js?v=20261225f';
-import { Lucro } from '../engine/lucro.js?v=20261225f';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225f';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225f';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225f';
-import { feedName, BANNED } from './names-leite.js?v=20261225f';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225f';
-import * as BEEF from './names-corte.js?v=20261225f';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225f';
-import * as PET from './names-pet.js?v=20261225f';
-import { Equinos, split } from '../engine/equinos.js?v=20261225f';
-import * as HORSE from './names-equinos.js?v=20261225f';
-import { Peixes, Coelhos } from '../engine/peixes.js?v=20261225f';
-import * as FISH from './names-peixes.js?v=20261225f';
-import * as RABBIT from './names-coelhos.js?v=20261225f';
-import { colNum, colStr } from '../engine/xl.js?v=20261225f';
-import * as SW from './sets.js?v=20261225f';
-import * as SHEET_SW from './sheet.js?v=20261225f';
-import * as SHEET_FR from './sheet-frango.js?v=20261225f';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225f';
+import { PPFR } from '../engine/ppfr.js?v=20261225g';
+import { Frango } from '../engine/frango.js?v=20261225g';
+import { Lucro } from '../engine/lucro.js?v=20261225g';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225g';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225g';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225g';
+import { feedName, BANNED } from './names-leite.js?v=20261225g';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225g';
+import * as BEEF from './names-corte.js?v=20261225g';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225g';
+import * as PET from './names-pet.js?v=20261225g';
+import { Equinos, split } from '../engine/equinos.js?v=20261225g';
+import * as HORSE from './names-equinos.js?v=20261225g';
+import { Peixes, Coelhos, Avestruz, Exoticas } from '../engine/peixes.js?v=20261225g';
+import * as FISH from './names-peixes.js?v=20261225g';
+import * as RABBIT from './names-coelhos.js?v=20261225g';
+import * as BIRD from './names-aves.js?v=20261225g';
+import { colNum, colStr } from '../engine/xl.js?v=20261225g';
+import * as SW from './sets.js?v=20261225g';
+import * as SHEET_SW from './sheet.js?v=20261225g';
+import * as SHEET_FR from './sheet-frango.js?v=20261225g';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225g';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -752,5 +753,54 @@ const coelhos = {
   chartRows: Array(6).fill([5, 77]),
 };
 
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos };
+// ---------- ostrich and exotic birds (PPFR Avestruz and PPFR Aves) ----------
+// top: the last nutrient row; off: Ingredientes row less the drop-down index; chart: Formular row less the Gráficos row.
+const bird = ({ id, top, off, chart, extras, ...own }) => ({
+  ...peixes, id, book: `engine/${id}.json`, store: `ppfr-${id}-v1`, saved: `ppfr-${id}-saved`,
+  setNote(col, L, get, lang) { // what the table does not ask for: the formula has no minimum of it
+    const asks = [11, 12, 15, ...listTo(13, 28), 60, 61, 62, 63, 64, 65, 67, ...listTo(13, 74)]; // available P, K, linoleic acid, total amino acids, minerals, vitamins
+    const none = asks.filter((fr) => !num(get('Nutrientes', col + (fr - 2)))).map((fr) => BIRD.NUTRIENTS[lang][fr - 8].replace(/^Total | total$/, '').toLowerCase().replace(/(?<=^vitamina? ).*/, (v) => v.toUpperCase()));
+    return [none.length && L.noteNone.replace('{x}', none.join(', ')), own.noteFor?.(col, L)].filter(Boolean).join(' ');
+  },
+  isFeed: (i) => i > 1 && !BIRD.LEFT_OUT[id].has(i),
+  lib: (get) => listTo(own.free[0] - 2, 2).filter((i) => !BIRD.LEFT_OUT[id].has(i) && trim(get('Ingredientes', 'B' + (off + i)))),
+  ingName: (get, index, lang) => BIRD.feedName(id, index, lang) ?? trim(get('Ingredientes', 'B' + (off + index))),
+  libMax: (get, index) => get('Ingredientes', 'E' + (off + index)) ?? 100,
+  gaps(get, index, col, L) { // energy (G) and total lysine (AA) the workbook does not give: they count as zero
+    if (index < 3 || index > 81) return [];
+    const v = (c) => num(get('Ingredientes', c + (off + index)));
+    return [!v('G') && L.gapEnergy, v('H') > 3 && !v('AA') && L.gapAmino].filter(Boolean);
+  },
+  rowOf: (index) => off + index,
+  nutName: (get, fr, lang) => BIRD.NUTRIENTS[lang][fr - 8],
+  shown(get, fr) { // the workbook's row adds up K + Cl; the ratio itself
+    if (fr !== 73) return undefined;
+    const Na = num(get('Formular', 'J72'));
+    return [num(get('Formular', 'I73')), Na > 1e-9 ? num(get('Formular', 'J71')) / Na : '—', 0];
+  },
+  chartOff: chart, chartRows: Array(6).fill([8 - chart, top - chart]),
+  chartLists: [[8, 9, ...listTo(6, 41), ...listTo(9, 48), 58, 59], listTo(25, 16), [...listTo(5, 10), 57, ...listTo(8, 60)], listTo(6, 68), listTo(13, 74), [15, 47, ...listTo(top - 86, 87)]].map((l) => l.map((fr) => fr - chart)),
+  ...own,
+});
+const OS_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }];
+const avestruz = bird({
+  id: 'avestruz', hash: 'av', Engine: Avestruz, top: 97, off: 49, chart: 3,
+  GROUPS: OS_GROUPS, DEFAULT_SET: 'I', // the saved workbook: finishing and maintenance
+  groupOf: () => OS_GROUPS[0], familyOf: (col) => ({ G: 'start', H: 'grow', I: 'finish', J: 'breed' })[col],
+  famTag: { start: 'yellow', grow: 'green', finish: 'orange', breed: 'pink' }, source: (get, col, L) => L.sources.all,
+  unitCol: 'E', maxIngs: 30, free: [183, 251], nutSlots: listTo(7, 98), nutRows: [8, 104],
+  noMax: (get, fr) => fr !== 44, // fat, 10%; the other maximums are placeholders
+});
+const EX_GROUPS = Object.entries({ peru: 'G H J K L M O P Q R T U', japonesa: 'W X', bobwhite: 'Z AA AB', marreco: 'AD AE AF', pato: 'AH AI AJ', angola: 'AL AM AN', ganso: 'AP AQ AR', faisao: 'AT AU AV AW' }).map(([id, c]) => ({ id, cols: c.split(' ') }));
+const exGroupOf = (col) => EX_GROUPS.find((g) => g.cols.includes(col));
+const exoticas = bird({
+  id: 'exoticas', hash: 'ex', Engine: Exoticas, top: 92, off: 34, chart: 4,
+  GROUPS: EX_GROUPS, DEFAULT_SET: 'G', // the saved workbook: turkeys, 0 to 4 weeks
+  groupOf: exGroupOf, familyOf: (col) => exGroupOf(col).id, setLabel: (col, get, L) => `${L.g[exGroupOf(col).id]}, ${L.sets[col]}`,
+  famTag: { peru: 'pink', japonesa: 'yellow', bobwhite: 'orange', marreco: 'teal', pato: 'blue', angola: 'purple', ganso: 'green', faisao: 'orange' },
+  source: (get, col, L) => L.sources[exGroupOf(col).id === 'angola' ? 'own' : 'nrc'],
+  noteFor: (col, L) => (exGroupOf(col).id === 'angola' ? L.noteCholine : ''),
+  unitCol: 'F', maxIngs: 25, free: [163, 317], nutSlots: listTo(5, 93), nutRows: [8, 97], // this workbook has no spare nutrient: five rows added below its last one, as for beef
+});
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas };
 export { okNum, okCalc, okProfit };
