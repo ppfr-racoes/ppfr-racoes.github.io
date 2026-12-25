@@ -1,7 +1,7 @@
 // PPFR Peixes (v2.0, March 2011) and PPFR Coelhos (v2.0, April 2013): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225e';
+import { PPFR } from './ppfr.js?v=20261225f';
 
 const F = 'Formular';
 

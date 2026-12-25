@@ -2,27 +2,27 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes and PPFR Coelhos.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225e';
-import { Frango } from '../engine/frango.js?v=20261225e';
-import { Lucro } from '../engine/lucro.js?v=20261225e';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225e';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225e';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225e';
-import { feedName, BANNED } from './names-leite.js?v=20261225e';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225e';
-import * as BEEF from './names-corte.js?v=20261225e';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225e';
-import * as PET from './names-pet.js?v=20261225e';
-import { Equinos, split } from '../engine/equinos.js?v=20261225e';
-import * as HORSE from './names-equinos.js?v=20261225e';
-import { Peixes, Coelhos } from '../engine/peixes.js?v=20261225e';
-import * as FISH from './names-peixes.js?v=20261225e';
-import * as RABBIT from './names-coelhos.js?v=20261225e';
-import { colNum, colStr } from '../engine/xl.js?v=20261225e';
-import * as SW from './sets.js?v=20261225e';
-import * as SHEET_SW from './sheet.js?v=20261225e';
-import * as SHEET_FR from './sheet-frango.js?v=20261225e';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225e';
+import { PPFR } from '../engine/ppfr.js?v=20261225f';
+import { Frango } from '../engine/frango.js?v=20261225f';
+import { Lucro } from '../engine/lucro.js?v=20261225f';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225f';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225f';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225f';
+import { feedName, BANNED } from './names-leite.js?v=20261225f';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225f';
+import * as BEEF from './names-corte.js?v=20261225f';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225f';
+import * as PET from './names-pet.js?v=20261225f';
+import { Equinos, split } from '../engine/equinos.js?v=20261225f';
+import * as HORSE from './names-equinos.js?v=20261225f';
+import { Peixes, Coelhos } from '../engine/peixes.js?v=20261225f';
+import * as FISH from './names-peixes.js?v=20261225f';
+import * as RABBIT from './names-coelhos.js?v=20261225f';
+import { colNum, colStr } from '../engine/xl.js?v=20261225f';
+import * as SW from './sets.js?v=20261225f';
+import * as SHEET_SW from './sheet.js?v=20261225f';
+import * as SHEET_FR from './sheet-frango.js?v=20261225f';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225f';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -687,7 +687,7 @@ const equinos = {
 };
 // ---------- fish ----------
 // Amounts in % of the feed, like the broilers'. 14 tables: Tabelas Brasileiras (2010), NRC (2011) and the older NRC ones.
-const FI_GROUPS = [{ id: 'tb', cols: ['L', 'M', 'N'] }, { id: 'n11', cols: ['Q', 'P', 'R', 'S', 'O', 'T'] }, { id: 'n83', cols: ['G', 'J', 'K', 'H', 'I'] }];
+const FI_GROUPS = [{ id: 'tb', cols: ['L', 'M', 'N'] }, { id: 'n11', cols: ['Q', 'P', 'R', 'S', 'O', 'T'] }, { id: 'n93', cols: ['G', 'J', 'K', 'H', 'I'] }];
 const fiGroupOf = (col) => FI_GROUPS.find((g) => g.cols.includes(col));
 const FI_FAM = { L: 'tilapia', M: 'tilapia', N: 'tilapia', Q: 'tilapia', G: 'tilapia', P: 'carp', J: 'carp', R: 'catfish', K: 'catfish', S: 'trout', H: 'trout', O: 'salmon', I: 'salmon', T: 'salmon' };
 const listTo = (n, a = 0) => Array.from({ length: n }, (_, i) => a + i);

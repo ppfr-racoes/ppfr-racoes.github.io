@@ -1,10 +1,10 @@
 // Rabbit feed names by library index (Ingredientes row 51 + index): 2..160 from the Tabelas Brasileiras (Rostagno et al., 2005) and the
 // author's own premixes, 163..186 roughages and by-products.
 
-// Not offered. The workbook has "?" as the digestible energy of 58 feeds, which spoils its own sums; and nine rows hold values that cannot be right:
-// 151..154 and 160, pure amino acids whose content stands one column off (isoleucine under valine, and so on); 155 and 156, lysine HCl and
+// Not offered. The workbook has "?" as the digestible energy of 58 feeds, which spoils its own sums; and four rows hold values that cannot be right:
+// 155 and 156, lysine HCl and
 // lysine sulfate given as 99.8% and 99.6% lysine (index 136 has the right one); 178, cassava tops with 13,377 kcal/kg; 135, copper sulfate with no copper.
-export const LEFT_OUT = new Set([151, 152, 153, 154, 155, 156, 160, 178, 135]);
+export const LEFT_OUT = new Set([155, 156, 178, 135]);
 
 // index | Portuguese | English | Spanish
 const NAMES = Object.fromEntries(`
@@ -94,9 +94,14 @@ const NAMES = Object.fromEntries(`
 146|DL-Metionina 98%|DL-Methionine, 98%|DL-Metionina 98%
 147|L-Triptofano 98,5%|L-Tryptophan, 98.5%|L-Triptófano 98,5%
 150|L-Arginina|L-Arginine|L-Arginina
+151|L-Fenilalanina|L-Phenylalanine|L-Fenilalanina
+152|L-Histidina|L-Histidine|L-Histidina
+153|L-Isoleucina|L-Isoleucine|L-Isoleucina
+154|L-Leucina|L-Leucine|L-Leucina
 157|DL-Metionina 99,2%|DL-Methionine, 99.2%|DL-Metionina 99,2%
 158|L-Treonina|L-Threonine|L-Treonina
 159|L-Triptofano 99,3%|L-Tryptophan, 99.3%|L-Triptófano 99,3%
+160|L-Valina|L-Valine|L-Valina
 163|Premix mineral, crescimento|Mineral premix, growth|Premezcla mineral, crecimiento
 164|Premix mineral, manutenção|Mineral premix, maintenance|Premezcla mineral, mantenimiento
 165|Premix mineral, gestação|Mineral premix, gestation|Premezcla mineral, gestación

@@ -12,7 +12,7 @@
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 225 tables, the forage share, names, costs, added items.
 // Horses, the NRC's 2007 tables: 23. every printed figure, the misprints corrected, the calculated minerals and vitamins against other sources.
-// Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, all tables, names, missing data, costs, added items.
+// Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, the corrections, all tables, names, missing data, costs, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -644,16 +644,18 @@ if (part(20)) { // horses
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report('horses: all 225 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
 }
-for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 136], [25, 'coelhos', 5, 28, 107, 4, 111]]) if (part(no)) { // fish, rabbits: % of a complete feed
-  const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), wb = new Book(qj), get = (s, a) => wb.get(s, a), bad = [], b = []; let n = 0;
-  for (const [s, cells] of Object.entries(qj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 136], [25, 'coelhos', 5, 28, 107, 4, 116]]) if (part(no)) { // fish, rabbits: % of a complete feed
+  const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
+  const asIs = structuredClone(qj); for (const [a, v] of qj.workbook) if (v == null) delete asIs.sheets.Ingredientes[a]; else asIs.sheets.Ingredientes[a] = [v]; // the workbook, before tools/correcoes-peixes-coelhos.mjs
+  const wb = new Book(asIs), get = (s, a) => wb.get(s, a), fixedBook = new Book(qj), fixed = (c, i) => fixedBook.get('Ingredientes', c + S.rowOf(i));
+  for (const [s, cells] of Object.entries(asIs.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
     if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
     n++; const v = get(s, a); if (!same(v, cached) && !(s === 'Ficha de Mistura' && a === 'E22' && Math.abs(v - 1000) < 1e-9)) bad.push(`${s}!${a} ${JSON.stringify(v)} vs ${JSON.stringify(cached)}`); // (E22: 1 kg less 1e-15, shown in grams)
   }
   report(`${id}: formulas`, !bad.length, `${n} formulas, ${bad.length} mismatches${bad.length ? '; ' + bad.slice(0, 5).join(' | ') : ''}`);
   const ings = [], sets = S.GROUPS.flatMap((g) => g.cols), lib = S.lib(get);
   for (let r = E1; r <= EN; r++) { const i = get('Ingredientes', 'B' + r); if (S.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
-  const base = { species: id, set: S.DEFAULT_SET, calc: {}, ingredients: ings, ...S.defaults(get), batch: get('Ficha de Mistura', S.batchCell ?? 'D5') }, now = run(qj, highs, base);
+  const base = { species: id, set: S.DEFAULT_SET, calc: {}, ingredients: ings, ...S.defaults(get), batch: get('Ficha de Mistura', S.batchCell ?? 'D5') }, now = run(asIs, highs, base), site = run(qj, highs, base);
   const diff = Math.max(...ings.map((x, i) => Math.abs(now.s.E[i] - (get(F, 'E' + (8 + i)) || 0))));
   report(`${id}: saved Solver case`, !now.s.check.length && Math.abs(now.s.cost / get(F, 'K1') - 1) < 1e-9 && diff < 1e-6 && costOf(now, base) === now.s.cost, `cost ${now.s.cost} vs Excel ${get(F, 'K1')}, max amount diff ${diff.toExponential(1)}%`);
   if (sets.length !== nTables || new Set(sets).size !== nTables) b.push(`tables ${sets.length}`);
@@ -693,27 +695,38 @@ for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 1
   for (let fr = 8; fr <= top; fr++) { const h = String(get(F, 'H' + fr)).trim(), q = S.nutName(get, fr, own); if (!odd.test(h) && fold(q).slice(0, 4) !== fold(h).slice(0, 4)) b.push(`nutrient ${fr}: ${q} / ${h}`); }
   if (S.chartLists.flat().map((x) => x + S.chartOff).sort((x, y) => x - y).join() !== Array.from({ length: top - 7 }, (_, i) => 8 + i).join()) b.push('chart rows');
   for (const gr of S.chartLists.flat()) if (qj.sheets['Gráficos']['Q' + gr]?.[0] !== `=Formular!J${gr + S.chartOff}`) b.push(`chart row ${gr}`);
+  // the corrections: every one is in place, and no value of the same kind is left
+  if (site.s.status !== 'Optimal' || site.s.check.length || qj.workbook.length !== (id === 'peixes' ? 29 : 17) || qj.workbook.some(([a, v]) => (qj.sheets.Ingredientes[a]?.[0] ?? null) === v)) b.push('corrections');
+  if (id === 'peixes') {
+    if (lib.some((i) => fixed('AT', i) > 0 && fixed('AT', i) < 50) || fixed('AT', 53) !== 2609 || fixed('AT', 29) !== 3370 || fixed('AT', 18) !== 600) b.push('choline');
+    if ([['O', 8.4], ['P', 0.6], ['Q', 10.4]].some(([c, x]) => fixed(c, 31) !== x) || lib.some((i) => /fish ?meal/i.test(fixed('B', i)) && !(fixed('P', i) < 1.5))) b.push('herring meal');
+  } else {
+    if ([4, 10, 17, 27, 66].some((i) => Math.abs(fixed('G', i) / (get('Ingredientes', 'G' + (51 + i)) * fixed('AB', i) / 100) - 1) > 1e-5) || Math.abs(8729 * fixed('AB', 53) / 100 - fixed('G', 53)) > 0.01) b.push('energy per kg of feed');
+    const AA = { 150: 'T', 151: 'Z', 152: 'Y', 153: 'W', 154: 'X', 158: 'S', 159: 'R', 160: 'V' }; // Ingredientes: the column of each pure amino acid (phenylalanine also in AA, with tyrosine)
+    for (const [i, c] of Object.entries(AA)) for (let k = 15; k <= 27; k++) { const x = colStr(k), want = x === c || (i === '151' && x === 'AA'); if (want !== fixed(x, +i) > 90) b.push(`amino acid ${i} ${x}`); }
+    if (lib.some((i) => fixed('Q', i) > 0 && fixed('P', i) > 0 && fixed('Q', i) > 4 * fixed('P', i)) || fixed('AO', 168) !== 420 || fixed('Q', 168) !== 0.5) b.push('alfalfa hay');
+  }
   if (id === 'peixes') { // what the workbook does not give for a feed
     const T = tr('pt', id), g = (i, c) => S.gaps(get, i, c, T).length;
     if (g(3, 'N') || g(123, 'N') || g(53, 'N') !== 1 || g(53, 'K') || g(123, 'K') !== 1 || g(38, 'N') !== 2 || g(5, 'S') || g(6, 'N') !== 1 || g(141, 'S') || g(7, 'S')) b.push(`missing data ${[[3, 'N'], [123, 'N'], [53, 'N'], [53, 'K'], [123, 'K'], [38, 'N'], [5, 'S'], [6, 'N'], [141, 'S'], [7, 'S']].map(([i, c]) => g(i, c))}`);
     const r = run(qj, highs, { ...base, set: 'S' }).p, x = S.shown((s, a) => r.book.get(s, a), 77); if (Math.abs(x[1] - r.num(F, 'J76') / r.num(F, 'J75')) > 1e-12) b.push('n-3:n-6');
     if (sets.filter((c) => S.setNote(c, T)).some((c) => ![66, 67, 76].some((fr) => num0(N[c + (fr - 2)])))) b.push('fatty acid note');
-  } else { // no feed without energy, none of the nine rows with wrong values, and none richer than its own gross energy
+  } else { // no feed without energy, none of the four rows with wrong values, and none richer than its own gross energy
     if (lib.some((i) => typeof get('Ingredientes', 'G' + (51 + i)) === 'string' && get('Ingredientes', 'G' + (51 + i)) === '?')) b.push('feeds without energy');
-    if (lib.some((i) => num0([get('Ingredientes', 'G' + (51 + i))]) > 9400) || [135, 151, 152, 153, 154, 155, 156, 160, 178].some((i) => lib.includes(i))) b.push('left out');
+    if (lib.some((i) => num0([fixed('G', i)]) > 9400 || (fixed('AL', i) > 0 && num0([fixed('G', i)]) > fixed('AL', i))) || [135, 155, 156, 178].some((i) => lib.includes(i))) b.push('left out');
   }
   // What users add
-  const cols = MINE.compCols(qj, S), big = now.s.E.indexOf(Math.max(...now.s.E)), src = S.rowOf(ings[big].index), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + src)]).filter(([, y]) => typeof y === 'number' && y !== 0));
+  const cols = MINE.compCols(qj, S), big = site.s.E.indexOf(Math.max(...site.s.E)), src = S.rowOf(ings[big].index), v = Object.fromEntries(cols.map(({ col }) => [col, fixedBook.get('Ingredientes', col + src)]).filter(([, y]) => typeof y === 'number' && y !== 0));
   const mineIt = { ings: [{ index: S.free[0], name: 'Teste', v }], nuts: [] }, twin = run(qj, highs, { ...base, custom: mineIt, ingredients: ings.map((x, i) => (i === big ? { ...x, index: S.free[0] } : x)) });
-  if (!MINE.check(mineIt, S, cols) || Math.abs(twin.s.cost - now.s.cost) > 1e-9) b.push(`copied feed ${cols.length} ${twin.s.cost}`);
+  if (!MINE.check(mineIt, S, cols) || Math.abs(twin.s.cost - site.s.cost) > 1e-9) b.push(`copied feed ${cols.length} ${twin.s.cost}`);
   for (const i of [S.free[0], S.free[1]]) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'F' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
   for (const fr of S.nutSlots) {
     const q = (min) => run(qj, highs, { ...base, custom: { ings: [], nuts: [{ fr, name: 'Teste', unit: 'mg', min, max: null, v: Object.fromEntries(ings.map((x) => [x.index, 1 + (x.index % 7)])) }] } }), have = q(null).p.num(F, 'J' + fr), r = q(have * 1.02);
-    if (r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / (have * 1.02) - 1) > 1e-6 || !(r.s.cost > now.s.cost) || r.p.book.get(F, 'L' + fr) !== 'mg') b.push(`new nutrient ${fr} ${r.s.status} ${r.p.num(F, 'J' + fr)}/${have * 1.02}`);
+    if (r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / (have * 1.02) - 1) > 1e-6 || !(r.s.cost > site.s.cost) || r.p.book.get(F, 'L' + fr) !== 'mg') b.push(`new nutrient ${fr} ${r.s.status} ${r.p.num(F, 'J' + fr)}/${have * 1.02}`);
   }
-  const c0 = costOf(now, base), tight = [...cons].filter((fr) => now.p.num(F, 'I' + fr) > 0 && Math.abs(now.p.num(F, 'J' + fr) / now.p.num(F, 'I' + fr) - 1) < 1e-7);
+  const c0 = costOf(site, base), tight = [...cons].filter((fr) => site.p.num(F, 'I' + fr) > 0 && Math.abs(site.p.num(F, 'J' + fr) / site.p.num(F, 'I' + fr) - 1) < 1e-7);
   if (tight.length < 3) b.push(`binding ${tight}`); for (const fr of tight) { const x = stricter(qj, highs, base, fr, 'min'); if (!(x > c0 - 1e-9)) b.push(`stricter ${fr} ${x} vs ${c0}`); }
-  { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3 && ings[k].max > 0), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
+  { const i = site.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3 && ings[k].max > 0), gen = enteringPrice(qj, highs, base, i, guessPrice(site.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} feeds, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 14).join(', ') : ''}`);
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
