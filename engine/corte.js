@@ -7,8 +7,8 @@
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261225c';
-import { useTable, nextCol } from './leite.js?v=20261225c';
+import { PPFR } from './ppfr.js?v=20261225d';
+import { useTable, nextCol } from './leite.js?v=20261225d';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);

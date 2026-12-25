@@ -10,7 +10,8 @@
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
 // Swine, the tables of Rostagno et al., 2024: 22. every figure of the book, the book's own sums, the misprints corrected, all 88 tables solved.
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
-// Horses (engine/equinos.json): 20. formulas, the saved case, all 135 tables, the forage share, names, costs, added items.
+// Horses (engine/equinos.json): 20. formulas, the saved case, all 225 tables, the forage share, names, costs, added items.
+// Horses, the NRC's 2007 tables: 23. every printed figure, the misprints corrected, the calculated minerals and vitamins against other sources.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -593,7 +594,7 @@ if (part(20)) { // horses
   let paste = 0; for (let r = 2; r <= 46; r++) for (const c of ['C', 'D']) if (!same(old.p.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
   const diff = Math.max(...ings.map((x, i) => Math.abs(old.s.E[i] - (get(F, 'E' + (8 + i)) || 0))));
   report('horses: saved Solver case', !paste && !old.s.check.length && Math.abs(old.s.cost / get(F, 'K1') - 1) < 1e-9 && diff < 1e-6 && Math.abs(share(now) - 0.6) < 1e-9 && now.s.cost < old.s.cost, `cost ${old.s.cost} vs Excel ${get(F, 'K1')}, max amount diff ${diff.toExponential(1)} kg, ${paste} table cells differ; with 60/40 exact ${now.s.cost}`);
-  if (sets.length !== 135 || new Set(sets).size !== 135) b.push(`tables ${sets.length}`);
+  if (sets.length !== 225 || new Set(sets).size !== 225) b.push(`tables ${sets.length}`);
   const lib = S.lib(get), how = {}, N = qj.sheets.Nutrientes; let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   if (ings.some((x) => !lib.includes(x.index)) || lib.some((i) => typeof get('Ingredientes', 'H' + (52 + i)) !== 'number' && i < 250 && i > 179)) b.push('library');
   for (let t = 0; t < 6; t++) for (const set of sets) {
@@ -607,7 +608,7 @@ if (part(20)) { // horses
     if (!t) { // the limits are the table's own cells, and the block's titles, weight and gain are where the labels look for them
       const { col, row } = split(set), mx = colStr(colNum(col) + 1), rows = Array.from({ length: 23 }, (_, k) => k);
       if (rows.some((k) => r.p.num(F, 'I' + (8 + k)) !== (N[col + (row + k)]?.[0] ?? 0) || r.p.num(F, 'K' + (8 + k)) !== (N[mx + (row + k)]?.[0] ?? 0))) b.push(`${w}: limits`);
-      if (!(r.p.num('Nutrientes', 'C4') >= 75) || !(r.p.num(F, 'I9') > 5) || !(r.p.num(F, 'K8') > 2) || !/Min|Mín/.test(N[col + (row - 1)]?.[0] ?? '')) b.push(`${w}: block`);
+      if (!(r.p.num('Nutrientes', 'C4') >= 65) || !(r.p.num(F, 'I9') > 5) || !(r.p.num(F, 'K8') > 2) || !/Min|Mín/.test(N[col + (row - 1)]?.[0] ?? '')) b.push(`${w}: block`);
       if (r.s.status !== 'Optimal') b.push(`${w}: ${r.s.status} as offered`);
     }
     if (r.s.check?.length) b.push(`${w}: ${r.s.check[0]}`);
@@ -616,13 +617,13 @@ if (part(20)) { // horses
   }
   // each category name against the workbook's own title, and the adult weight against the maintenance table
   const word = [/Manten/, /cobertura/, /gestantes com 9/, /gestantes com 10/, /gestantes com 11/, /lactantes até 3/, /mais de 3/, /Leve/, /Moderado/, /Intenso/, /Desmamando, 4/, /6 meses ?\/ ?Crescimento mod/i, /6 meses\/ Crescimento r/, /12 meses\/ Crescimento m/, /12 meses\/ Crescimento r/, /18 meses\/ sem/, /18 meses\/ Em/, /2 anos\/ sem/, /2 anos\/ em/], L = tr('pt', 'equinos');
-  for (const g of S.GROUPS) if (g.id !== 'ex') for (const [i, set] of g.cols.entries()) {
+  for (const g of S.GROUPS) if (!/^ex|n$/.test(g.id)) for (const [i, set] of g.cols.entries()) {
     const { col, row } = split(set), k = i + (g.id === 'w400' ? 1 : 0); if (!word[k].test(N[col + (row - 5)][0])) b.push(`title ${set}: ${N[col + (row - 5)][0]} vs ${L.cats[k]}`);
     if (k < 10 && 'w' + N[col + (row - 3)][0] !== g.id) b.push(`weight ${set}`);
   }
   for (const l of ['pt', 'en', 'es']) {
     const T = tr(l, 'equinos'), labels = S.GROUPS.flatMap((g) => g.cols.map((c) => `${T.g[g.id]} ${S.setLabel(c, null, T)}`)), names = lib.map((i) => S.ingName(get, i, l));
-    if (new Set(labels).size !== 135 || labels.some((x) => /undefined/.test(x))) b.push(`labels ${l}`);
+    if (new Set(labels).size !== 225 || labels.some((x) => /undefined/.test(x))) b.push(`labels ${l}`);
     if (names.some((x) => !x || /undefined/.test(x)) || new Set(names).size !== names.length) b.push(`names ${l}: ${names.filter((x, i) => names.indexOf(x) !== i)}`);
     if (sets.some((c) => !T.tagShort[S.familyOf(c)] || !S.famTag[S.familyOf(c)])) b.push(`tag ${l}`);
     if (S.nutName(get, 33, l) == null || Array.from({ length: 26 }, (_, i) => S.nutName(get, 8 + i, l)).some((x, i, a) => !x || a.indexOf(x) !== i)) b.push(`nutrients ${l}`);
@@ -639,7 +640,7 @@ if (part(20)) { // horses
   }
   const c0 = costOf(now, base); for (const fr of [9, 11, 12, 33]) { const x = stricter(qj, highs, base, fr, 'min'); if (!(x > c0)) b.push(`stricter ${fr} ${x} vs ${c0}`); }
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
-  report('horses: all 135 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
+  report('horses: all 225 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), rows = JSON.parse(read('./fixtures/br-corte-2023.json')), F = 'Formular', S = cj.sheets.BRCorte2023, bad = [];
@@ -700,5 +701,34 @@ if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagn
     const s = p.solve(); how[s.status] = (how[s.status] ?? 0) + 1; if (s.check?.length) viol++; if (s.status !== 'Optimal') (how.sets ??= []).push(set + '/' + energy);
   }
   report('swine: Rostagno et al., 2024 tables', k === 88 && cols.length === 88 && !bad.length && !viol && fixed === 2, `${n} figures, ${fixed} misprints corrected besides phosphorus, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 12).join(', ') : ''}`);
+}
+if (part(23)) { // the NRC's 2007 horse tables, written by tools/nrc-equinos-2007.mjs
+  const { split } = await import('../engine/equinos.js'), { tr } = await import('../js/i18n.js'), S = SPECIES.equinos, N = JSON.parse(read('../engine/equinos.json')).sheets.Nutrientes, bad = [];
+  const { tables, heavy500, checks500 } = JSON.parse(read('./fixtures/nrc-equinos-2007.json')), CAT = Object.keys(tables[500]); CAT.splice(9, 0, 'heavy');
+  const KEY = ['DM', 'DE', 'CP', 'Lys', 'Ca', 'P', 'Na', 'Cl', 'K', 'Mg', 'S', 'Co', 'Cu', 'I', 'Fe', 'Mn', 'Zn', 'Se', 'A', 'D', 'E', 'B1', 'B2'];
+  const need = (set) => { const { col, row } = split(set), mx = colStr(colNum(col) + 1), at = (c, r) => N[c + r]?.[0]; return { w: at(col, row - 3), g: at(col, row - 4), eats: at(mx, row), ...Object.fromEntries(KEY.map((k, i) => [k, at(col, row + i)])), max: KEY.map((_, i) => at(mx, row + i)) }; };
+  const T = Object.fromEntries([200, 400, 500, 600, 900].map((kg) => [kg, Object.fromEntries(S.GROUPS.find((g) => g.id === `w${kg}n`).cols.map((set, i) => [CAT[i], need(set)]))]));
+  let n = 0, fixed = 0;
+  for (const [kg, t] of Object.entries(tables)) for (const [cat, row] of Object.entries(t)) {
+    const v = T[kg][cat], b5 = T[500][cat];
+    ['w', 'g', 'DE', 'CP', 'Lys', 'Ca', 'P'].forEach((k, i) => {
+      if (v[k] === row[i]) n++; else fixed++;
+      const unit = { g: 0.01, DE: 0.1 }[k] ?? 1, r = kg / 500; // the figures of each adult weight are proportional to it, within the rounding of both (heavy breeds eat less energy in lactation)
+      if (Math.abs(v[k] - b5[k] * r) > 0.51 * unit * (1 + r) + 0.004 * v[k] && !(kg === '900' && /^lact/.test(cat) && k === 'DE') && !(kg === '200' && cat === 'pregnant11' && k === 'Lys')) // 16, 15.3 in proportion
+        bad.push(`${kg} ${cat} ${k} ${v[k]} vs ${b5[k]} at 500 kg`);
+    });
+    if (kg >= 500 && Math.abs(v.A / 1000 - row[7]) > 0.85) bad.push(`${kg} ${cat} vitamin A ${v.A} vs ${row[7]}`); // the appendices for 200 and 400 kg do not follow the factors of the three others
+  }
+  if (heavy500.row.slice(2, 7).some((x, i) => Math.abs(T[500].heavy[KEY[i + 1]] - x) > 0.11)) bad.push('heavy work');
+  for (const [src, t] of Object.entries(checks500)) for (const [cat, want] of Object.entries(t)) for (const [k, x] of Object.entries(want)) { n++; if (Math.abs(T[500][cat][k] / x - 1) > 0.075 && Math.abs(T[500][cat][k] - x) > (src === 'Oklahoma' && k === 'Zn' ? 50 : 0)) bad.push(`${src} ${cat} ${k}: ${T[500][cat][k]}, printed ${x}`); }
+  // the three complete examples of the workbook, per kg of adult weight (1 and 2) and of present weight (3)
+  const ex = [need('H7'), need('J7'), need('L7')], per = (v, k, w) => v[k] / w;
+  for (const k of KEY.slice(1)) if (Math.abs(T[500].maintenance[k] / ex[0][k] - 1) > 0.05) bad.push(`example 1 ${k} ${T[500].maintenance[k]} vs ${ex[0][k]}`);
+  for (const k of ['Cl', 'K', 'Mg', 'A', 'D', 'B1', 'B2']) if (Math.abs(T[600].pregnant9[k] / ex[1][k] - 1) > 0.01) bad.push(`example 2 ${k} ${T[600].pregnant9[k]} vs ${ex[1][k]}`);
+  for (const k of ['Mg', 'Cu', 'A', 'E', 'B1', 'B2']) if (Math.abs(per(T[500].train18, k, 387) / per(ex[2], k, 312.1) - 1) > 0.01) bad.push(`example 3 ${k}`);
+  // more work, more of everything; every minimum under its maximum
+  for (const t of Object.values(T)) { for (const k of KEY.slice(1)) for (const [a, c] of [['light', 'moderate'], ['moderate', 'heavy'], ['heavy', 'veryHeavy'], ['maintenance', 'light'], ['grow18', 'train18'], ['grow24', 'train24']]) if (t[a][k] > t[c][k]) bad.push(`${k}: ${a} ${t[a][k]} above ${c} ${t[c][k]}`); for (const [c, v] of Object.entries(t)) if (KEY.some((k, i) => !(v[k] >= 0) || !(v[k] * 1.3 < v.max[i]))) bad.push(`${c} maximum`); }
+  for (const l of ['pt', 'en', 'es']) { const L = tr(l, 'equinos'); if (L.cats07.length !== 18 || S.GROUPS.filter((g) => /n$/.test(g.id)).some((g) => !/\(2007\)/.test(L.g[g.id]) || g.cols.some((c) => !S.setNote(c, L).startsWith(L.note07) || !S.notInExcel(c) || S.source(null, c) !== 'NRC, 2007'))) bad.push('texts ' + l); if (Object.keys(L.approx07).some((k) => !S.GROUPS.some((g) => g.cols.some((c) => S.setNote(c, L).endsWith(L.approx07[k]))))) bad.push('notes ' + l); }
+  report("horses: the NRC's 2007 tables", !bad.length && fixed === 7, `${n} figures, ${fixed} misprints corrected${bad.length ? '; ' + bad.slice(0, 40).join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

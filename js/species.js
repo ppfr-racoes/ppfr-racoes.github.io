@@ -1,24 +1,24 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat and PPFR Equinos.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225c';
-import { Frango } from '../engine/frango.js?v=20261225c';
-import { Lucro } from '../engine/lucro.js?v=20261225c';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225c';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225c';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225c';
-import { feedName, BANNED } from './names-leite.js?v=20261225c';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225c';
-import * as BEEF from './names-corte.js?v=20261225c';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225c';
-import * as PET from './names-pet.js?v=20261225c';
-import { Equinos, split } from '../engine/equinos.js?v=20261225c';
-import * as HORSE from './names-equinos.js?v=20261225c';
-import { colNum, colStr } from '../engine/xl.js?v=20261225c';
-import * as SW from './sets.js?v=20261225c';
-import * as SHEET_SW from './sheet.js?v=20261225c';
-import * as SHEET_FR from './sheet-frango.js?v=20261225c';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225c';
+import { PPFR } from '../engine/ppfr.js?v=20261225d';
+import { Frango } from '../engine/frango.js?v=20261225d';
+import { Lucro } from '../engine/lucro.js?v=20261225d';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225d';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225d';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225d';
+import { feedName, BANNED } from './names-leite.js?v=20261225d';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225d';
+import * as BEEF from './names-corte.js?v=20261225d';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225d';
+import * as PET from './names-pet.js?v=20261225d';
+import { Equinos, split } from '../engine/equinos.js?v=20261225d';
+import * as HORSE from './names-equinos.js?v=20261225d';
+import { colNum, colStr } from '../engine/xl.js?v=20261225d';
+import * as SW from './sets.js?v=20261225d';
+import * as SHEET_SW from './sheet.js?v=20261225d';
+import * as SHEET_FR from './sheet-frango.js?v=20261225d';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225d';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -609,10 +609,12 @@ const gatos = pet({ id: 'gatos', hash: 'ga', Engine: Gato, GROUPS: CAT_GROUPS, C
 // ---------- horses ----------
 // A table is named by its first minimum in Nutrientes: H7, J7 and L7 are the three complete examples (NRC, 2007). The others, further down
 // the sheet and without a button, are the NRC's 1989 tables (maintenance energy 1.4 + 0.03 × weight), one block per adult weight.
+// From column IM on, the NRC's 2007 tables, 18 per adult weight, which are not in the workbook (tools/nrc-equinos-2007.mjs).
 const EQ_BLOCKS = [[200, 'T', 'BD', 93], [400, 'T', 'BB', 58], [500, 'BD', 'CN', 58], [600, 'CP', 'DZ', 58], [700, 'EB', 'FL', 58], [800, 'FN', 'GX', 58], [900, 'GZ', 'IJ', 58]];
-const EQ_GROUPS = [{ id: 'ex', cols: ['H7', 'J7', 'L7'] }, ...EQ_BLOCKS.map(([kg, a, b, row]) => ({ id: 'w' + kg, cols: span(a, b).filter((_, i) => i % 2 === 0).map((c) => c + row) }))];
-const eqGroupOf = (set) => EQ_GROUPS.find((g) => g.cols.includes(set));
-const eqCat = (set) => { const { id, cols } = eqGroupOf(set); return cols.indexOf(set) + (id === 'w400' ? 1 : 0); }; // 0..18 (L.cats); the 400 kg block has no maintenance table
+const EQ_07 = [200, 400, 500, 600, 900].map((kg, i) => ({ id: `w${kg}n`, cols: Array.from({ length: 18 }, (_, k) => colStr(colNum('IM') + 36 * i + 2 * k) + 58) }));
+const EQ_GROUPS = [{ id: 'ex', cols: ['H7', 'J7', 'L7'] }, ...EQ_07, ...EQ_BLOCKS.map(([kg, a, b, row]) => ({ id: 'w' + kg, cols: span(a, b).filter((_, i) => i % 2 === 0).map((c) => c + row) }))];
+const eqGroupOf = (set) => EQ_GROUPS.find((g) => g.cols.includes(set)), eq07 = (set) => EQ_07.some((g) => g.cols.includes(set));
+const eqCat = (set) => { const { id, cols } = eqGroupOf(set); return cols.indexOf(set) + (id === 'w400' ? 1 : 0); }; // 0..18 (L.cats) or 0..17 (L.cats07); the 400 kg block has no maintenance table
 const EQ_EX_FAM = ['adult', 'mare', 'grow'];
 const EQ_SHARE = { sheet: 'Nutrientes', fields: [{ id: 'fShare', cell: 'A200', min: 1, max: 99, unit: '%' }] }; // the sheet's spinner
 const EQ_NUT = { // Formular rows 8..33: the workbook mixes Portuguese and English
@@ -626,16 +628,20 @@ const equinos = {
   GROUPS: EQ_GROUPS, CALCS: Object.fromEntries(EQ_GROUPS.flatMap((g) => g.cols).map((set) => [set, EQ_SHARE])), keepCalc: true,
   DEFAULT_SET: 'L7', // the saved workbook: example 3
   groupOf: eqGroupOf, isDaily: () => true,
-  familyOf(set) { const k = eqCat(set); return eqGroupOf(set).id === 'ex' ? EQ_EX_FAM[k] : k < 2 ? 'adult' : k < 7 ? 'mare' : k < 10 ? 'work' : 'grow'; },
+  familyOf(set) { const k = eqCat(set); return eqGroupOf(set).id === 'ex' ? EQ_EX_FAM[k] : k < 2 ? 'adult' : k < 7 ? 'mare' : k < (eq07(set) ? 11 : 10) ? 'work' : 'grow'; },
   setLabel(set, get, L, locale) { // growing horses: with their present weight, which stands three rows above the table
     const k = eqCat(set), { col, row } = split(set);
-    return eqGroupOf(set).id === 'ex' ? L.examples[k] : L.cats[k] + (k > 9 && get ? ` · ${num(get(col + (row - 3))).toLocaleString(locale)} kg` : '');
+    return eqGroupOf(set).id === 'ex' ? L.examples[k] : (eq07(set) ? L.cats07 : L.cats)[k] + (k > (eq07(set) ? 10 : 9) && get ? ` · ${num(get(col + (row - 3))).toLocaleString(locale)} kg` : '');
   },
   groupInLabel: (set) => eqGroupOf(set).id !== 'ex',
   savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C4')), 0)} kg`,
   famTag: { adult: 'orange', mare: 'pink', work: 'blue', grow: 'green' },
-  source: (get, set) => (eqGroupOf(set).id === 'ex' ? 'NRC, 2007' : 'NRC, 1989'),
-  setNote: (set, L) => (eqGroupOf(set).id === 'ex' ? '' : L.fewMinerals),
+  source: (get, set) => (eqGroupOf(set).id === 'ex' || eq07(set) ? 'NRC, 2007' : 'NRC, 1989'),
+  notInExcel: eq07,
+  setNote(set, L) { // what the reprint of the 2007 tables does not give, and where the figure is an approximation
+    const k = eqCat(set);
+    return eq07(set) ? L.note07 + (L.approx07[k === 1 ? 'stallion' : k > 1 && k < 5 ? 'pregnant' : k === 6 ? 'late' : k === 9 && eqGroupOf(set).id !== 'w500n' ? 'heavy' : ''] ?? '') : eqGroupOf(set).id === 'ex' ? '' : L.fewMinerals;
+  },
   unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 39, batchCell: 'E5',
   isFeed: (i) => i > 2 && !HORSE.LEFT_OUT.has(i),
   lib(get) { // drop-down $B$53:$B$622 (index 1 = row 53): the named rows
