@@ -15,6 +15,7 @@
 // Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, the corrections, all tables, names, missing data, costs, added items.
 // Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 37 tables, names, notes, costs, added items.
 // Mineral and vitamin supplements (engine/mineral.json, vitaminico.json): 27. Formulas, the saved cases, every table and inclusion, the user's own levels, names, added items.
+// The Z-score feeds of tools/zscore.mjs, every animal: 29. the table's mean at 50%, the broiler workbook's own shift at other probabilities, solving, links.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -27,7 +28,7 @@ import { CALCS } from '../js/sets.js';
 import * as SW2 from '../js/sets.js';
 import { Frango } from '../engine/frango.js';
 import { Poedeiras } from '../engine/poedeiras.js';
-import { SPECIES } from '../js/species.js';
+import { SPECIES, Z_FEEDS } from '../js/species.js';
 import * as MINE from '../js/mine.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url));
@@ -39,6 +40,8 @@ const same = (a, b) => {
   if (typeof b === 'boolean') return a === b;
   return String(a ?? '') === String(b ?? '');
 };
+// the last rows of a library hold its Z-score feeds (tools/zscore.mjs, part 29), empty in the author's workbook
+const lastFree = (S) => S.free[1] - (Z_FEEDS[S.id]?.length ?? 0), zRow = (S, a) => Z_FEEDS[S.id] && +a.replace(/\D+/, '') > S.rowOf(lastFree(S)) && +a.replace(/\D+/, '') <= S.rowOf(S.free[1]);
 const num0 = (c) => Number(c?.[0]) || 0;
 let failed = 0;
 const only = process.argv.slice(2).map(Number), part = (n) => !only.length || only.includes(n);
@@ -58,7 +61,7 @@ if (part(2)) { // 2
   scen.forEach((s, k) => {
     book.reset(); for (const [sh, c, v] of s) book.set(sh, c, v);
     for (const [sh, cells] of Object.entries(excel[k])) for (const [a, want] of Object.entries(cells)) {
-      if (sh === 'Especif. Ração' && a === 'H1') continue;
+      if ((sh === 'Especif. Ração' && a === 'H1') || (sh === 'Ingredientes' && zRow(SPECIES.suinos, a))) continue;
       n++; if (!same(book.get(sh, a), want)) bad++;
     }
   });
@@ -204,7 +207,7 @@ if (part(13)) { // 13: what users add, as the workbooks allow: empty library row
       const p = new S.Engine(jj, null); if (!p.pairs().some(([lc, lr, , rc]) => lc === 'I' && rc === 'J' && lr === fr)) bad.push(`${S.id} F${fr}: no minimum in the Solver`);
       if (S.nutMax !== p.pairs().some(([lc, lr, , rc]) => lc === 'J' && rc === 'K' && lr === fr)) bad.push(`${S.id} F${fr}: maximum in the Solver differs`);
     }
-    for (let i = S.free[0]; i <= S.free[1]; i++) if (I['B' + S.rowOf(i)]?.[1]) bad.push(`${S.id} row ${S.rowOf(i)} is not empty`);
+    for (let i = S.free[0]; i <= lastFree(S); i++) if (I['B' + S.rowOf(i)]?.[1]) bad.push(`${S.id} row ${S.rowOf(i)} is not empty`);
     // a copy of the largest ingredient in an empty row, swapped in: the same formula
     const a = run(jj, highs, st), k = a.s.E.indexOf(Math.max(...a.s.E)), src = st.ingredients[k].index, comp = MINE.compCols(jj, S), v = {};
     for (const { col } of comp) { const x = a.p.book.get('Ingredientes', col + S.rowOf(src)); if (typeof x === 'number' && x) v[col] = x; }
@@ -368,7 +371,7 @@ if (part(16)) {
   for (const [fr, side] of [[9, 'min'], [10, 'min'], [14, 'min'], [26, 'min'], [16, 'max'], [18, 'max'], [8, 'max']]) { const v = stricter(lj, highs, st, fr, side); if (v == null || v < c0 - 1e-9) b3.push(`stricter ${fr} ${side} ${v}`); }
   const k = st.ingredients.findIndex((x, i) => r0.s.E[i] < 1e-9 && x.cost > 0), gen = enteringPrice(lj, highs, st, k, guessPrice(r0.s, k, st)); let step; do step = gen.next(); while (!step.done);
   if (step.value != null) { const at = (c) => run(lj, highs, { ...st, ingredients: st.ingredients.map((x, i) => (i === k ? { ...x, cost: c } : x)) }).s.E[k] > 1e-8; if (at(step.value * 1.02 + 0.01) || !at(step.value * 0.98 - 0.01)) b3.push(`entering price ${step.value}`); }
-  if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake }) || LE.decode({ x: 500 })) b3.push('link');
+  if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake, prob: st.prob }) || LE.decode({ x: 500 })) b3.push('link');
   const { tr } = await import('../js/i18n.js');
   for (const l of ['pt', 'en', 'es']) { const seen = new Set(LE.GROUPS.flatMap((g) => g.cols).map((c) => LE.setLabel(c, (a) => book.get('Nutrientes', a), tr(l, 'leite'), 'pt-BR'))); if (seen.size !== 28 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}: ${seen.size}`); }
   const cols = MINE.compCols(lj, LE), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LE.rowOf(ings[2].index))]).filter(([, y]) => typeof y === 'number'));
@@ -380,7 +383,7 @@ if (part(16)) {
   if (w.s.status !== 'Optimal' || w.p.book.get(F, 'J41') < 50 - 1e-6) b3.push(`added nutrient: ${w.s.status} ${w.p.book.get(F, 'J41')}`);
   const L0 = LE.lib(get); // every feed has its own name in the three languages; meals and fats of animal origin are out
   for (const l of ['pt', 'en', 'es']) { const all = L0.map((i) => LE.ingName(get, i, l)); if (all.some((x) => !x) || new Set(all).size !== all.length) b3.push(`feed names ${l}: ${all.filter((x, i) => !x || all.indexOf(x) !== i)}`); }
-  const wb = (i) => get('Ingredientes', 'B' + (45 + i)); if (L0.length !== 173 || L0.some((i) => /BLOOD|FEATHER|FISH|MEAT|tallow|hydrogenated|Peixe/i.test(wb(i)))) b3.push(`feeds: ${L0.length}`);
+  const wb = (i) => get('Ingredientes', 'B' + (45 + i)); if (L0.length !== 176 || L0.some((i) => /BLOOD|FEATHER|FISH|MEAT|tallow|hydrogenated|Peixe/i.test(wb(i)))) b3.push(`feeds: ${L0.length}`);
   for (const i of L0) if (i <= 122 && (LE.ingName(get, i, 'pt') === wb(i) || LE.ingName(get, i, 'es') === wb(i)) || (i > 122 && i !== 177 && LE.ingName(get, i, 'en') === wb(i))) b3.push(`not translated: ${wb(i)}`);
   report('dairy: costs, link, labels, added items', !b3.length, `menus' list costs ${c0.toFixed(4)} per cow per day${b3.length ? '; ' + b3.join(', ') : ''}`);
 }
@@ -418,15 +421,15 @@ if (part(17)) {
   report('dairy profit: 19 tables x 6', !bad.length, `${opt} optimal with no violations, no curve point earns more; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
   // Link, labels, names, what users add.
   const b3 = [], { tr } = await import('../js/i18n.js');
-  if (JSON.stringify(LL.decode(JSON.parse(JSON.stringify(LL.encode(base))))) !== JSON.stringify({ maxIntake: base.maxIntake, profit: base.profit }) || LL.decode({ x: 20, l: { price: 1, milk: 99 } })) b3.push('link');
+  if (JSON.stringify(LL.decode(JSON.parse(JSON.stringify(LL.encode(base))))) !== JSON.stringify({ maxIntake: base.maxIntake, profit: base.profit, prob: base.prob }) || LL.decode({ x: 20, l: { price: 1, milk: 99 } })) b3.push('link');
   for (const l of ['pt', 'en', 'es']) {
     const seen = new Set(LL.GROUPS.flatMap((g) => g.cols).map((c) => LL.setLabel(c, (a) => get('Nutrientes', a), tr(l, 'leitelucro'), 'pt-BR'))), names = lib.map((i) => LL.ingName(get, i, l));
     if (seen.size !== 19 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}`);
     if (names.some((x) => !x) || new Set(names).size !== lib.length) b3.push(`names ${l}`);
   }
-  if (lib.length !== 61 || lib.some((i) => /Peixe/.test(get('Ingredientes', 'B' + (58 + i))))) b3.push(`feeds ${lib.length}`);
+  if (lib.length !== 63 || lib.some((i) => /Peixe/.test(get('Ingredientes', 'B' + (58 + i))))) b3.push(`feeds ${lib.length}`);
   const plainName = (x) => String(x ?? '').replace(/\s+/g, ' ').trim(), other = JSON.parse(read('../engine/leite.json')).sheets.Ingredientes; // the names come from the other workbook's rows
-  for (const i of lib) if (i !== 62 && plainName(other['B' + (45 + i + 125)]?.[0]) !== plainName(get('Ingredientes', 'B' + (58 + i)))) b3.push(`library row ${i}`);
+  for (const i of lib) if (i !== 62 && i <= lastFree(LL) && plainName(other['B' + (45 + i + 125)]?.[0]) !== plainName(get('Ingredientes', 'B' + (58 + i)))) b3.push(`library row ${i}`);
   const cols = MINE.compCols(lj, LL), src = ings.findIndex((x) => x.index === 23), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LL.rowOf(23))]).filter(([, y]) => typeof y === 'number'));
   const own = { ings: [{ index: 69, name: 'Meu milho', v }], nuts: [{ fr: 35, name: 'Teste', unit: 'g', min: 50, max: null, v: { 1: 1, 69: 3 } }] }, swap = ings.map((x, i) => (i === src ? { ...x, index: 69 } : x));
   if (!MINE.check(own, LL, cols)) b3.push('added items refused');
@@ -563,7 +566,7 @@ if (part(19)) { // dogs and cats
     }
     const toxic = lib.filter((i) => /alho|cebola|\buva|abacate|cacau|chocolate|carambola|tamarindo|mamona|guaraná|refogad/i.test(get('Ingredientes', 'B' + (53 + i))) && i !== 485 /* caqui chocolate: a persimmon */); if (toxic.length) b.push(`toxic: ${toxic}`);
     if (S.chartLists.flat().map((x) => x + 4).sort((x, y) => x - y).join() !== Array.from({ length: 64 }, (_, i) => 8 + i).join()) b.push('chart rows');
-    if (JSON.stringify(S.decode(S.encode(base))) !== JSON.stringify({ maxIntake: base.maxIntake }) || S.decode({ x: 1e5 }) !== false) b.push('link');
+    if (JSON.stringify(S.decode(S.encode(base))) !== JSON.stringify({ maxIntake: base.maxIntake, prob: base.prob }) || S.decode({ x: 1e5 }) !== false) b.push('link');
     // What users add
     const cols = MINE.compCols(pj, S), r0 = run(pj, highs, base), big = r0.s.E.indexOf(Math.max(...r0.s.E)), src = base.ingredients[big].index, p0 = new S.Engine(pj, null);
     const v = Object.fromEntries(cols.map(({ col }) => [col, p0.book.get('Ingredientes', col + S.rowOf(src))]).filter(([, y]) => typeof y === 'number' && y !== 0));
@@ -646,12 +649,13 @@ if (part(20)) { // horses
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report('horses: all 225 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
 }
-for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 136], [25, 'coelhos', 5, 28, 107, 4, 116]]) if (part(no)) { // fish, rabbits: % of a complete feed
+for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 139], [25, 'coelhos', 5, 28, 107, 4, 118]]) if (part(no)) { // fish, rabbits: % of a complete feed
   const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
   const asIs = structuredClone(qj); for (const [a, v] of qj.workbook) if (v == null) delete asIs.sheets.Ingredientes[a]; else asIs.sheets.Ingredientes[a] = [v]; // the workbook, before tools/correcoes-peixes-coelhos.mjs
   const wb = new Book(asIs), get = (s, a) => wb.get(s, a), fixedBook = new Book(qj), fixed = (c, i) => fixedBook.get('Ingredientes', c + S.rowOf(i));
   for (const [s, cells] of Object.entries(asIs.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
     if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    if (s === 'Ingredientes' && zRow(S, a)) continue; // (asIs has the workbook's own figures, before the corrections)
     n++; const v = get(s, a); if (!same(v, cached) && !(s === 'Ficha de Mistura' && a === 'E22' && Math.abs(v - 1000) < 1e-9)) bad.push(`${s}!${a} ${JSON.stringify(v)} vs ${JSON.stringify(cached)}`); // (E22: 1 kg less 1e-15, shown in grams)
   }
   report(`${id}: formulas`, !bad.length, `${n} formulas, ${bad.length} mismatches${bad.length ? '; ' + bad.slice(0, 5).join(' | ') : ''}`);
@@ -721,7 +725,7 @@ for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 1
   const cols = MINE.compCols(qj, S), big = site.s.E.indexOf(Math.max(...site.s.E)), src = S.rowOf(ings[big].index), v = Object.fromEntries(cols.map(({ col }) => [col, fixedBook.get('Ingredientes', col + src)]).filter(([, y]) => typeof y === 'number' && y !== 0));
   const mineIt = { ings: [{ index: S.free[0], name: 'Teste', v }], nuts: [] }, twin = run(qj, highs, { ...base, custom: mineIt, ingredients: ings.map((x, i) => (i === big ? { ...x, index: S.free[0] } : x)) });
   if (!MINE.check(mineIt, S, cols) || Math.abs(twin.s.cost - site.s.cost) > 1e-9) b.push(`copied feed ${cols.length} ${twin.s.cost}`);
-  for (const i of [S.free[0], S.free[1]]) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'F' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
+  for (const i of [S.free[0], lastFree(S)]) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'F' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
   for (const fr of S.nutSlots) {
     const q = (min) => run(qj, highs, { ...base, custom: { ings: [], nuts: [{ fr, name: 'Teste', unit: 'mg', min, max: null, v: Object.fromEntries(ings.map((x) => [x.index, 1 + (x.index % 7)])) }] } }), have = q(null).p.num(F, 'J' + fr), r = q(have * 1.02);
     if (r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / (have * 1.02) - 1) > 1e-6 || !(r.s.cost > site.s.cost) || r.p.book.get(F, 'L' + fr) !== 'mg') b.push(`new nutrient ${fr} ${r.s.status} ${r.p.num(F, 'J' + fr)}/${have * 1.02}`);
@@ -731,7 +735,7 @@ for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 1
   { const i = site.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3 && ings[k].max > 0), gen = enteringPrice(qj, highs, base, i, guessPrice(site.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} feeds, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 14).join(', ') : ''}`);
 }
-if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 4, 173], ['exoticas', 29, 97, 33, 152]]) { // ostrich, exotic birds: % of a complete feed
+if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 4, 176], ['exoticas', 29, 97, 33, 155]]) { // ostrich, exotic birds: % of a complete feed
   const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
   const wb = new Book(qj), get = (s, a) => wb.get(s, a), N = qj.sheets.Nutrientes;
   for (const [s, cells] of Object.entries(qj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
@@ -784,7 +788,7 @@ if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104,
   const cols = MINE.compCols(qj, S), big = now.s.E.indexOf(Math.max(...now.s.E)), src = S.rowOf(ings[big].index), val = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + src)]).filter(([, y]) => typeof y === 'number' && y !== 0));
   const mineIt = { ings: [{ index: S.free[0], name: 'Teste', v: val }], nuts: [] }, twin = run(qj, highs, { ...base, custom: mineIt, ingredients: ings.map((x, i) => (i === big ? { ...x, index: S.free[0] } : x)) });
   if (!MINE.check(mineIt, S, cols) || Math.abs(twin.s.cost - now.s.cost) > 1e-9) b.push(`copied feed ${cols.length} ${twin.s.cost}`);
-  for (const i of S.free) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'F' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
+  for (const i of [S.free[0], lastFree(S)]) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'F' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
   for (const fr of S.nutSlots) {
     const q = (min) => run(qj, highs, { ...base, custom: { ings: [], nuts: [{ fr, name: 'Teste', unit: 'mg', min, max: null, v: Object.fromEntries(ings.map((x) => [x.index, 1 + (x.index % 7)])) }] } }), have = q(null).p.num(F, 'J' + fr), r = q(have * 1.02);
     if (!(have > 0) || r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / (have * 1.02) - 1) > 1e-6 || !(r.s.cost > now.s.cost) || r.p.book.get(F, 'L' + fr) !== 'mg') b.push(`new nutrient ${fr} ${r.s.status} ${r.p.num(F, 'J' + fr)}/${have * 1.02}`);
@@ -922,6 +926,46 @@ if (part(28)) { // minerals and vitamins in one product (minvit.json, from tools
   }
   if (new Set([...S.nutList]).size !== 33 || new Set(S.chartLists.flat()).size !== 31) bad.push('nutrients missing from the table or the charts');
   report('mineral + vitamin: all 16 tables, names', !bad.length, `${JSON.stringify(how)}${bad.length ? '; ' + [...new Set(bad)].slice(0, 12).join(', ') : ''}`);
+}
+if (part(29)) { // Z-score corn, soybean meal and gluten in the other animals' libraries, against the broiler workbook's own rows 343, 345 and 347
+  const { COLS } = await import('../tools/zscore.mjs'), FROM = { me: 'G', cp: 'H', ca: 'I', k: 'L', na: 'M', cl: 'N', dm: 'AQ', ee: 'AR', st: 'AV', cf: 'AW', ndf: 'AX', adf: 'AY', ash: 'BD', p: 'BE', mg: 'BH', s: 'BI', ge: 'CI', phy: 'CX' };
+  const fr = new Book(JSON.parse(read('../engine/frango.json'))), highs = await loadHighs(), I = 'Ingredientes', n = (b, a) => Number(b.get(I, a)) || 0;
+  for (const [id, feeds] of Object.entries(Z_FEEDS)) {
+    const S = SPECIES[id], j = JSON.parse(read('../' + S.book)), b = new Book(j), get = (s, a) => b.get(s, a), bad = [], first = S.free[1] - feeds.length + 1, lib = S.lib(get), how = {};
+    for (const s of ['Z-score', I]) for (const [a, c] of Object.entries(j.sheets[s])) if ((s === 'Z-score' || +a.replace(/\D+/, '') >= S.rowOf(first)) && typeof c[0] === 'string' && c[0][0] === '=' && !same(b.get(s, a), c[1] ?? null) && c.length > 1) bad.push(`saved value ${s}!${a}`);
+    if (feeds.some((x, k) => !lib.includes(x) || !lib.includes(first + k)) || new Set(lib).size !== lib.length) bad.push('library');
+    for (const l of ['pt', 'en', 'es']) if (feeds.some((_, k) => !/\S · Z-score$/.test(S.ingName(get, first + k, l)))) bad.push('names ' + l);
+    const cols = Object.keys(j.sheets[I]).filter((a) => /^[A-Z]+5$/.test(a) && /^=OFFSET/.test(j.sheets[I][a][0])).map((a) => a.slice(0, -1)).filter((c) => c !== 'A');
+    const at = COLS[id === 'gatos' ? 'caes' : id].split(' ').map((x) => x.split(':'));
+    for (const p of [50, 70, 95, 20]) {
+      feeds.forEach((_, k) => b.set('Z-score', 'B' + (2 + k), p)); for (const c of ['J563', 'R563', 'Z563']) fr.set(I, c, p);
+      feeds.forEach((x, k) => {
+        const z = S.rowOf(first + k), m = S.rowOf(x);
+        if (p === 50) { for (const c of cols) if (Math.abs(n(b, c + z) - n(b, c + m)) > 1e-9 * Math.max(1, Math.abs(n(b, c + m)))) bad.push(`50% ${c}${z}`); return; }
+        for (const [key, c, f] of at) { // the same shift as the broiler workbook's, unless it would go below zero
+          const mean = n(b, c + m), shift = (n(fr, FROM[key] + (343 + 2 * k)) - n(fr, FROM[key] + [100, 125, 106][k])) * f, want = mean ? Math.max(0, mean + shift) : 0;
+          if (Math.abs(n(b, c + z) - want) > 1e-9 * Math.max(1, Math.abs(want))) bad.push(`${p}% ${key} ${c}${z}: ${n(b, c + z)}, ${want}`);
+        }
+      });
+    }
+    // the example's list with the three feeds in place of (or besides) their plain ones
+    const base = new Book(j), g = (s, a) => base.get(s, a), scale = S.limitScale ?? 1, ings = [];
+    for (let r = 5; r < 5 + (S.maxIngs ?? 30); r++) { const saved = g(I, 'B' + r), index = saved > 1 ? S.listIndex?.(r, saved) ?? saved : saved; if (S.isFeed ? S.isFeed(index) : index > 1) ings.push({ index, cost: g(I, 'C' + r), min: (g(I, 'D' + r) ?? 0) * scale, max: (g(I, 'E' + r) ?? S.defMax / scale) * scale }); }
+    const calc = Object.fromEntries(Object.entries(S.CALCS).map(([col, c]) => [col, Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? g(c.sheet, f.cell) ?? 0]))]));
+    const st = { species: id, set: S.DEFAULT_SET, calc, ...S.defaults(g), ingredients: ings }, plain = run(j, highs, st), room = (S.maxIngs ?? 30) - ings.length;
+    if (st.prob.length !== feeds.length || plain.s.status !== 'Optimal' || Math.abs(run(j, highs, { ...st, prob: undefined }).s.cost - plain.s.cost) > 1e-9) bad.push('the example');
+    const price = (x) => ings.find((y) => y.index === x)?.cost ?? 1;
+    const costs = [50, 70, 95].map((p) => {
+      const list = ings.filter((x) => !feeds.includes(x.index)); feeds.slice(0, room + ings.length - list.length).forEach((x, k) => list.push({ index: first + k, cost: price(x), min: 0, max: S.defMax }));
+      const { s } = run(j, highs, { ...st, prob: feeds.map(() => p), ingredients: list }); how[s.status] = (how[s.status] ?? 0) + 1;
+      if (s.status === 'Optimal' && s.check.length) bad.push(`check at ${p}%: ${s.check[0]}`);
+      return s.status === 'Optimal' ? +s.cost.toPrecision(6) : s.status;
+    });
+    if (typeof costs[0] !== 'number') bad.push('does not solve at 50%');
+    const link = JSON.parse(JSON.stringify({ s: st.set, ...S.encode({ ...st, prob: feeds.map(() => 88) }) })), back = S.decode(link), old = S.decode({ ...link, z: undefined });
+    if (back?.prob?.join() !== feeds.map(() => 88).join() || !old || old.prob || S.decode({ ...link, z: [0] }) !== false) bad.push('links');
+    report(`${id}: Z-score`, !bad.length, `example ${+plain.s.cost.toPrecision(6)}; with the Z-score feeds at 50, 70, 95%: ${costs.join(', ')}${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
+  }
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), rows = JSON.parse(read('./fixtures/br-corte-2023.json')), F = 'Formular', S = cj.sheets.BRCorte2023, bad = [];

@@ -89,15 +89,17 @@ const pt = {
       { title: 'Defina a cor da gema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
         do: ['Opção disponível somente nas tabelas de poedeiras leves e semipesadas.', 'Mantenha 0 se o seu mercado não exige uma cor de gema específica.', 'Caso exija, informe a cor mínima, de 1 a 14, na escala de cor de gema.'],
         why: 'A cor da gema depende dos carotenoides da ração: os amarelos dos ingredientes (como o milho) e dos suplementos, e o vermelho do suplemento. O programa utiliza a equação da aba CorGema da planilha; para cores mais intensas, a lista deve conter suplementos de carotenoides.' },
-      { title: { suinos: 'Energia e microminerais', poedeiras: 'Energia, microminerais e fitase', frango: 'Microminerais, fitase e Z-score', all: 'Configurações adicionais' }, optional: true, go: ['details.settings'], not: 'leite',
+      { title: { z: 'Variação dos ingredientes (Z-score)', suinos: 'Energia, microminerais e Z-score', poedeiras: 'Energia, microminerais, fitase e Z-score', frango: 'Microminerais, fitase e Z-score', all: 'Configurações adicionais' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
           'Em caso de dúvida, mantenha os valores iniciais, definidos na planilha do autor.',
-          { suinos: 'Clique em Energia e microminerais para selecionar a energia dos ingredientes (suínos em crescimento ou porcas) e a fonte de cada micromineral (inorgânica ou orgânica).',
-            poedeiras: 'Clique em Energia, microminerais e fitase para selecionar a energia dos ingredientes (poedeiras e aves adultas, ou aves jovens), a fonte de cada micromineral (inorgânica ou orgânica) e a concentração da fitase.',
+          { z: 'Clique em Variação dos ingredientes (Z-score) e informe a probabilidade desejada. Em seguida, adicione à lista os ingredientes com “Z-score” no nome.',
+            suinos: 'Clique em Energia, microminerais e Z-score para selecionar a energia dos ingredientes (suínos em crescimento ou porcas), a fonte de cada micromineral (inorgânica ou orgânica) e o Z-score.',
+            poedeiras: 'Clique em Energia, microminerais, fitase e Z-score para selecionar a energia dos ingredientes (poedeiras e aves adultas, ou aves jovens), a fonte de cada micromineral (inorgânica ou orgânica), a concentração da fitase e o Z-score.',
             frango: 'Clique em Microminerais, fitase e Z-score para selecionar a fonte de cada micromineral (inorgânica ou orgânica), a concentração da fitase e o Z-score.' },
         ],
-        why: { suinos: 'A energia fornecida por um ingrediente varia conforme a categoria animal. A fonte de cada micromineral deve corresponder à que será efetivamente utilizada, pois os cálculos consideram essa escolha.',
-          poedeiras: 'A energia fornecida por um ingrediente varia conforme a idade da ave. A fonte dos microminerais e a fitase devem corresponder às que serão efetivamente utilizadas, pois os cálculos consideram essas escolhas.',
+        why: { z: 'O Z-score considera que a composição dos ingredientes varia de um lote para outro: quanto maior a probabilidade informada, maior a segurança de que o ingrediente contenha pelo menos a proteína e os minerais considerados no cálculo.',
+          suinos: 'A energia fornecida por um ingrediente varia conforme a categoria animal. A fonte de cada micromineral deve corresponder à que será efetivamente utilizada, pois os cálculos consideram essa escolha. O Z-score considera que a composição dos ingredientes varia de um lote para outro: quanto maior a probabilidade informada, maior a segurança de que o ingrediente contenha pelo menos a proteína e os minerais considerados no cálculo.',
+          poedeiras: 'A energia fornecida por um ingrediente varia conforme a idade da ave. A fonte dos microminerais e a fitase devem corresponder às que serão efetivamente utilizadas, pois os cálculos consideram essas escolhas. O Z-score considera que a composição dos ingredientes varia de um lote para outro: quanto maior a probabilidade informada, maior a segurança de que o ingrediente contenha pelo menos a proteína e os minerais considerados no cálculo.',
           frango: 'A fonte dos microminerais e a fitase devem corresponder às que serão efetivamente utilizadas, pois os cálculos consideram essas escolhas. O Z-score aumenta a probabilidade de a ração atender à exigência mesmo quando o milho, o farelo de soja ou o glúten de milho apresentam teores inferiores aos da tabela.',
           all: 'Essas opções adequam os cálculos aos produtos que serão efetivamente utilizados, como a fonte dos microminerais. Em caso de dúvida, os valores iniciais são adequados para começar.' } },
       { title: 'Monte a lista de ingredientes', go: ['#add'],
@@ -254,15 +256,17 @@ const en = {
       { title: 'Select the yolk colour', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
         do: ['Available only for the light and semi-heavy laying hen tables.', 'Keep 0 if your market does not require a specific yolk colour.', 'If it does, enter the minimum colour, from 1 to 14, on the yolk colour scale.'],
         why: 'Yolk colour depends on the carotenoids in the feed: the yellow ones from the ingredients (such as corn) and the supplements, and the red one from the supplement. The program uses the equation from the workbook’s CorGema sheet; for stronger colours, the list must contain carotenoid supplements.' },
-      { title: { suinos: 'Energy and trace minerals', poedeiras: 'Energy, trace minerals and phytase', frango: 'Trace minerals, phytase and Z-score', all: 'Additional settings' }, optional: true, go: ['details.settings'], not: 'leite',
+      { title: { z: 'Ingredient variability (Z-score)', suinos: 'Energy, trace minerals and Z-score', poedeiras: 'Energy, trace minerals, phytase and Z-score', frango: 'Trace minerals, phytase and Z-score', all: 'Additional settings' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
           'If in doubt, keep the initial values, which are set in the author’s workbook.',
-          { suinos: 'Click Energy and trace minerals to select the energy of the feedstuffs (growing pigs or sows) and the source of each trace mineral (inorganic or organic).',
-            poedeiras: 'Click Energy, trace minerals and phytase to select the energy of the feedstuffs (layers and adult birds, or young birds), the source of each trace mineral (inorganic or organic) and the phytase concentration.',
+          { z: 'Click Ingredient variability (Z-score) and enter the probability wanted. Then add the ingredients with “Z-score” in their name to the list.',
+            suinos: 'Click Energy, trace minerals and Z-score to select the energy of the feedstuffs (growing pigs or sows), the source of each trace mineral (inorganic or organic) and the Z-score.',
+            poedeiras: 'Click Energy, trace minerals, phytase and Z-score to select the energy of the feedstuffs (layers and adult birds, or young birds), the source of each trace mineral (inorganic or organic), the phytase concentration and the Z-score.',
             frango: 'Click Trace minerals, phytase and Z-score to select the source of each trace mineral (inorganic or organic), the phytase concentration and the Z-score.' },
         ],
-        why: { suinos: 'The energy supplied by a feedstuff varies with the animal category. The source of each trace mineral should match the one actually used, as the calculations take this choice into account.',
-          poedeiras: 'The energy supplied by a feedstuff varies with the age of the bird. The trace mineral source and the phytase should match those actually used, as the calculations take these choices into account.',
+        why: { z: 'The Z-score takes into account that ingredients vary from one batch to another: the higher the probability entered, the safer it is to expect at least the protein and minerals used in the calculation.',
+          suinos: 'The energy supplied by a feedstuff varies with the animal category. The source of each trace mineral should match the one actually used, as the calculations take this choice into account. The Z-score takes into account that ingredients vary from one batch to another: the higher the probability entered, the safer it is to expect at least the protein and minerals used in the calculation.',
+          poedeiras: 'The energy supplied by a feedstuff varies with the age of the bird. The trace mineral source and the phytase should match those actually used, as the calculations take these choices into account. The Z-score takes into account that ingredients vary from one batch to another: the higher the probability entered, the safer it is to expect at least the protein and minerals used in the calculation.',
           frango: 'The trace mineral source and the phytase should match those actually used, as the calculations take these choices into account. The Z-score raises the probability that the feed meets the requirement even when the corn, soybean meal or corn gluten has lower contents than in the table.',
           all: 'These options adapt the calculations to the products actually used, such as the trace mineral source. If in doubt, the initial values are a suitable starting point.' } },
       { title: 'Build the ingredient list', go: ['#add'],
@@ -419,15 +423,17 @@ const es = {
       { title: 'Seleccione el color de la yema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
         do: ['Opción disponible solo en las tablas de ponedoras livianas y semipesadas.', 'Mantenga 0 si su mercado no exige un color de yema específico.', 'Si lo exige, indique el color mínimo, de 1 a 14, en la escala de color de yema.'],
         why: 'El color de la yema depende de los carotenoides de la ración: los amarillos de los ingredientes (como el maíz) y de los suplementos, y el rojo del suplemento. El programa utiliza la ecuación de la hoja CorGema de la planilla; para colores más intensos, la lista debe contener suplementos de carotenoides.' },
-      { title: { suinos: 'Energía y microminerales', poedeiras: 'Energía, microminerales y fitasa', frango: 'Microminerales, fitasa y Z-score', all: 'Configuraciones adicionales' }, optional: true, go: ['details.settings'], not: 'leite',
+      { title: { z: 'Variación de los ingredientes (Z-score)', suinos: 'Energía, microminerales y Z-score', poedeiras: 'Energía, microminerales, fitasa y Z-score', frango: 'Microminerales, fitasa y Z-score', all: 'Configuraciones adicionales' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
           'En caso de duda, mantenga los valores iniciales, definidos en la planilla del autor.',
-          { suinos: 'Haga clic en Energía y microminerales para seleccionar la energía de los ingredientes (cerdos en crecimiento o cerdas) y la fuente de cada micromineral (inorgánica u orgánica).',
-            poedeiras: 'Haga clic en Energía, microminerales y fitasa para seleccionar la energía de los ingredientes (ponedoras y aves adultas, o aves jóvenes), la fuente de cada micromineral (inorgánica u orgánica) y la concentración de la fitasa.',
+          { z: 'Haga clic en Variación de los ingredientes (Z-score) e informe la probabilidad deseada. Luego agregue a la lista los ingredientes con “Z-score” en el nombre.',
+            suinos: 'Haga clic en Energía, microminerales y Z-score para seleccionar la energía de los ingredientes (cerdos en crecimiento o cerdas), la fuente de cada micromineral (inorgánica u orgánica) y el Z-score.',
+            poedeiras: 'Haga clic en Energía, microminerales, fitasa y Z-score para seleccionar la energía de los ingredientes (ponedoras y aves adultas, o aves jóvenes), la fuente de cada micromineral (inorgánica u orgánica), la concentración de la fitasa y el Z-score.',
             frango: 'Haga clic en Microminerales, fitasa y Z-score para seleccionar la fuente de cada micromineral (inorgánica u orgánica), la concentración de la fitasa y el Z-score.' },
         ],
-        why: { suinos: 'La energía que aporta un ingrediente varía según la categoría animal. La fuente de cada micromineral debe corresponder a la que se utilizará efectivamente, ya que los cálculos consideran esa elección.',
-          poedeiras: 'La energía que aporta un ingrediente varía según la edad del ave. La fuente de los microminerales y la fitasa deben corresponder a las que se utilizarán efectivamente, ya que los cálculos consideran esas elecciones.',
+        why: { z: 'El Z-score considera que la composición de los ingredientes varía de un lote a otro: cuanto mayor la probabilidad informada, mayor la seguridad de que el ingrediente contenga al menos la proteína y los minerales considerados en el cálculo.',
+          suinos: 'La energía que aporta un ingrediente varía según la categoría animal. La fuente de cada micromineral debe corresponder a la que se utilizará efectivamente, ya que los cálculos consideran esa elección. El Z-score considera que la composición de los ingredientes varía de un lote a otro: cuanto mayor la probabilidad informada, mayor la seguridad de que el ingrediente contenga al menos la proteína y los minerales considerados en el cálculo.',
+          poedeiras: 'La energía que aporta un ingrediente varía según la edad del ave. La fuente de los microminerales y la fitasa deben corresponder a las que se utilizarán efectivamente, ya que los cálculos consideran esas elecciones. El Z-score considera que la composición de los ingredientes varía de un lote a otro: cuanto mayor la probabilidad informada, mayor la seguridad de que el ingrediente contenga al menos la proteína y los minerales considerados en el cálculo.',
           frango: 'La fuente de los microminerales y la fitasa deben corresponder a las que se utilizarán efectivamente, ya que los cálculos consideran esas elecciones. El Z-score aumenta la probabilidad de que la ración cumpla el requerimiento aun cuando el maíz, la harina de soja o el gluten de maíz presenten contenidos inferiores a los de la tabla.',
           all: 'Estas opciones adaptan los cálculos a los productos que se utilizarán efectivamente, como la fuente de los microminerales. En caso de duda, los valores iniciales son adecuados para comenzar.' } },
       { title: 'Elabore la lista de ingredientes', go: ['#add'],
@@ -505,8 +511,9 @@ const GUIDES = { pt, en, es };
 // The guide for a language and animal (null: the first screen), with every text resolved and the other animal's steps left out.
 export function guide(lang, sp) {
   const g = GUIDES[lang] ?? pt, key = sp ?? 'all';
+  // z: the animals whose only setting is the Z-score
   // lucro: the broiler texts unless it has its own; hens and dairy: the swine ones (per day); { leite, all }: "all" is everyone else's
-  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'suinos'], leitelucro: ['leitelucro', 'leite', 'suinos'], corte: ['corte', 'leite', 'suinos'], caes: ['pets', 'suinos'], gatos: ['pets', 'suinos'], equinos: ['equinos', 'leite', 'suinos'], peixes: ['peixes', 'frango'], coelhos: ['coelhos', 'frango'], avestruz: ['avestruz', 'aves', 'frango'], exoticas: ['exoticas', 'aves', 'frango'], mineral: ['supl', 'frango'], vitaminico: ['supl', 'frango'], minvit: ['minvit', 'supl', 'frango'], all: ['all'] }[key];
+  const first = { suinos: ['suinos'], frango: ['frango'], lucro: ['lucro', 'frango'], poedeiras: ['poedeiras', 'suinos'], leite: ['leite', 'z', 'suinos'], leitelucro: ['leitelucro', 'leite', 'z', 'suinos'], corte: ['corte', 'leite', 'z', 'suinos'], caes: ['pets', 'z', 'suinos'], gatos: ['pets', 'z', 'suinos'], equinos: ['equinos', 'leite', 'z', 'suinos'], peixes: ['peixes', 'z', 'frango'], coelhos: ['coelhos', 'z', 'frango'], avestruz: ['avestruz', 'aves', 'z', 'frango'], exoticas: ['exoticas', 'aves', 'z', 'frango'], mineral: ['supl', 'frango'], vitaminico: ['supl', 'frango'], minvit: ['minvit', 'supl', 'frango'], all: ['all'] }[key];
   const pick = (v) => {
     if (v == null || typeof v === 'string' || Array.isArray(v)) return v;
     const k = first.find((x) => v[x] != null);
@@ -516,7 +523,7 @@ export function guide(lang, sp) {
     ...g,
     phases: g.phases.map((ph) => ({
       name: ph.name,
-      steps: ph.steps.filter((s) => s.not !== (key === 'leitelucro' || key === 'corte' || key === 'equinos' || ['peixes', 'coelhos', 'avestruz', 'exoticas', 'mineral', 'vitaminico', 'minvit'].includes(key) || first[0] === 'pets' ? 'leite' : key) && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
+      steps: ph.steps.filter((s) => !(s.not && first.includes(s.not)) && (!s.only || !sp || s.only === sp || (sp === 'lucro' && s.only === 'frango'))).map((s) => ({
         title: pick(s.title), why: pick(s.why), go: pick(s.go), optional: !!s.optional,
         only: !sp && s.only ? ({ lucro: g.onlyLucro, poedeiras: g.onlyPoedeiras, leitelucro: g.onlyLeiteLucro }[s.only] ?? g.onlyFrango) : null,
         do: s.do.map(pick).filter(Boolean),

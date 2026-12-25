@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225m';
-import { applyToBook } from './sheet.js?v=20261225m';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225m';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225m';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225m';
-import * as MINE from './mine.js?v=20261225m';
-import { withProfit } from '../engine/lucro.js?v=20261225m';
+import { startSolver, call } from './solver.js?v=20261225n';
+import { applyToBook } from './sheet.js?v=20261225n';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225n';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225n';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225n';
+import * as MINE from './mine.js?v=20261225n';
+import { withProfit } from '../engine/lucro.js?v=20261225n';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -251,9 +251,10 @@ function renderAnimal() {
     : SP.id === 'poedeiras' ? `${energy([['galinhas', L.energyHens], ['aves', L.energyYoung]])}${minerals}
       <div class="field"><span class="label" id="phy-l">${esc(L.phytase)}</span><div class="seg" role="radiogroup" aria-labelledby="phy-l">
         ${segs('po-phy', SP.phytases.map((v) => [v, `${fmt(v, 0)} FTU/g`]), state.phytase)}</div></div>`
-    : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>
-      <fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${L.probNames.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
-      <p class="note">${esc(L.probNote)}</p></fieldset>`;
+    : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>`;
+  const names = L.probNames.slice(0, state.prob?.length); // Z-score: in every animal's library but the supplements'
+  const probs = state.prob ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
+      <p class="note">${esc(fill(L.probNote, { x: new Intl.ListFormat(loc(), { type: 'conjunction' }).format(names.map((n) => n.toLowerCase())) }))}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p></fieldset>` : '';
   const goals = progOf(SP.id).goals; // least cost (?a=frango, ?a=leite) or maximum profit (?a=lucro, ?a=leitelucro), each its own workbook; or dogs | cats, one workbook
   const pets = goals?.includes('caes');
   $('#animal').innerHTML = `
@@ -271,7 +272,7 @@ function renderAnimal() {
       <p class="meta">${esc(L.skinNote)} ${esc(L.skinSwatchNote)}</p></div>` : ''}
     ${daily && !SP.noIntake ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
     ${SP.yolkRange && SP.hasYolk(state.set) ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
-    ${SP.noSettings ? '' : `<details class="settings"><summary>${esc(L.settings)}</summary>${settings}</details>`}`;
+    ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   checkFields();
   if (pr?.age) syncCarcass();
 }
@@ -826,7 +827,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225m" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225n" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -844,7 +845,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225m'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225n'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1029,7 +1030,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225m', 'vendor/highs.mjs?v=20261225m', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225n', 'vendor/highs.mjs?v=20261225n', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1054,7 +1055,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225m')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225n')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

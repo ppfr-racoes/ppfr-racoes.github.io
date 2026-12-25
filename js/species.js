@@ -2,29 +2,29 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261225m';
-import { Frango } from '../engine/frango.js?v=20261225m';
-import { Lucro } from '../engine/lucro.js?v=20261225m';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261225m';
-import { Leite, nextCol } from '../engine/leite.js?v=20261225m';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225m';
-import { feedName, BANNED } from './names-leite.js?v=20261225m';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225m';
-import * as BEEF from './names-corte.js?v=20261225m';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225m';
-import * as PET from './names-pet.js?v=20261225m';
-import { Equinos, split } from '../engine/equinos.js?v=20261225m';
-import * as HORSE from './names-equinos.js?v=20261225m';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261225m';
-import * as FISH from './names-peixes.js?v=20261225m';
-import * as RABBIT from './names-coelhos.js?v=20261225m';
-import * as BIRD from './names-aves.js?v=20261225m';
-import * as SUPP from './names-suplementos.js?v=20261225m';
-import { colNum, colStr } from '../engine/xl.js?v=20261225m';
-import * as SW from './sets.js?v=20261225m';
-import * as SHEET_SW from './sheet.js?v=20261225m';
-import * as SHEET_FR from './sheet-frango.js?v=20261225m';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261225m';
+import { PPFR } from '../engine/ppfr.js?v=20261225n';
+import { Frango } from '../engine/frango.js?v=20261225n';
+import { Lucro } from '../engine/lucro.js?v=20261225n';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225n';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225n';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225n';
+import { feedName, BANNED } from './names-leite.js?v=20261225n';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261225n';
+import * as BEEF from './names-corte.js?v=20261225n';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225n';
+import * as PET from './names-pet.js?v=20261225n';
+import { Equinos, split } from '../engine/equinos.js?v=20261225n';
+import * as HORSE from './names-equinos.js?v=20261225n';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261225n';
+import * as FISH from './names-peixes.js?v=20261225n';
+import * as RABBIT from './names-coelhos.js?v=20261225n';
+import * as BIRD from './names-aves.js?v=20261225n';
+import * as SUPP from './names-suplementos.js?v=20261225n';
+import { colNum, colStr } from '../engine/xl.js?v=20261225n';
+import * as SW from './sets.js?v=20261225n';
+import * as SHEET_SW from './sheet.js?v=20261225n';
+import * as SHEET_FR from './sheet-frango.js?v=20261225n';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225n';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -867,5 +867,34 @@ const minvit = supplement({
   DEFAULT_SET: 'aL', notInExcel: () => true, setNote: (set, L) => `${L.noteMix}\n${set[0] === 'a' ? L.noteFeed : ''}`, free: [164, 205], gaps: mineral.gaps, nutList: [...listTo(16, 9), ...VIT_ROWS, 40, 41],
   chartLists: [listTo(7, 6), listTo(8, 13), [22, 23, 24, 26], [27, 28, 29, 30, 31, 32, 21, 33, 34], [35, 25, 5]], chartRows: Array(5).fill([5, 35]),
 });
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico, minvit };
+// ---------- Z-score feeds ----------
+// Corn, soybean meal and corn gluten meal at a chosen probability of meeting the composition, as in the broiler workbook: tools/zscore.mjs writes
+// them in the last empty rows of the other libraries. By species, the feeds they start from (library index). The fish are given the rows that have
+// an energy for every species; rabbits (no energy for the gluten) and dairy profit (no gluten in the library) have two.
+export const Z_FEEDS = {
+  suinos: [56, 81, 62], poedeiras: [56, 81, 62], leite: [148, 170, 26], leitelucro: [23, 45], corte: [25, 47, 105], caes: [55, 80, 61], gatos: [55, 80, 61],
+  equinos: [208, 230, 289], peixes: [3, 4, 2], coelhos: [43, 65], avestruz: [43, 65, 47], exoticas: [43, 65, 47],
+};
+const Z_ENERGY = { poedeiras: 'sd', avestruz: 'sd', exoticas: 'sd', caes: 'calc', gatos: 'calc' }; // the deviation is of the birds' energy; the pets' is worked out from the composition; the others' stays at the mean
+const withZ = (S) => {
+  const feeds = Z_FEEDS[S.id];
+  if (!feeds) return S;
+  const first = S.free[1] - feeds.length + 1, from = (i) => feeds[i - first], cell = (k) => 'B' + (2 + k), probs = (get) => feeds.map((_, k) => get('Z-score', cell(k)));
+  const orBase = (f) => f && ((get, index, ...a) => f(get, from(index) ?? index, ...a));
+  return {
+    ...S, probRange: [1, 99], zEnergy: Z_ENERGY[S.id] ?? 'mean',
+    lib: (get) => [...S.lib(get).filter((i) => i < first), ...feeds.map((_, k) => first + k)],
+    ingName: (get, index, lang) => (from(index) ? `${S.ingName(get, from(index), lang).trim()} · Z-score` : S.ingName(get, index, lang)),
+    libMax: orBase(S.libMax), gaps: orBase(S.gaps),
+    defaults: (get) => ({ ...S.defaults(get), prob: probs(get) }),
+    configure(p, st) { S.configure(p, st); st.prob?.forEach((v, k) => p.set('Z-score', cell(k), v)); },
+    encode: (st) => ({ ...S.encode(st), ...(st.prob ? { z: st.prob } : {}) }),
+    decode(d) { // links made before the Z-score have none: the page keeps its own
+      const b = S.decode(d);
+      if (!b || d.z == null) return b;
+      return Array.isArray(d.z) && d.z.length === feeds.length && d.z.every((v) => okNum(v, 1, 99)) ? { ...b, prob: d.z } : false;
+    },
+  };
+};
+export const SPECIES = Object.fromEntries(Object.entries({ suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico, minvit }).map(([id, S]) => [id, withZ(S)]));
 export { okNum, okCalc, okProfit };

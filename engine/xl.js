@@ -250,6 +250,7 @@ export class Book {
         }
         return s;
       }
+      case 'MAX': { let m = -Infinity; for (const a of A) { const v = toNum(ev(a)); if (isErr(v)) return v; m = Math.max(m, v); } return m; } // single values only, as tools/zscore.mjs writes it
       case 'EXP': { const v = toNum(ev(A[0])); return isErr(v) ? v : Math.exp(v); }
       case 'NORM.S.INV': case '_XLFN.NORM.S.INV': {
         const p = toNum(ev(A[0])); if (isErr(p)) return p;
