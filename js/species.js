@@ -1,6 +1,6 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
-// PPFR Peixes, PPFR Coelhos, PPFR Avestruz and PPFR Aves.
+// PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
 import { PPFR } from '../engine/ppfr.js?v=20261225g';
 import { Frango } from '../engine/frango.js?v=20261225g';
@@ -15,10 +15,11 @@ import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225g';
 import * as PET from './names-pet.js?v=20261225g';
 import { Equinos, split } from '../engine/equinos.js?v=20261225g';
 import * as HORSE from './names-equinos.js?v=20261225g';
-import { Peixes, Coelhos, Avestruz, Exoticas } from '../engine/peixes.js?v=20261225g';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento } from '../engine/peixes.js?v=20261225g';
 import * as FISH from './names-peixes.js?v=20261225g';
 import * as RABBIT from './names-coelhos.js?v=20261225g';
 import * as BIRD from './names-aves.js?v=20261225g';
+import * as SUPP from './names-suplementos.js?v=20261225g';
 import { colNum, colStr } from '../engine/xl.js?v=20261225g';
 import * as SW from './sets.js?v=20261225g';
 import * as SHEET_SW from './sheet.js?v=20261225g';
@@ -802,5 +803,60 @@ const exoticas = bird({
   noteFor: (col, L) => (exGroupOf(col).id === 'angola' ? L.noteCholine : ''),
   unitCol: 'F', maxIngs: 25, free: [163, 317], nutSlots: listTo(5, 93), nutRows: [8, 97], // this workbook has no spare nutrient: five rows added below its last one, as for beef
 });
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas };
+
+// ---------- mineral and vitamin supplements ----------
+// Amounts in kg per kg of product, limits in %. The tables: the workbook's examples (Nutrientes, levels per kg of product), the user's own levels
+// ("C", the column the workbook has for them) and, "a" + column, those of "Aves e Suínos" (levels per kg of feed, at the inclusion entered).
+// off: Ingredientes row less the drop-down index; top: the last named nutrient row; own: the Nutrientes rows of the user's levels.
+const supplement = ({ id, off, top, examples, birds, pigs, own: [a, b], units, ...rest }) => {
+  const GROUPS = [{ id: 'ex', cols: examples }, { id: 'own', cols: ['C'] }, { id: 'aves', cols: span(...birds).map((c) => 'a' + c) }, { id: 'suinos', cols: span(...pigs).map((c) => 'a' + c) }];
+  const groupOf = (set) => GROUPS.find((g) => g.cols.includes(set)), feed = (set) => set[0] === 'a';
+  const incl = { sheet: 'Aves e Suínos', fields: [{ id: 'f_incl', cell: 'C6', min: 5, max: 1000, scale: 100, unit: '%' }] };
+  const levels = { sheet: 'Nutrientes', fields: listTo(b - a + 1, a).map((r) => ({ id: 'n' + r, cell: 'C' + r, name: (lang) => SUPP.NUTRIENTS[id][lang][r - 7], min: 0, max: units[r - a] === 'g' ? 1000 : rest.most, exact: true, unit: units[r - a] })) };
+  return {
+    ...peixes, id, Engine: Suplemento, book: `engine/${id}.json`, store: `ppfr-${id}-v1`, saved: `ppfr-${id}-saved`,
+    GROUPS, groupOf, CALCS: { C: levels, ...Object.fromEntries(GROUPS.slice(2).flatMap((g) => g.cols).map((c) => [c, incl])) },
+    keepCalc: (from, to) => feed(from) && feed(to), calcTitle: (set, L) => (feed(set) ? L.inclTitle : L.ownTitle),
+    familyOf: (set) => ({ ex: rest.exampleFam, own: 'own' })[groupOf(set).id] ?? groupOf(set).id,
+    famTag: { bov: 'green', aves: 'pink', suinos: 'yellow', own: 'blue' },
+    setLabel: (set, get, L) => L.sets[set] ?? L.phases[groupOf(set).id][groupOf(set).cols.indexOf(set)],
+    source: (get, set, L) => L.sources[groupOf(set).id], excelRef: (set) => (feed(set) ? `Aves e Suínos!${set.slice(1)}` : null),
+    setNote: (set, L) => (feed(set) ? L.noteFeed : ''),
+    unit: 'kg', limitUnit: '%', limitScale: 100, unitCol: 'E', maxIngs: 25,
+    isFeed: (i) => i > 1 && !SUPP.LEFT_OUT[id].has(i),
+    lib: (get) => listTo(rest.free[0] - 2, 2).filter((i) => !SUPP.LEFT_OUT[id].has(i) && trim(get('Ingredientes', 'B' + (off + i)))),
+    ingName: (get, index, lang) => SUPP.feedName(id, index, lang) ?? trim(get('Ingredientes', 'B' + (off + index))),
+    libMax: () => 100, rowOf: (index) => off + index, gaps: undefined, shown: undefined,
+    nutSlots: listTo(41 - top, top + 1), nutMax: true, nutRows: [9, 41], skipCost: [8], // row 8: the kg of product, always 1
+    nutName: (get, fr, lang) => SUPP.NUTRIENTS[id][lang][fr - 9],
+    noMax: (get, fr) => fr <= top, // placeholders, 100 kg of an element per kg
+    total: () => 1, chartOff: 4,
+    facts(cell, L, fmt, set) {
+      const kg = num(cell('Formular', 'K1')), pct = num(cell('Aves e Suínos', 'D6'));
+      return [[L.costPerKg, fmt(kg, 4), ''], ...(feed(set) ? [[L.f_incl, fmt(pct, 2), '%'], [L.costFeed, fmt(kg * 10 * pct, 2), '']] : [])];
+    },
+    configure(p, st) {
+      const c = st.calc[st.set];
+      p.useRequirement(st.set, c?.f_incl);
+      if (st.set === 'C') for (const f of levels.fields) p.set('Nutrientes', f.cell, c[f.id]);
+      p.useIngredients(st.ingredients);
+    },
+    ...rest,
+  };
+};
+const mineral = supplement({
+  id: 'mineral', hash: 'mi', off: 45, top: 29, examples: ['R', 'Q'], birds: ['L', 'R'], pigs: ['W', 'AC'], exampleFam: 'bov',
+  own: [8, 27], units: [...Array(7).fill('g'), ...Array(9).fill('mg'), 'UI', 'UI', 'mg', 'mg'], most: 1e6,
+  DEFAULT_SET: 'R', free: [112, 205], // the saved workbook: example 2, cattle
+  gaps: (get, i, set, L, lang) => (SUPP.GAPS[i] ? [SUPP.NUTRIENTS.mineral[lang][SUPP.GAPS[i]].toLowerCase()] : []),
+  noMax: (get, fr) => fr <= 29 && fr !== 26 && fr !== 27, // vitamins A and D3: 1,000,000 IU per kg can be reached
+  chartLists: [listTo(7, 6), listTo(8, 13), [21, 22, 23, 24, 25, 5]], chartRows: Array(3).fill([5, 25]),
+});
+const vitaminico = supplement({
+  id: 'vitaminico', hash: 'vi', off: 43, top: 25, examples: ['Q'], birds: ['K', 'Q'], pigs: ['V', 'AB'], exampleFam: 'aves',
+  own: [8, 22], units: ['UI', 'UI', 'UI', 'mg', 'mcg', ...Array(9).fill('mg'), 'g'], most: 1e9,
+  DEFAULT_SET: 'Q', free: [60, 159], // the saved workbook: example 1, pre-starter broilers
+  chartLists: [listTo(4, 6), listTo(9, 10), [19, 20, 21, 5]], chartRows: Array(3).fill([5, 21]),
+});
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico };
 export { okNum, okCalc, okProfit };

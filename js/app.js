@@ -11,7 +11,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const MINERALS = ['cu', 'fe', 'mn', 'se', 'zn']; // the species' mineral source cells, in this order (see species.js)
 const LANG = 'ppfr-lang';
 
-// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos, ?a=equinos, ?a=peixes, ?a=coelhos, ?a=avestruz or ?a=exoticas; none: the choice screen). Its groups, cells and names: species.js.
+// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos, ?a=equinos, ?a=peixes, ?a=coelhos, ?a=avestruz, ?a=exoticas, ?a=mineral or ?a=vitaminico; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
@@ -27,11 +27,12 @@ const ANIMALS = [
   { id: 'equinos', color: 'orange', note: 'pickEquinos', progs: [{ id: 'equinos' }] },
   { id: 'peixes', color: 'teal', note: 'pickPeixes', progs: [{ id: 'peixes' }] },
   { id: 'coelhos', color: 'purple', note: 'pickCoelhos', progs: [{ id: 'coelhos' }] },
+  { id: 'suplementos', color: 'red', note: 'pickSuplementos', progs: [{ id: 'mineral' }, { id: 'vitaminico' }] },
 ];
 const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
 const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
-const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos })[a.id];
-const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, avestruz: L.spAvestruz, exoticas: L.spExoticas })[id];
+const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, suplementos: L.spSuplementos })[a.id];
+const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, avestruz: L.spAvestruz, exoticas: L.spExoticas, mineral: L.spMineral, vitaminico: L.spVitaminico })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
   SP = SPECIES[id];
@@ -71,13 +72,13 @@ const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 
 // ---------- state ----------
 function defaults() { // always from the workbook as saved, never from a solved copy
-  const pristine = new SP.Engine(json, null).book, cell = (s, a) => pristine.get(s, a), ings = [];
+  const pristine = new SP.Engine(json, null).book, cell = (s, a) => pristine.get(s, a), ings = [], scale = SP.limitScale ?? 1; // supplements: the workbook's limits are in kg per kg, the site's in %
   for (let r = 5; r < 5 + maxIngs(); r++) {
     const saved = cell('Ingredientes', 'B' + r), index = saved > 1 ? SP.listIndex?.(r, saved) ?? saved : saved;
-    if (SP.isFeed ? SP.isFeed(index) : index > 1) ings.push({ index, cost: cell('Ingredientes', 'C' + r), min: cell('Ingredientes', 'D' + r) ?? 0, max: cell('Ingredientes', 'E' + r) ?? SP.defMax });
+    if (SP.isFeed ? SP.isFeed(index) : index > 1) ings.push({ index, cost: cell('Ingredientes', 'C' + r), min: (cell('Ingredientes', 'D' + r) ?? 0) * scale, max: (cell('Ingredientes', 'E' + r) ?? SP.defMax / scale) * scale });
   }
   const calc = {};
-  for (const [col, c] of Object.entries(CALCS)) calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? cell(c.sheet, f.cell)]));
+  for (const [col, c] of Object.entries(CALCS)) calc[col] = Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? cell(c.sheet, f.cell) ?? 0]));
   return {
     v: 1, species: SP.id, set: SP.DEFAULT_SET, calc, ingredients: ings,
     ...SP.defaults(cell), batch: cell('Ficha de Mistura', SP.batchCell ?? 'D5') ?? 1000,
@@ -227,7 +228,7 @@ function renderAnimal() {
     if (f.options) return `<div class="field${f.wide ? ' wide' : ''}"><span class="label" id="${id}">${esc(L[f.id])}</span><div class="seg" role="radiogroup" aria-labelledby="${id}">${f.options.map(([val, k]) =>
       `<label><input type="radio" name="${id}" data-calc="${f.id}" value="${val}"${v === val ? ' checked' : ''}><span>${esc(L[k])}</span></label>`).join('')}</div></div>`;
     const sc = f.scale || 1, shown = v / sc, dec = Math.log10(sc);
-    return `<div class="field"><label class="label" for="${id}">${esc(L[f.id])}</label><div class="num"><input id="${id}" inputmode="decimal" data-calc="${f.id}" value="${esc(plain(shown))}" aria-describedby="${id}-r"><span class="unit">${esc({ days: L.days, week: L.week }[f.unit] ?? f.unit)}</span></div><span class="range" id="${id}-r">${fmt(f.min / sc, dec)}–${fmt(f.max / sc, dec)}</span></div>`;
+    return `<div class="field"><label class="label" for="${id}">${esc(f.name?.(lang) ?? L[f.id])}</label><div class="num"><input id="${id}" inputmode="decimal" data-calc="${f.id}" value="${esc(plain(shown))}" aria-describedby="${id}-r"><span class="unit">${esc({ days: L.days, week: L.week }[f.unit] ?? f.unit)}</span></div><span class="range" id="${id}-r">${fmt(f.min / sc, dec)}–${fmt(f.max / sc, dec)}</span></div>`;
   }).join('') : '';
   const ref = SP.intakeRef ? SP.intakeRef : SP.intakeOf ? SP.intakeOf(json, state.set) : get(state.set + '6'), IR = SP.intakeRange ?? [200, 20000];
   const pr = state.profit, PR = SP.profitRange;
@@ -260,9 +261,9 @@ function renderAnimal() {
       `<a href="?a=${id}"${id === SP.id ? ' aria-current="page"' : ''}>${esc(pets ? spName(L, id) : id === 'lucro' || id === 'leitelucro' ? L.pickLucroName : L.goalCost)}</a>`).join('')}</nav></div>` : ''}
     <div class="field wide"><label class="label" for="set">${esc(L.requirement)}</label>
       <select id="set">${opts}</select>
-      <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set, L))}${SP.notInExcel?.(state.set) ? '' : ` · Excel <span class="code">Nutrientes!${state.set}</span>`}</p></div>
+      <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set, L))}${SP.notInExcel?.(state.set) ? '' : ` · Excel <span class="code">${esc(SP.excelRef?.(state.set) ?? `Nutrientes!${state.set}`)}</span>`}</p></div>
     ${profit}
-    ${calc ? `<fieldset class="calc"><legend>${esc(L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
+    ${calc ? `<fieldset class="calc"><legend>${esc(SP.calcTitle?.(state.set, L) ?? L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
     ${SP.setNote?.(state.set, L, cell, lang) ? `<p class="note">${esc(SP.setNote(state.set, L, cell, lang))}</p>` : ''}
     ${SP.skins ? `<div class="field wide"><span class="label" id="skin-l">${esc(L.skin)}</span>
       <div class="swatches" role="radiogroup" aria-labelledby="skin-l">${[['', L.skinOff], ...SP.skins.map((k) => [k, L.skinNames[k]])].map(([k, n]) =>
@@ -299,12 +300,12 @@ function renderIngredients() {
   const L = t(), n = state.ingredients.length;
   $('#ing-count').textContent = fill(L.of30, { n, m: maxIngs() });
   $('#ing-body').innerHTML = state.ingredients.map((x, i) => {
-    const name = ingName(x.index), gaps = SP.gaps?.(cell, x.index, state.set, L);
+    const name = ingName(x.index), gaps = SP.gaps?.(cell, x.index, state.set, L, lang);
     return `<tr data-i="${i}">
       <th scope="row"><span class="ing-name">${esc(name)}</span>${mineIng(x.index) ? ` <span class="chip">${esc(L.yours)}</span>` : ''}${gaps?.length ? `<span class="gap">${esc(fill(L.gap, { x: gaps.join(', ') }))}</span>` : ''}</th>
       <td><input inputmode="decimal" data-k="cost" value="${esc(plain(x.cost))}" aria-label="${esc(L.price + ' ' + L.perKg + ': ' + name)}" placeholder="0,00"></td>
-      <td><input inputmode="decimal" data-k="min" value="${esc(plain(x.min))}" aria-label="${esc(`${L.min} ${SP.unit}: ${name}`)}"></td>
-      <td><input inputmode="decimal" data-k="max" value="${esc(plain(x.max))}" aria-label="${esc(`${L.max} ${SP.unit}: ${name}`)}"></td>
+      <td><input inputmode="decimal" data-k="min" value="${esc(plain(x.min))}" aria-label="${esc(`${L.min} ${limitUnit()}: ${name}`)}"></td>
+      <td><input inputmode="decimal" data-k="max" value="${esc(plain(x.max))}" aria-label="${esc(`${L.max} ${limitUnit()}: ${name}`)}"></td>
       <td><button class="icon" data-remove="${i}" aria-label="${esc(fill(L.remove, { x: name }))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`;
   }).join('');
   const add = $('#add');
@@ -624,7 +625,7 @@ function mixTable({ s, st }) {
   const rows = st.ingredients.map((x, i) => ({ x, e: s.E[i] })).filter((o) => o.e > 1e-9).sort((a, b) => b.e - a.e);
   return `<div class="field inline"><label class="label" for="batch">${esc(L.batch)}</label><div class="num"><input id="batch" inputmode="decimal" value="${esc(plain(state.batch))}"><span class="unit">${esc(herd ? L.herdUnit : 'kg')}</span></div></div>
     <table class="data mix"><thead><tr><th scope="col">${esc(L.ingredient)}</th><th scope="col" class="n">kg</th><th scope="col" class="n">g</th><th scope="col" class="n">%</th></tr></thead>
-    <tbody>${rows.map(({ x, e }) => { const kg = B * e / total; return `<tr><th scope="row">${esc(ingName(x.index))}</th><td class="n fig">${fmt(kg, 3)}</td><td class="n fig">${kg <= 1 ? fmt(kg * 1000, 1) : ''}</td><td class="n fig">${fmt(e * 100 / total, 3)}</td></tr>`; }).join('')}</tbody>
+    <tbody>${rows.map(({ x, e }) => { const kg = B * e / total; return `<tr><th scope="row">${esc(ingName(x.index))}</th><td class="n fig">${fmt(kg, 3)}</td><td class="n fig">${kg <= 1 ? fmt(kg * 1000, kg < 0.01 ? 3 : 1) : ''}</td><td class="n fig">${fmt(e * 100 / total, 3)}</td></tr>`; }).join('')}</tbody>
     <tfoot><tr><th scope="row">${esc(L.total)}</th><td class="n fig">${fmt(B, 3)}</td><td></td><td class="n fig">${fmt(100, 3)}</td></tr></tfoot></table>`;
 }
 
@@ -814,12 +815,13 @@ function renderChrome() {
       + (many ? `<div class="sp-progs">${a.progs.map((p) => `<a href="?a=${p.id}"${p === pr ? ' aria-current="page"' : ''}>${esc(spName(L, p.id))}</a>`).join('')}</div>` : '');
   } else $('#species').innerHTML = '';
   $('#species').hidden = !SP;
-  document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = SP?.unit ?? ''; });
+  document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = SP ? limitUnit() : ''; });
   document.title = SP ? `PPFR ${id2name(L)}: ${L.tagline.toLowerCase()}` : `PPFR: ${L.taglineAll.toLowerCase()}`;
   if (SP) setBusy(working);
 }
 const id2name = (L) => spName(L, SP.id);
 const costDec = () => SP.costDec ?? 2; // dogs and cats: cents per animal per day
+const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
@@ -913,7 +915,7 @@ function bind() {
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.id === 'set') { const before = state.set; if (SP.keepCalc) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
+    if (el.id === 'set') { const before = state.set; if (SP.keepCalc === true || SP.keepCalc?.(before, el.value)) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
@@ -946,7 +948,7 @@ function bind() {
     }
     if (el.dataset.calc && el.type !== 'radio' && el.tagName !== 'SELECT') {
       const f = CALCS[state.set].fields.find((q) => q.id === el.dataset.calc), sc = f.scale || 1;
-      if (!rangeError(el, f.min / sc, f.max / sc, Math.log10(sc))) { state.calc[state.set][f.id] = Math.round(v * sc); touch(); }
+      if (!rangeError(el, f.min / sc, f.max / sc, Math.log10(sc))) { state.calc[state.set][f.id] = f.exact ? v : Math.round(v * sc); touch(); }
       return;
     }
     if (el.dataset.pr && el.type !== 'radio') { // radios also fire input: the change handler takes them

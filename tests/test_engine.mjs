@@ -14,6 +14,7 @@
 // Horses, the NRC's 2007 tables: 23. every printed figure, the misprints corrected, the calculated minerals and vitamins against other sources.
 // Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, the corrections, all tables, names, missing data, costs, added items.
 // Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 37 tables, names, notes, costs, added items.
+// Mineral and vitamin supplements (engine/mineral.json, vitaminico.json): 27. Formulas, the saved cases, every table and inclusion, the user's own levels, names, added items.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -792,6 +793,87 @@ if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104,
   if (tight.length < 3) b.push(`binding ${tight}`); for (const fr of tight) { const x = stricter(qj, highs, base, fr, 'min'); if (!(x > c0 - 1e-9)) b.push(`stricter ${fr} ${x} vs ${c0}`); }
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} feeds, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 30).join(', ') : ''}`);
+}
+if (part(27)) for (const [id, nTables, nLib, saved] of [['mineral', 17, 106, 1.142308163694], ['vitaminico', 16, 58, 0.912135842525]]) { // supplements: kg per kg of product
+  const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', A = 'Aves e Suínos', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
+  const wb = new Book(qj), get = (s, a) => wb.get(s, a), N = qj.sheets.Nutrientes, top = S.nutSlots[0] - 1;
+  for (const [s, cells] of Object.entries(qj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
+    if (typeof f !== 'string' || !f.startsWith('=') || /NOW\(\)/.test(f)) continue;
+    n++; const v = get(s, a); if (!same(v, cached)) bad.push(`${s}!${a} ${JSON.stringify(v)} vs ${JSON.stringify(cached)}`);
+  }
+  report(`${id}: formulas`, !bad.length, `${n} formulas, ${bad.length} mismatches${bad.length ? '; ' + bad.slice(0, 5).join(' | ') : ''}`);
+  const all = [], sets = S.GROUPS.flatMap((g) => g.cols), lib = S.lib(get);
+  for (let r = 5; r <= 29; r++) all.push({ index: get('Ingredientes', 'B' + r) || 1, cost: get('Ingredientes', 'C' + r) || 0, min: (get('Ingredientes', 'D' + r) || 0) * 100, max: (get('Ingredientes', 'E' + r) ?? 1) * 100 });
+  const calc = Object.fromEntries(Object.entries(S.CALCS).map(([c, x]) => [c, Object.fromEntries(x.fields.map((f) => [f.id, get(x.sheet, f.cell) || 0]))]));
+  const ings = all.filter((x) => S.isFeed(x.index)), base = { species: id, set: S.DEFAULT_SET, calc, ingredients: ings, ...S.defaults(get) }, now = run(qj, highs, base);
+  // The saved case with the workbook's own list. The vitamin one fills the product up with a blank row that costs nothing (63.7%): the site has the inert carrier do it.
+  const excel = run(qj, highs, { ...base, ingredients: all }), sum = (E, index) => all.reduce((s, x, i) => s + (x.index === index ? E(i) : 0), 0);
+  const diff = Math.max(...all.map((x) => Math.abs(sum((i) => excel.s.E[i], x.index) - sum((i) => get(F, 'E' + (8 + i)) || 0, x.index)))); // (per ingredient: the blank row takes several places)
+  report(`${id}: saved Solver case`, !excel.s.check.length && Math.abs(excel.s.cost - saved) < 1e-9 && Math.abs(excel.p.num(F, 'I1') / 1000 - saved) < 1e-9 && diff < 1e-6 && Math.abs(now.s.cost - (id === 'mineral' ? saved : saved + 0.1 * get(F, 'E24'))) < 1e-9, `cost ${excel.s.cost} vs Excel ${saved}, max amount diff ${diff.toExponential(1)} kg; on the site ${now.s.cost.toFixed(6)}`);
+  if (new Set(sets).size !== nTables || lib.length !== nLib || ings.some((x) => !lib.includes(x.index))) b.push(`tables ${sets.length}, library ${lib.length}`);
+  for (const a of Object.keys(qj.sheets[A])) if (/^[A-Z]+7$/.test(a) && a !== qj.feed.now + '7' && !sets.includes('a' + a.slice(0, -1))) b.push(`table ${a}`); // every filled column has its table
+  const how = {}; let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let t = 0; t < 12; t++) for (const set of sets) {
+    const st = structuredClone({ ...base, set });
+    if (t) {
+      for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd();
+      while (st.ingredients.length < 25) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.1 + rnd() * 30, min: 0, max: 100 }); }
+      if (set[0] === 'a') st.calc[set].f_incl = Math.round(20 + rnd() * 200);
+    }
+    const r = run(qj, highs, st), w = `${set}#${t}`; how[r.s.status] = (how[r.s.status] ?? 0) + 1;
+    for (let fr = 10; fr <= top; fr++) { // the requirement, worked out here from the table
+      const incl = st.calc[set]?.f_incl / 100, [raw] = set[0] === 'a' ? qj.sheets[A][set.slice(1) + (id === 'mineral' ? fr - 7 : fr)] ?? [0] : N[set + (fr - 2)] ?? [0];
+      const k = set[0] !== 'a' ? 1 : id === 'vitaminico' && fr === 14 ? 1000 : id === 'vitaminico' && fr >= 24 ? 0.001 : 1; // mg of B12 to mcg; mg of antioxidant to g
+      const want = set[0] !== 'a' ? Number(raw) || 0 : id === 'mineral' && fr < 17 || id === 'vitaminico' && fr === 25 ? 0 : ((Number(raw) || 0) * 100 * k) / incl;
+      if (Math.abs(r.p.num(F, 'I' + fr) - want) > 1e-9 * Math.max(1, want)) b.push(`${w}: limit ${fr} ${r.p.num(F, 'I' + fr)} vs ${want}`);
+    }
+    if (r.s.status === 'Infeasible') { const d = r.p.diagnose(r.s.model); if (!d.rows?.length) b.push(`${w}: no diagnosis`); continue; }
+    if (r.s.status !== 'Optimal' || r.s.check.length || Math.abs(r.s.E.reduce((x, y) => x + y, 0) - 1) > 1e-7) b.push(`${w}: ${r.s.status} ${r.s.check?.[0]}`);
+  }
+  if ((how.Infeasible ?? 0) > how.Optimal / 5) b.push('too many without a formula');
+  const T3 = ['pt', 'en', 'es'];
+  for (const l of T3) {
+    const T = tr(l, id), labels = sets.map((c) => S.setLabel(c, null, T)), names = lib.map((i) => S.ingName(() => '', i, l)), nuts = Array.from({ length: top - 8 }, (_, i) => S.nutName(get, 9 + i, l));
+    if (new Set(labels).size !== nTables || labels.some((x) => !x) || S.GROUPS.some((g) => !T.g[g.id])) b.push(`labels ${l}`);
+    if (names.some((x) => !x) || new Set(names).size !== names.length) b.push(`names ${l}: ${lib.filter((i, k) => !names[k] || names.indexOf(names[k]) !== k)}`);
+    if (nuts.some((x) => !x) || new Set(nuts).size !== nuts.length) b.push(`nutrients ${l}`);
+    if (sets.some((c) => !T.tagShort[S.familyOf(c)] || !S.famTag[S.familyOf(c)] || !S.source(get, c, T))) b.push(`tag or source ${l}`);
+    if (T.chartGroups.length !== S.chartLists.length || S.chartRows.length !== S.chartLists.length || S.CALCS.C.fields.some((f) => !f.name(l)) || !T.f_incl || !T.pickSuplementos || !T.spMineral || !T.spVitaminico) b.push(`texts ${l}`);
+  }
+  // names against the workbook's own words and figures
+  const fold = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), digits = (x) => (String(x).replace(/(\d)\.(\d{3})/g, '$1$2').match(/\d+(,\d+)?/g) ?? []);
+  for (const i of lib) {
+    const own = fold(get('Ingredientes', 'B' + S.rowOf(i))).replace('vitamina biotina', 'biotina').replace('colina cl', 'cloreto de colina').replace(/^piridoxina|^tiamina hidro/, 'cloridrato de').replace('tiamina mono', 'mono').replace('vit.c', 'vitamina c').replace('vit. c', 'vitamina c').replace(/^acido ascorbico |^l-asc/, 'vitamina c').replace('vitamina k', 'vitamina k3').replace('riboflavina', 'riboflavina (b2)'), site = fold(S.ingName(get, i, 'pt'));
+    if (own.slice(0, 9) !== site.slice(0, 9)) b.push(`name ${i}: ${own} / ${site}`);
+    if (id === 'mineral') for (const d of digits(own)) if (!digits(site).some((x) => x === d)) b.push(`grade ${i}: ${own} / ${site}`);
+    const g = /, (\d+)% (P|S|Ca|Co|Fe|Zn)\b/.exec(S.ingName(get, i, 'pt')); // the grade in the name is what the row holds
+    if (g) { const [c, k] = { Ca: ['I', 10], P: ['J', 10], S: ['N', 10], Co: ['P', 1e4], Fe: ['R', 1e4], Zn: ['V', 1e4] }[g[2]]; if (Math.abs(get('Ingredientes', c + S.rowOf(i)) / k - g[1]) > 1e-9) b.push(`content ${i} ${site}`); }
+    const filled = Object.keys(qj.sheets.Ingredientes).some((a) => a.endsWith(String(S.rowOf(i))) && /^([I-Z]|A[A-B])\d+$/.test(a) && +a.replace(/\D/g, '') === S.rowOf(i) && num0(qj.sheets.Ingredientes[a]) > 0);
+    if (!filled && !/^inerte/.test(site)) b.push(`empty ${i} ${site}`);
+  }
+  for (let fr = 9; fr <= top; fr++) { const h = fold(get(F, 'H' + fr)).trim().replace(/^vit\./, 'vitamina').replace(/^ac\./, 'acido').replace('bht', 'antioxidante'), q = fold(S.nutName(get, fr, 'pt')); if (q.slice(0, 5) !== h.slice(0, 5)) b.push(`nutrient ${fr}: ${q} / ${h}`); }
+  for (const f of S.CALCS.C.fields) if (f.unit !== N['E' + f.cell.slice(1)][0]) b.push(`unit ${f.id}`);
+  if (S.chartLists.flat().map((x) => x + 4).sort((x, y) => x - y).join() !== Array.from({ length: top - 8 }, (_, i) => 9 + i).join() || S.chartLists.flat().some((gr) => qj.sheets['Gráficos']['Q' + gr]?.[0] !== `=Formular!J${gr + 4}`)) b.push('chart rows');
+  if (id === 'mineral') { const gap = (i) => S.gaps(get, i, 'R', tr('pt', id), 'pt').join(); if (gap(20) !== 'cloro' || gap(29) !== 'potássio' || gap(36) !== 'sódio' || gap(47) !== 'cobre' || gap(83) !== 'enxofre' || gap(25)) b.push('missing data'); }
+  // the user's own levels: the example's to begin with, then higher ones
+  const own = run(qj, highs, { ...base, set: 'C' }); if (Math.abs(own.s.cost - now.s.cost) > 1e-12) b.push(`own levels ${own.s.cost}`);
+  const up = structuredClone({ ...base, set: 'C' }); for (const k in up.calc.C) up.calc.C[k] *= 1.01; const upr = run(qj, highs, up); if (upr.s.status !== 'Optimal' || !(upr.s.cost > own.s.cost) || Math.abs(upr.p.num(F, 'J10') / (now.p.num(F, 'I10') * 1.01) - 1) > 1e-6) b.push('own levels, higher');
+  // limits in %, the totals and what users add
+  { const q = (f) => run(qj, highs, { ...base, ingredients: ings.map(f) }), some = q((x, i) => (i ? x : { ...x, min: 20 })); if (Math.abs(some.s.E[0] - 0.2) > 1e-9 && some.s.E[0] < 0.2) b.push('minimum in %');
+    const low = q((x) => ({ ...x, max: 2 })), d = low.p.diagnose(low.s.model); if (Math.abs(d.total - 2 * ings.length) > 1e-9) b.push(`total ${d.total}`); }
+  const cols = MINE.compCols(qj, S), big = now.s.E.indexOf(Math.max(...now.s.E)), src = S.rowOf(ings[big].index), val = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + src)]).filter(([, y]) => typeof y === 'number' && y !== 0));
+  const mineIt = { ings: [{ index: S.free[0], name: 'Teste', v: val }], nuts: [] }, twin = run(qj, highs, { ...base, custom: mineIt, ingredients: ings.map((x, i) => (i === big ? { ...x, index: S.free[0] } : x)) });
+  if (cols.length !== top - 8 || !MINE.check(mineIt, S, cols) || Math.abs(twin.s.cost - now.s.cost) > 1e-9) b.push(`copied ingredient ${cols.length} ${twin.s.cost}`);
+  for (const i of S.free) if (get('Ingredientes', 'B' + S.rowOf(i)) != null || get('Ingredientes', 'G' + S.rowOf(i)) !== 1) b.push(`free row ${i}`);
+  for (const fr of S.nutSlots) {
+    const q = (min, max) => run(qj, highs, { ...base, custom: { ings: [], nuts: [{ fr, name: 'Teste', unit: 'mg', min, max, v: Object.fromEntries(ings.map((x) => [x.index, 1 + (x.index % 7)])) }] } }), have = q(null, null).p.num(F, 'J' + fr), r = q(have * 1.002, null), z = q(null, have * 0.998);
+    if (!(have > 0) || r.s.status !== 'Optimal' || Math.abs(r.p.num(F, 'J' + fr) / (have * 1.002) - 1) > 1e-6 || r.p.book.get(F, 'L' + fr) !== 'mg' || (z.s.status === 'Optimal' && z.p.num(F, 'J' + fr) > have * 0.998 * (1 + 1e-7))) b.push(`new nutrient ${fr} ${r.s.status} ${z.s.status}`);
+  }
+  const c0 = costOf(now, base), tight = Array.from({ length: top - 9 }, (_, i) => 10 + i).filter((fr) => now.p.num(F, 'I' + fr) > 0 && Math.abs(now.p.num(F, 'J' + fr) / now.p.num(F, 'I' + fr) - 1) < 1e-7);
+  if (Math.abs(c0 - 1000 * now.s.cost) > 1e-6 || tight.length < 8) b.push(`binding ${tight}`);
+  for (const fr of tight) { const x = stricter(qj, highs, base, fr, 'min'); if (!(x > c0 - 1e-9)) b.push(`stricter ${fr} ${x} vs ${c0}`); }
+  { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3); if (i >= 0) { const gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); } }
+  report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} ingredients, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 30).join(', ') : ''}`);
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), rows = JSON.parse(read('./fixtures/br-corte-2023.json')), F = 'Formular', S = cj.sheets.BRCorte2023, bad = [];

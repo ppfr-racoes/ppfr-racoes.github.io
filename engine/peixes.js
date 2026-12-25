@@ -1,4 +1,5 @@
-// PPFR Peixes (v2.0, March 2011), PPFR Coelhos (v2.0, April 2013), PPFR Avestruz and PPFR Aves (v2.0, August 2010): each workbook's own formulas (via xl.js) + its saved Solver
+// PPFR Peixes (v2.0, March 2011), PPFR Coelhos (v2.0, April 2013), PPFR Avestruz and PPFR Aves (v2.0, August 2010), PPFR Suplemento Mineral (v2.0,
+// June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
 import { PPFR } from './ppfr.js?v=20261225g';
@@ -49,7 +50,7 @@ export class Peixes extends PPFR {
     return { status: 'Optimal', E, cost: this.num(F, 'K1'), refined: false, duals: res.Rows, rc: this.rows.map((_, i) => res.Columns['x' + i]?.Dual ?? 0), model, check: this.check() };
   }
   diagnose(model) { // limits that cannot add up to 100%: say so, instead of blaming a nutrient
-    const [lo, hi] = [model.lo, model.hi].map((v) => v.reduce((a, b) => a + b, 0)), crossed = model.lo.some((l, i) => l > model.hi[i]);
+    const [lo, hi] = [model.lo, model.hi].map((v) => (v.reduce((a, b) => a + b, 0) / this.json.solver.total[1]) * 100), crossed = model.lo.some((l, i) => l > model.hi[i]);
     if (!crossed && (hi < 100 - 1e-9 || lo > 100 + 1e-9)) return { total: hi < 100 ? hi : lo };
     return super.diagnose(model);
   }
@@ -76,4 +77,21 @@ export class Avestruz extends Peixes {
 
 export class Exoticas extends Peixes { // PPFR Aves: 25 rows, like the fish
   get reqRows() { return [2, 90]; } // Macro1..Macro33
+}
+
+export class Suplemento extends Peixes { // mineral and vitamin supplements: amounts in kg per kg of product (total = 1)
+  constructor(...a) { super(...a); this.book.set(F, 'I1', '=1000*K1/J8'); } // the site reads I1: here, the cost of a tonne of product
+  // An example's column (Nutrientes, levels per kg of product) or, "a" + column, a table of "Aves e Suínos" (levels per kg of feed): the
+  // sheet turns it into levels per kg of product at the inclusion given (C6, hundredths of a percent), and its macro pastes those into column C.
+  useRequirement(set, incl) {
+    if (set[0] !== 'a') { this.useRequirementColumn(set); return; }
+    const S = 'Aves e Suínos', A = this.json.sheets[S], { now, rows: [a, b], out } = this.json.feed;
+    for (let r = a; r <= b; r++) this.book.set(S, now + r, A[set.slice(1) + r]?.[0] ?? null);
+    this.book.set(S, 'C6', incl);
+    const v = Array.from({ length: 32 }, (_, i) => this.num('Nutrientes', out + (8 + i)));
+    v.forEach((x, i) => this.book.set('Nutrientes', 'C' + (8 + i), x));
+  }
+  get reqRows() { return [8, 39]; }
+  useIngredients(list) { super.useIngredients(list.map((x) => ({ ...x, min: (x.min ?? 0) / 100, max: (x.max ?? 100) / 100 }))); } // the site's limits are in %
+  fullScale() { return 1; }
 }
