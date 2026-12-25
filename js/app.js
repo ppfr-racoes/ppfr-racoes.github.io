@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225j';
-import { applyToBook } from './sheet.js?v=20261225j';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225j';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225j';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225j';
-import * as MINE from './mine.js?v=20261225j';
-import { withProfit } from '../engine/lucro.js?v=20261225j';
+import { startSolver, call } from './solver.js?v=20261225k';
+import { applyToBook } from './sheet.js?v=20261225k';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225k';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225k';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225k';
+import * as MINE from './mine.js?v=20261225k';
+import { withProfit } from '../engine/lucro.js?v=20261225k';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -95,7 +95,7 @@ function load() {
 function loadLang() { // one language for the whole site; older visits kept it in the swine state
   let l = null;
   try { l = localStorage.getItem(LANG) || JSON.parse(localStorage.getItem(SPECIES.suinos.store))?.lang; } catch {}
-  return LANGS[l] ? l : navigator.language?.startsWith('es') ? 'es' : navigator.language?.startsWith('en') ? 'en' : 'pt';
+  return LANGS[l] ? l : 'pt'; // not the browser's language: search engines ask in English and would index the site in English
 }
 const save = () => { try { localStorage.setItem(SP.store, JSON.stringify(state)); } catch {} };
 function touch() { edits++; save(); if (!stale) { stale = true; markStale(); } }
@@ -826,7 +826,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225j" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225k" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -844,7 +844,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225j'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225k'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1017,7 +1017,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225j', 'vendor/highs.mjs?v=20261225j', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225k', 'vendor/highs.mjs?v=20261225k', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1042,7 +1042,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225j')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225k')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

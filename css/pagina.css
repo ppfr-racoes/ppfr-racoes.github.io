@@ -1,0 +1,21 @@
+/* The text page of one animal (racao-para-…/index.html, written by tools/paginas.mjs): the first screen's title and tag, then reading panels. */
+.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 32px clamp(32px, 6vw, 88px); align-items: center; }
+.lead .pick-card { display: flex; }
+.lead .pick-name.long { font-size: clamp(32px, 3.2vw, 42px); }
+.sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: clamp(36px, 5vw, 60px); }
+.wide { grid-column: 1 / -1; }
+.sheet p, .sheet li { max-width: 68ch; text-wrap: pretty; }
+.sheet p { margin: 0 0 12px; }
+.sheet .src { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.sheet ol { margin: 0; padding-left: 22px; } .sheet li { margin-bottom: 9px; } .sheet li::marker { font-weight: 800; }
+.sheet h3 { margin: 0 0 4px; font: 700 15px/1.35 var(--font); }
+.sheet .data thead th { position: static; white-space: normal; vertical-align: bottom; }
+.sheet .nums :is(td, thead th:not(:first-child)) { text-align: right; }
+.sheet .nums thead th:first-child { width: 36%; }
+.sheet .data :is(th, td):first-child { padding-left: 0; } .sheet .data :is(th, td):last-child { padding-right: 0; }
+.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 48px; } .faq p { margin: 0; }
+.open { display: inline-flex; gap: 10px; align-items: center; justify-content: center; width: auto; min-height: 54px; padding: 8px 26px; text-decoration: none; }
+.end { margin: clamp(28px, 4vw, 44px) 0 0; }
+.others { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+@media (max-width: 899px) { .lead, .sheet, .faq { grid-template-columns: minmax(0, 1fr); } .lead .pick-card { width: min(100%, 460px); } .bar { flex-wrap: nowrap; } .bar .bar-end { width: auto; margin-left: auto; } }
+@media (max-width: 519px) { .sheet .data { font-size: 13px; } .sheet .data :is(th, td) { padding-left: 5px; padding-right: 5px; } .open { width: 100%; font-size: 19px; } }
