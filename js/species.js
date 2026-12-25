@@ -1,22 +1,24 @@
 // The workbooks behind the site: PPFR Suínos (v2.0), PPFR Frango de corte (v3.0, PNL Custo Mínimo, and its maximum-profit
-// layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte.
+// layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat and PPFR Equinos.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261224y';
-import { Frango } from '../engine/frango.js?v=20261224y';
-import { Lucro } from '../engine/lucro.js?v=20261224y';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261224y';
-import { Leite, nextCol } from '../engine/leite.js?v=20261224y';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261224y';
-import { feedName, BANNED } from './names-leite.js?v=20261224y';
-import { Corte, MILK } from '../engine/corte.js?v=20261224y';
-import * as BEEF from './names-corte.js?v=20261224y';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261224y';
-import * as PET from './names-pet.js?v=20261224y';
-import { colNum, colStr } from '../engine/xl.js?v=20261224y';
-import * as SW from './sets.js?v=20261224y';
-import * as SHEET_SW from './sheet.js?v=20261224y';
-import * as SHEET_FR from './sheet-frango.js?v=20261224y';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261224y';
+import { PPFR } from '../engine/ppfr.js?v=20261225a';
+import { Frango } from '../engine/frango.js?v=20261225a';
+import { Lucro } from '../engine/lucro.js?v=20261225a';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261225a';
+import { Leite, nextCol } from '../engine/leite.js?v=20261225a';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261225a';
+import { feedName, BANNED } from './names-leite.js?v=20261225a';
+import { Corte, MILK } from '../engine/corte.js?v=20261225a';
+import * as BEEF from './names-corte.js?v=20261225a';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261225a';
+import * as PET from './names-pet.js?v=20261225a';
+import { Equinos, split } from '../engine/equinos.js?v=20261225a';
+import * as HORSE from './names-equinos.js?v=20261225a';
+import { colNum, colStr } from '../engine/xl.js?v=20261225a';
+import * as SW from './sets.js?v=20261225a';
+import * as SHEET_SW from './sheet.js?v=20261225a';
+import * as SHEET_FR from './sheet-frango.js?v=20261225a';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261225a';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -592,5 +594,74 @@ const pet = ({ id, hash, Engine, GROUPS, CALCS, DEFAULT_SET, other, intake, inta
 };
 const caes = pet({ id: 'caes', hash: 'ca', Engine: Pet, GROUPS: DOG_GROUPS, CALCS: DOG_CALCS, DEFAULT_SET: 'J', other: [237, 238, 284], intake: 680, intakeRange: [1, 3000], perIntake: 1 }); // the saved workbook
 const gatos = pet({ id: 'gatos', hash: 'ga', Engine: Gato, GROUPS: CAT_GROUPS, CALCS: CAT_CALCS, DEFAULT_SET: 'W', other: [262, 282], intake: 100, intakeRange: [1, 300], perIntake: 10 }); // E7's spin: 1..3000
-export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos };
+// ---------- horses ----------
+// A table is named by its first minimum in Nutrientes: H7, J7 and L7 are the three complete examples (NRC, 2007). The others, further down
+// the sheet and without a button, are the NRC's 1989 tables (maintenance energy 1.4 + 0.03 × weight), one block per adult weight.
+const EQ_BLOCKS = [[200, 'T', 'BD', 93], [400, 'T', 'BB', 58], [500, 'BD', 'CN', 58], [600, 'CP', 'DZ', 58], [700, 'EB', 'FL', 58], [800, 'FN', 'GX', 58], [900, 'GZ', 'IJ', 58]];
+const EQ_GROUPS = [{ id: 'ex', cols: ['H7', 'J7', 'L7'] }, ...EQ_BLOCKS.map(([kg, a, b, row]) => ({ id: 'w' + kg, cols: span(a, b).filter((_, i) => i % 2 === 0).map((c) => c + row) }))];
+const eqGroupOf = (set) => EQ_GROUPS.find((g) => g.cols.includes(set));
+const eqCat = (set) => { const { id, cols } = eqGroupOf(set); return cols.indexOf(set) + (id === 'w400' ? 1 : 0); }; // 0..18 (L.cats); the 400 kg block has no maintenance table
+const EQ_EX_FAM = ['adult', 'mare', 'grow'];
+const EQ_SHARE = { sheet: 'Nutrientes', fields: [{ id: 'fShare', cell: 'A200', min: 1, max: 99, unit: '%' }] }; // the sheet's spinner
+const EQ_NUT = { // Formular rows 8..33: the workbook mixes Portuguese and English
+  pt: ['Matéria seca', 'Energia digestível', 'Proteína bruta', 'Lisina', 'Cálcio', 'Fósforo', 'Sódio', 'Cloro', 'Potássio', 'Magnésio', 'Enxofre', 'Cobalto', 'Cobre', 'Iodo', 'Ferro', 'Manganês', 'Zinco', 'Selênio', 'Vitamina A', 'Vitamina D', 'Vitamina E', 'Vitamina B1 (tiamina)', 'Vitamina B2 (riboflavina)', 'Volumoso', 'Concentrado', 'Relação volumoso/concentrado'],
+  en: ['Dry matter', 'Digestible energy', 'Crude protein', 'Lysine', 'Calcium', 'Phosphorus', 'Sodium', 'Chlorine', 'Potassium', 'Magnesium', 'Sulfur', 'Cobalt', 'Copper', 'Iodine', 'Iron', 'Manganese', 'Zinc', 'Selenium', 'Vitamin A', 'Vitamin D', 'Vitamin E', 'Vitamin B1 (thiamin)', 'Vitamin B2 (riboflavin)', 'Forage', 'Concentrate', 'Forage to concentrate ratio'],
+  es: ['Materia seca', 'Energía digestible', 'Proteína bruta', 'Lisina', 'Calcio', 'Fósforo', 'Sodio', 'Cloro', 'Potasio', 'Magnesio', 'Azufre', 'Cobalto', 'Cobre', 'Yodo', 'Hierro', 'Manganeso', 'Zinc', 'Selenio', 'Vitamina A', 'Vitamina D', 'Vitamina E', 'Vitamina B1 (tiamina)', 'Vitamina B2 (riboflavina)', 'Forraje', 'Concentrado', 'Relación forraje/concentrado'],
+};
+const equinos = {
+  id: 'equinos', Engine: Equinos, book: 'engine/equinos.json', sheet: null, hash: 'eq',
+  store: 'ppfr-equinos-v1', saved: 'ppfr-equinos-saved',
+  GROUPS: EQ_GROUPS, CALCS: Object.fromEntries(EQ_GROUPS.flatMap((g) => g.cols).map((set) => [set, EQ_SHARE])), keepCalc: true,
+  DEFAULT_SET: 'L7', // the saved workbook: example 3
+  groupOf: eqGroupOf, isDaily: () => true,
+  familyOf(set) { const k = eqCat(set); return eqGroupOf(set).id === 'ex' ? EQ_EX_FAM[k] : k < 2 ? 'adult' : k < 7 ? 'mare' : k < 10 ? 'work' : 'grow'; },
+  setLabel(set, get, L, locale) { // growing horses: with their present weight, which stands three rows above the table
+    const k = eqCat(set), { col, row } = split(set);
+    return eqGroupOf(set).id === 'ex' ? L.examples[k] : L.cats[k] + (k > 9 && get ? ` · ${num(get(col + (row - 3))).toLocaleString(locale)} kg` : '');
+  },
+  groupInLabel: (set) => eqGroupOf(set).id !== 'ex',
+  savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C4')), 0)} kg`,
+  famTag: { adult: 'orange', mare: 'pink', work: 'blue', grow: 'green' },
+  source: (get, set) => (eqGroupOf(set).id === 'ex' ? 'NRC, 2007' : 'NRC, 1989'),
+  setNote: (set, L) => (eqGroupOf(set).id === 'ex' ? '' : L.fewMinerals),
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 39, batchCell: 'E5',
+  isFeed: (i) => i > 2 && !HORSE.LEFT_OUT.has(i),
+  lib(get) { // drop-down $B$53:$B$622 (index 1 = row 53): the named rows
+    const out = [];
+    for (let i = 3; i <= 377; i++) if (!HORSE.LEFT_OUT.has(i) && trim(get('Ingredientes', 'B' + (52 + i)))) out.push(i);
+    return out;
+  },
+  ingName: (get, index, lang) => HORSE.feedName(index, lang) ?? trim(get('Ingredientes', 'B' + (52 + index))),
+  libMax: (get, index) => get('Ingredientes', 'E' + (52 + index)) ?? 100,
+  rowOf: (index) => 52 + index, free: [378, 570], nutSlots: Array.from({ length: 14 }, (_, i) => 34 + i), nutMax: true, // (the saved Solver holds the spare rows with a minimum only)
+  nutName: (get, fr, lang) => EQ_NUT[lang][fr - 8],
+  shown(get, fr) { // the ratio itself, instead of the kg of forage beyond it (see useForage)
+    if (fr !== 33) return undefined;
+    const V = num(get('Formular', 'J31')), C = num(get('Formular', 'J32'));
+    return [num(get('Nutrientes', 'C32')), C > 1e-9 ? V / C : '—', 0];
+  },
+  noMax: (get, fr) => fr > 28 && fr < 34, // the workbook shows a figure there, but its Solver does not hold it
+  total: (get) => num(get('Formular', 'E48')), // as fed
+  nutRows: [8, 47], perKgFeed: false, skipCost: [],
+  chartRows: [[4, 29], [4, 29], [4, 29], [4, 29]], chartOff: 4, chartMaxRow: null, chartByList: true,
+  chartLists: [[4, 5, 6, 7, 27, 28, 29], [8, 9, 10, 11, 12, 13, 14], [15, 16, 17, 18, 19, 20, 21], [22, 23, 24, 25, 26]],
+  costUnit: (daily, L) => L.costDay,
+  facts(cell, L, fmt) {
+    const V = num(cell('Formular', 'J31')), C = num(cell('Formular', 'J32'));
+    return [
+      [L.bWeight, fmt(num(cell('Nutrientes', 'C4')), 0), 'kg'], [L.bGain, fmt(num(cell('Nutrientes', 'C3')), 2), 'kg'],
+      [L.dmIntake, fmt(num(cell('Formular', 'J8')), 2), L.kgDay], [L.fedIntake, fmt(num(cell('Formular', 'E48')), 2), L.kgDay],
+      [L.forageShare, fmt((V / (V + C)) * 100, 1), '%'], [L.costPer100, fmt(num(cell('Formular', 'E1')), 2), ''],
+    ];
+  },
+  defaults: () => ({ minerals: [1, 1, 1, 1, 1] }), // no such choice in this workbook
+  configure(p, st) {
+    p.useRequirementColumn(st.set);
+    p.useForage(st.calc[st.set].fShare);
+    p.useIngredients(st.ingredients);
+  },
+  encode: () => ({}),
+  decode: () => ({}),
+};
+export const SPECIES = { suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos };
 export { okNum, okCalc, okProfit };

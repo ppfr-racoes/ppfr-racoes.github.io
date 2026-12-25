@@ -1,17 +1,17 @@
-import { startSolver, call } from './solver.js?v=20261224y';
-import { applyToBook } from './sheet.js?v=20261224y';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261224y';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261224y';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261224y';
-import * as MINE from './mine.js?v=20261224y';
-import { withProfit } from '../engine/lucro.js?v=20261224y';
+import { startSolver, call } from './solver.js?v=20261225a';
+import { applyToBook } from './sheet.js?v=20261225a';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225a';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225a';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225a';
+import * as MINE from './mine.js?v=20261225a';
+import { withProfit } from '../engine/lucro.js?v=20261225a';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MINERALS = ['cu', 'fe', 'mn', 'se', 'zn']; // the species' mineral source cells, in this order (see species.js)
 const LANG = 'ppfr-lang';
 
-// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes or ?a=gatos; none: the choice screen). Its groups, cells and names: species.js.
+// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos or ?a=equinos; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
@@ -24,11 +24,12 @@ const ANIMALS = [
   { id: 'aves', color: 'pink', note: 'pickAves', progs: [{ id: 'frango', goals: ['frango', 'lucro'] }, { id: 'poedeiras' }] },
   { id: 'bovinos', color: 'green', note: 'pickBovinos', progs: [{ id: 'leite', goals: ['leite', 'leitelucro'] }, { id: 'corte' }] },
   { id: 'pets', color: 'blue', note: 'pickPets', progs: [{ id: 'caes', goals: ['caes', 'gatos'] }] },
+  { id: 'equinos', color: 'orange', note: 'pickEquinos', progs: [{ id: 'equinos' }] },
 ];
 const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
 const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
-const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets })[a.id];
-const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos })[id];
+const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets, equinos: L.spEquinos })[a.id];
+const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos, equinos: L.spEquinos })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
   SP = SPECIES[id];
@@ -260,6 +261,7 @@ function renderAnimal() {
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set))} · Excel <span class="code">Nutrientes!${state.set}</span></p></div>
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
+    ${SP.setNote?.(state.set, L) ? `<p class="note">${esc(SP.setNote(state.set, L))}</p>` : ''}
     ${SP.skins ? `<div class="field wide"><span class="label" id="skin-l">${esc(L.skin)}</span>
       <div class="swatches" role="radiogroup" aria-labelledby="skin-l">${[['', L.skinOff], ...SP.skins.map((k) => [k, L.skinNames[k]])].map(([k, n]) =>
         `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
@@ -513,7 +515,8 @@ const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
 const factRows = (xs) => xs.map(([k, v, u]) => `<div><dt>${label(k)}</dt><dd class="fig">${v} <small>${esc(u)}</small></dd></div>`).join('');
 // A nutrient's figures as shown: requirement, supplied, maximum; and the workbook's shortfall stars (no meaning for a negative requirement).
 const shown = (fr) => SP.shown?.(cell, fr) ?? ['I', 'J', 'K'].map((c) => num(cell('Formular', c + fr)));
-const starsOf = (fr) => (SP.noStars || num(cell('Formular', 'I' + fr)) < 0 ? '' : trim(cell('Formular', 'M' + fr)));
+// With a requirement of 0, a rounding leftover just under it (-4e-16) is not a shortfall either.
+const starsOf = (fr) => { const I = num(cell('Formular', 'I' + fr)); return SP.noStars || I < 0 || (I === 0 && num(cell('Formular', 'J' + fr)) > -1e-6) ? '' : trim(cell('Formular', 'M' + fr)); };
 
 function renderResult(r) {
   const L = t(), box = $('#result');
@@ -621,8 +624,8 @@ function nutrientTable({ p }) {
     const name = nutName(fr);
     if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; // the workbooks' unused placeholder rows
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
-    const bindMin = c.min && num(I) !== 0 && near(num(J), num(I)), bindMax = c.max && near(num(J), num(K));
     const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
+    const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J), num(I)), bindMax = c.max && near(num(J), num(K));
     const active = bindMin || bindMax || !!stars;
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
@@ -744,7 +747,7 @@ async function computeCosts(r) {
     const J = g('Formular', 'J' + fr), unit = trim(p.book.get('Formular', 'L' + fr)).replace(/^-$/, '');
     for (const side of ['min', 'max']) {
       const lim = g('Formular', (side === 'min' ? 'I' : 'K') + fr);
-      if (c[side] && near(J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: lim, unit });
+      if (c[side] && near(J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: SP.shown ? shown(fr)[side === 'min' ? 0 : 2] : lim, unit });
     }
   }
   const outs = st.ingredients.map((x, i) => ({ i, index: x.index, cost: x.cost })).filter(({ i }) => s.E[i] <= 1e-9 && s.model.lo[i] === 0 && s.model.hi[i] > 0);
@@ -770,7 +773,7 @@ function diagnosis({ diag }) {
   if (diag?.bounds) items = `<p>${esc(fill(L.boundsBad, { x: diag.bounds.map((i) => ingName(last.st.ingredients[i].index)).join(', ') }))}</p>`;
   else if (diag?.rows) {
     const all = diag.rows.map((fr) => {
-      const I = num(cell('Formular', 'I' + fr)), J = num(cell('Formular', 'J' + fr)), K = num(cell('Formular', 'K' + fr)), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
+      const [I, J, K] = shown(fr), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const low = J < I, rel = low ? (I - J) / Math.max(Math.abs(I), 1e-9) : (J - K) / Math.max(Math.abs(K), 1e-9);
       const txt = low ? fill(L.needs, { a: `${auto(I)} ${u}`, b: `${auto(J)} ${u}` }) : fill(L.exceeds, { a: `${auto(K)} ${u}`, b: `${auto(J)} ${u}` });
       return { rel, html: `<li><strong>${esc(nutName(fr))}</strong>: ${esc(txt)}</li>` };
@@ -808,7 +811,7 @@ const costDec = () => SP.costDec ?? 2; // dogs and cats: cents per animal per da
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261224y" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -826,7 +829,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261224y'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225a'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -898,7 +901,7 @@ function bind() {
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.id === 'set') { state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
+    if (el.id === 'set') { if (SP.keepCalc) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); renderAnimal(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
@@ -999,7 +1002,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261224y', 'vendor/highs.mjs?v=20261224y', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225a', 'vendor/highs.mjs?v=20261225a', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1024,7 +1027,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261224y')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225a')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
