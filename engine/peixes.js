@@ -2,7 +2,7 @@
 // June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225h';
+import { PPFR } from './ppfr.js?v=20261225i';
 
 const F = 'Formular';
 
@@ -94,4 +94,8 @@ export class Suplemento extends Peixes { // mineral and vitamin supplements: amo
   get reqRows() { return [8, 39]; }
   useIngredients(list) { super.useIngredients(list.map((x) => ({ ...x, min: (x.min ?? 0) / 100, max: (x.max ?? 100) / 100 }))); } // the site's limits are in %
   fullScale() { return 1; }
+}
+
+export class SuplementoCompleto extends Suplemento { // minerals and vitamins in one product: engine/minvit.json, from tools/suplemento-completo.mjs
+  get slots() { return 40; }
 }

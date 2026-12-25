@@ -49,7 +49,7 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; 
 .howto-i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: 800 11.5px/1 var(--font); }
 
 /* animal switch: one tab per animal, then that animal's programs as a quieter second row */
-.species { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; flex: 0 1 auto; min-width: 0; } /* on narrower screens the programs go under the animals */
+.species { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 0 1 auto; min-width: 0; } /* the programs always go under the animals */
 .sp-animals { display: flex; gap: 4px; }
 .sp-animals a { padding: 6px 11px; border-radius: var(--r); font: 700 13.5px/1 var(--font); text-decoration: none; color: #3A3418; white-space: nowrap;
   transition: background-color .15s var(--ease), color .15s var(--ease); }
@@ -358,6 +358,7 @@ table.data { font-size: 14px; }
   .work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } /* half each, so the result is not squeezed */
 }
 @media (max-width: 1599px) { .species:not([hidden]) + .tagline { display: none; } } /* the animals fill the bar; each page's title already says what it does */
+@media (min-width: 1600px) { .species { flex-shrink: 0; } } /* beside the animals, the page's one-line summary wraps instead of being run into */
 @media (min-width: 900px) and (max-width: 1079px) { /* the "Sobre" link leads to the foot of this same page */
   .bar { gap: 14px; } .bar-end { gap: 12px; } .species:not([hidden]) ~ .bar-end .about { display: none; }
   .sp-animals { gap: 0; } .sp-animals a { padding: 6px 5px; font-size: 12.5px; }

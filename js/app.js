@@ -1,17 +1,17 @@
-import { startSolver, call } from './solver.js?v=20261225h';
-import { applyToBook } from './sheet.js?v=20261225h';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225h';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225h';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225h';
-import * as MINE from './mine.js?v=20261225h';
-import { withProfit } from '../engine/lucro.js?v=20261225h';
+import { startSolver, call } from './solver.js?v=20261225i';
+import { applyToBook } from './sheet.js?v=20261225i';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225i';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225i';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225i';
+import * as MINE from './mine.js?v=20261225i';
+import { withProfit } from '../engine/lucro.js?v=20261225i';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MINERALS = ['cu', 'fe', 'mn', 'se', 'zn']; // the species' mineral source cells, in this order (see species.js)
 const LANG = 'ppfr-lang';
 
-// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos, ?a=equinos, ?a=peixes, ?a=coelhos, ?a=avestruz, ?a=exoticas, ?a=mineral or ?a=vitaminico; none: the choice screen). Its groups, cells and names: species.js.
+// SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos, ?a=equinos, ?a=peixes, ?a=coelhos, ?a=avestruz, ?a=exoticas, ?a=mineral, ?a=vitaminico or ?a=minvit; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
@@ -27,12 +27,12 @@ const ANIMALS = [
   { id: 'equinos', color: 'orange', note: 'pickEquinos', progs: [{ id: 'equinos' }] },
   { id: 'peixes', color: 'teal', note: 'pickPeixes', progs: [{ id: 'peixes' }] },
   { id: 'coelhos', color: 'purple', note: 'pickCoelhos', progs: [{ id: 'coelhos' }] },
-  { id: 'suplementos', color: 'red', note: 'pickSuplementos', progs: [{ id: 'mineral' }, { id: 'vitaminico' }] },
+  { id: 'suplementos', color: 'red', note: 'pickSuplementos', progs: [{ id: 'mineral' }, { id: 'vitaminico' }, { id: 'minvit' }] },
 ];
 const progOf = (id) => ANIMALS.flatMap((a) => a.progs).find((p) => p.id === id || p.goals?.includes(id));
 const animalOf = (id) => ANIMALS.find((a) => a.progs.includes(progOf(id)));
 const animalName = (L, a) => ({ suinos: L.spSuinos, aves: L.spAves, bovinos: L.spBovinos, pets: L.spPets, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, suplementos: L.spSuplementos })[a.id];
-const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, avestruz: L.spAvestruz, exoticas: L.spExoticas, mineral: L.spMineral, vitaminico: L.spVitaminico })[id];
+const spName = (L, id) => ({ suinos: L.spSuinos, frango: L.spFrango, lucro: L.pickLucroName, poedeiras: L.spPoedeiras, leite: L.spLeite, leitelucro: L.pickLucroName, corte: L.spCorte, caes: L.spCaes, gatos: L.spGatos, equinos: L.spEquinos, peixes: L.spPeixes, coelhos: L.spCoelhos, avestruz: L.spAvestruz, exoticas: L.spExoticas, mineral: L.spMineral, vitaminico: L.spVitaminico, minvit: L.spMinvit })[id];
 const loc = () => LOCALE[lang];
 function useSpecies(id) {
   SP = SPECIES[id];
@@ -807,6 +807,7 @@ function renderChrome() {
   const L = t();
   document.documentElement.lang = loc();
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = fill(L[el.dataset.t], { x: '', n: '' }).trim(); });
+  if (SP) $('#h-animal').textContent = `${L.animal} (${spName(L, /lucro$/.test(SP.id) ? progOf(SP.id).id : SP.id)})`; // which animal, beside the panel's title
   $('#langs').innerHTML = Object.entries(LANGS).map(([k, name]) => `<button lang="${LOCALE[k]}" aria-pressed="${k === lang}" data-lang="${k}" title="${name}">${k.toUpperCase()}</button>`).join('');
   $('#tagline').textContent = SP ? L.tagline : L.taglineAll;
   if (SP) {
@@ -825,7 +826,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225h" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225i" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -843,7 +844,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225h'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225i'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1016,7 +1017,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225h', 'vendor/highs.mjs?v=20261225h', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225i', 'vendor/highs.mjs?v=20261225i', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1041,7 +1042,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225h')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225i')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

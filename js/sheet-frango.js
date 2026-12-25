@@ -1,7 +1,7 @@
 // Reads the author's Google Sheet "PPFR Frango de corte - Base de dados" and maps it onto the broiler workbook (frango.json).
 // As for swine (sheet.js): only literal cells are replaced; the workbook's formulas always stay as the author wrote them.
-import { colNum, colStr } from '../engine/xl.js?v=20261225h';
-import { gviz, csv } from './sheet.js?v=20261225h';
+import { colNum, colStr } from '../engine/xl.js?v=20261225i';
+import { gviz, csv } from './sheet.js?v=20261225i';
 
 export const SHEET_ID = '1vHkvbd4PpXM1akde5rw5RmRV1RV-01GRZmpP_myNBlA';
 const base = `https://docs.google.com/spreadsheets/d/${SHEET_ID}`;

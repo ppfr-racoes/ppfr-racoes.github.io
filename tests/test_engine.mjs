@@ -875,6 +875,54 @@ if (part(27)) for (const [id, nTables, nLib, saved] of [['mineral', 17, 106, 1.1
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3); if (i >= 0) { const gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); } }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} ingredients, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 30).join(', ') : ''}`);
 }
+if (part(28)) { // minerals and vitamins in one product (minvit.json, from tools/suplemento-completo.mjs): the same as each workbook on its own
+  const { tr } = await import('../js/i18n.js'), { VITAMINS } = await import('../js/names-suplementos.js'), S = SPECIES.minvit, F = 'Formular', J = Object.fromEntries(['mineral', 'vitaminico', 'minvit'].map((id) => [id, JSON.parse(read(`../engine/${id}.json`))])), b = [];
+  const start = (id) => { // the page's own starting state
+    const X = SPECIES[id], wb = new Book(J[id]), get = (s, a) => wb.get(s, a), ingredients = [];
+    for (let r = 5; r < 5 + X.maxIngs; r++) { const index = get('Ingredientes', 'B' + r); if (X.isFeed(index)) ingredients.push({ index, cost: get('Ingredientes', 'C' + r), min: 0, max: 100 }); }
+    return { get, st: { species: id, set: X.DEFAULT_SET, calc: Object.fromEntries(Object.entries(X.CALCS).map(([c, x]) => [c, Object.fromEntries(x.fields.map((f) => [f.id, get(x.sheet, f.cell) || 0]))])), ingredients, ...X.defaults(get) } };
+  };
+  const M = start('mineral'), V = start('vitaminico'), B = start('minvit'), sets = S.GROUPS.flatMap((g) => g.cols), lib = S.lib(B.get);
+  const here = (i) => ({ 3: 107, 8: 108, 12: 109, 47: 110, 58: 111, 59: 105 })[i] ?? 112 + VITAMINS.indexOf(i); // a vitamin-workbook ingredient's index in this one
+  const ROW = { 10: 26, 11: 27, 12: 28, 13: 30, 14: 31, 15: 32, 16: 33, 17: 34, 18: 35, 19: 36, 20: 25, 21: 37, 22: 38, 23: 39, 24: 29 }, k = (fr) => (+fr === 24 ? 1000 : 1); // Formular rows, vitamin workbook -> here; antioxidant g -> mg
+  if (sets.length !== 16 || lib.length !== 158 || B.st.ingredients.length !== 35) b.push(`tables ${sets.length}, library ${lib.length}, list ${B.st.ingredients.length}`);
+  // one kind of nutrient only: the cost of each workbook's saved case
+  const cow = run(J.minvit, highs, { ...B.st, set: 'R', ingredients: M.st.ingredients }), hen = run(J.vitaminico, highs, V.st);
+  const own = Object.fromEntries(S.CALCS.C.fields.map((f) => [f.id, 0])); for (const [v, r] of Object.entries(ROW)) own['n' + (r - 2)] = hen.p.num(F, 'I' + v) * k(v);
+  const hen2 = run(J.minvit, highs, { ...B.st, set: 'C', calc: { ...B.st.calc, C: own }, ingredients: V.st.ingredients.map((x) => ({ ...x, index: here(x.index) })) });
+  if (!(Math.abs(cow.s.cost - 1.142308163694) < 1e-9)) b.push(`mineral case ${cow.s.cost}`);
+  if (!(Math.abs(hen2.s.cost - hen.s.cost) < 1e-9)) b.push(`vitamin case ${hen2.s.cost} vs ${hen.s.cost}`);
+  report('mineral + vitamin: each workbook\'s own case', !b.length, `${cow.s.cost.toFixed(6)} and ${hen2.s.cost.toFixed(6)}${b.length ? '; ' + b.join(', ') : ''}`);
+  // every ingredient's composition, against its own workbook
+  const c = []; const val = (id, a) => Number(J[id].sheets.Ingredientes[a]?.[0]) || 0, COL = (n) => (n > 26 ? 'A' + String.fromCharCode(38 + n) : String.fromCharCode(64 + n));
+  for (const i of lib) for (let fr = 9; fr <= 41; fr++) { // Ingredientes column: Formular row - 1
+    const v = i < 112 ? Number(Object.entries({ 3: 107, 8: 108, 12: 109, 47: 110, 58: 111, 59: 105 }).find(([, x]) => x === i)?.[0] ?? 0) : VITAMINS[i - 112], vr = Object.keys(ROW).find((x) => ROW[x] === fr);
+    const want = i < 112 ? val('mineral', COL(fr - 1) + (45 + i)) : fr === 9 ? val('vitaminico', 'H' + (43 + v)) : vr ? val('vitaminico', COL(+vr - 1) + (43 + v)) * k(vr) : 0, got = val('minvit', COL(fr - 1) + (45 + i));
+    if (got !== want) c.push(`${i} row ${fr}: ${got} vs ${want}`);
+    if (v && i < 112 && vr && val('vitaminico', COL(+vr - 1) + (43 + v)) * k(vr) !== got) c.push(`shared ${i} row ${fr}`); // the six in both workbooks agree
+  }
+  report('mineral + vitamin: composition', !c.length, `${lib.length} ingredients${c.length ? '; ' + c.slice(0, 5).join(', ') : ''}`);
+  // every table: the limits of the two workbooks at the same inclusion, met
+  const bad = [], how = {}; let seed = 11; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let t = 0; t < 8; t++) for (const set of sets.filter((x) => x[0] === 'a')) {
+    const st = structuredClone({ ...B.st, set }), g = S.groupOf(set), pos = g.cols.indexOf(set), vset = SPECIES.vitaminico.GROUPS.find((x) => x.id === g.id).cols[pos], w = `${set}#${t}`;
+    if (t) { for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd(); while (st.ingredients.length < 40) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.1 + rnd() * 30, min: 0, max: 100 }); } }
+    const incl = t ? Math.round(30 + rnd() * 200) : st.calc[set].f_incl; st.calc[set].f_incl = incl;
+    const r = run(J.minvit, highs, st); how[r.s.status] = (how[r.s.status] ?? 0) + 1;
+    const need = (id, x) => { const p = new SPECIES[id].Engine(J[id], null); p.useRequirement(x, incl); return p; }, pm = need('mineral', set), pv = need('vitaminico', vset);
+    for (let fr = 10; fr <= 39; fr++) { const v = Object.keys(ROW).find((x) => ROW[x] === fr), want = v ? pv.num(F, 'I' + v) * k(v) : pm.num(F, 'I' + fr); if (Math.abs(r.p.num(F, 'I' + fr) - want) > 1e-9 * Math.max(1, want)) bad.push(`${w}: limit ${fr} ${r.p.num(F, 'I' + fr)} vs ${want}`); }
+    if (r.s.status === 'Infeasible') { if (!r.p.diagnose(r.s.model).rows?.length) bad.push(`${w}: no diagnosis`); continue; }
+    if (r.s.status !== 'Optimal' || r.s.check.length || Math.abs(r.s.E.reduce((x, y) => x + y, 0) - 1) > 1e-7) bad.push(`${w}: ${r.s.status} ${r.s.check?.[0]}`);
+  }
+  if ((how.Infeasible ?? 0) > how.Optimal / 5 || !how.Optimal) bad.push('too many without a formula');
+  for (const l of ['pt', 'en', 'es']) {
+    const T = tr(l, 'minvit'), names = lib.map((i) => S.ingName(() => '', i, l)), nuts = Array.from({ length: 31 }, (_, i) => S.nutName(B.get, 9 + i, l)), labels = sets.map((x) => S.setLabel(x, null, T));
+    if (names.some((x) => !x) || new Set(names).size !== names.length || nuts.some((x) => !x) || new Set(nuts).size !== 31 || labels.some((x) => !x) || new Set(labels).size !== 16) bad.push(`names ${l}`);
+    if (T.chartGroups.length !== S.chartLists.length || !T.spMinvit || !T.noteFeed || S.CALCS.C.fields.length !== 30 || S.CALCS.C.fields.some((f) => !f.name(l) || !f.unit) || sets.some((x) => !S.source(B.get, x, T) || !T.tagShort[S.familyOf(x)])) bad.push(`texts ${l}`);
+  }
+  if (new Set([...S.nutList]).size !== 33 || new Set(S.chartLists.flat()).size !== 31) bad.push('nutrients missing from the table or the charts');
+  report('mineral + vitamin: all 16 tables, names', !bad.length, `${JSON.stringify(how)}${bad.length ? '; ' + [...new Set(bad)].slice(0, 12).join(', ') : ''}`);
+}
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), rows = JSON.parse(read('./fixtures/br-corte-2023.json')), F = 'Formular', S = cj.sheets.BRCorte2023, bad = [];
   const colOf = (set) => Object.keys(S).find((a) => /^[A-Z]4$/.test(a) && S[a][0] === 'Nutrientes!' + set)[0], rowOf = (k) => Object.keys(S).find((a) => a[0] === 'A' && S[a][0] === k).slice(1);

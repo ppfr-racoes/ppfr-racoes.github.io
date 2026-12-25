@@ -1,7 +1,7 @@
 // Ingredient and nutrient names of PPFR Suplemento Mineral (Ingredientes row 45 + index) and PPFR Suplemento Vitamínico (row 43 + index).
 // Not offered, mineral: hay (23) and three sources whose main element the workbook leaves blank: soft phosphate without calcium (39; 104 has it),
 // monocalcium phosphate without phosphorus (40) and manganese oxide without manganese (56).
-export const LEFT_OUT = { mineral: new Set([23, 39, 40, 56]), vitaminico: new Set() };
+export const LEFT_OUT = { mineral: new Set([23, 39, 40, 56]), vitaminico: new Set(), minvit: new Set([23, 39, 40, 56]) };
 // Sources whose second element the workbook does not give: it counts as zero. (The elements: rows of NUTRIENTS.)
 export const GAPS = { 20: 4, 29: 7, 36: 3, 37: 3, 38: 3, 47: 9, 83: 6, 86: 3, 87: 3 };
 
@@ -107,6 +107,10 @@ const NAMES = {
 58|Antioxidante BHT|Antioxidant BHT|Antioxidante BHT
 59|Inerte (excipiente)|Inert carrier|Inerte (excipiente)`),
 };
+// Both in one product (minvit): the mineral library, then the vitamin one from index 112, less the six ingredients that both have.
+const BOTH = { 107: 3, 108: 8, 109: 12, 110: 47, 111: 58, 105: 59 };
+export const VITAMINS = Array.from({ length: 58 }, (_, k) => k + 2).filter((i) => !Object.values(BOTH).includes(i));
+NAMES.minvit = { ...NAMES.mineral, ...Object.fromEntries(Object.entries(BOTH).map(([i, v]) => [i, NAMES.vitaminico[v]])), ...Object.fromEntries(VITAMINS.map((v, k) => [112 + k, NAMES.vitaminico[v]])) };
 export const feedName = (id, i, lang) => NAMES[id][i]?.[lang];
 
 // Formular rows 9 to 29 (mineral) and 9 to 25 (vitamin).
@@ -122,3 +126,5 @@ export const NUTRIENTS = {
     es: ['Materia seca', 'Vitamina A', 'Vitamina D3', 'Vitamina E', 'Vitamina K3', 'Vitamina B12', 'Biotina', 'Ácido pantoténico (B5)', 'Colina', 'Ácido fólico', 'Piridoxina (B6)', 'Niacina (B3)', 'Riboflavina (B2)', 'Tiamina (B1)', 'Vitamina C', 'Antioxidante', 'Inerte'],
   },
 };
+// minvit, Formular rows 9 to 39: the mineral workbook's nutrients, then vitamins K3, B12, biotin, B5, choline, folic acid, B6, B2, B1 and C.
+NUTRIENTS.minvit = Object.fromEntries(['pt', 'en', 'es'].map((l) => [l, [...NUTRIENTS.mineral[l], ...[4, 5, 6, 7, 8, 9, 10, 12, 13, 14].map((i) => NUTRIENTS.vitaminico[l][i])]]));
