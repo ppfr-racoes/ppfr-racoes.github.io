@@ -1,6 +1,6 @@
 // The page's side of js/solver-worker.js: call('solve', { st }) gives a promise of the worker's answer.
 let main, turn = 0, helpers = [];
-const start = () => new Worker(new URL('./solver-worker.js?v=20261225q', import.meta.url), { type: 'module' });
+const start = () => new Worker(new URL('./solver-worker.js?v=20261225r', import.meta.url), { type: 'module' });
 function open(worker) { // one worker, with the questions it still has to answer
   const waiting = new Map(); let seq = 0;
   const drop = (msg) => { for (const w of waiting.values()) w.reject(new Error(msg)); waiting.clear(); };

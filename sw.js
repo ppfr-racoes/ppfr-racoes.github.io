@@ -1,6 +1,6 @@
 // Keeps the site's files on the device. Only addresses with a version (?v=) are kept: a new publish has new addresses,
 // so nobody is left with an old file. The page itself always comes from the network when there is one.
-const V = '20261225q', CACHE = 'ppfr'; // V: the publish stamp, changed together with every ?v=
+const V = '20261225r', CACHE = 'ppfr'; // V: the publish stamp, changed together with every ?v=
 const FIXED = /\/(vendor\/highs\.wasm|fonts\/[^?]+)\?v=/; // these have their own version
 const kept = (url) => url.origin === location.origin && url.searchParams.has('v');
 const put = async (key, res) => { try { await (await caches.open(CACHE)).put(key, res); } catch { /* no room: it just downloads next time */ } };
