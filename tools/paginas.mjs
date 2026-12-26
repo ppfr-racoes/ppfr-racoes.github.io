@@ -332,7 +332,7 @@ ${panel('Perguntas frequentes', `<div class="faq">\n${p.faq.map(([q, r]) => `   
   <p>PPFR, Programa Prático para Formulação de Ração, é de autoria do Prof. Manoel Garcia Neto (FMVA Araçatuba, Unesp). O programa tem como base as ideias do WUFFDA, do Dr. Gene Pesti (University of Georgia).</p>
   <p>${esc(p.credit)}</p>
   <nav class="small others" aria-label="Outros animais">${PAGES.filter((o) => o !== p).map((o) => `<a href="../${o.slug}/">${esc(o.link)}</a>`).join(' ')}</nav>
-  <p class="small">Versão web: Victor Ulian</p>
+  <p class="small">Versão web: Victor Ulian. Quer um site também? Entre em contato com Victor: <a href="mailto:victorulian@gmail.com">victorulian@gmail.com</a></p>
 </footer>
 </body>
 </html>
