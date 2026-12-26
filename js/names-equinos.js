@@ -1,6 +1,6 @@
 // Horse feed names by library index (Ingredientes row 52 + index). The workbook joins three lists: 3..179 (NRC 2001 dairy feeds and
 // minerals, in English), 186..254 (Sistema Viçosa, Lana 2007, abbreviated Portuguese) and 259..377 (Feedstuffs 2009, in English).
-import { feedName as dairy } from './names-leite.js?v=20261225p';
+import { feedName as dairy } from './names-leite.js?v=20261225q';
 
 // index | Portuguese | English | Spanish
 const NAMES = Object.fromEntries(`
