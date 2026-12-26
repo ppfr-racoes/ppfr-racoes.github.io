@@ -1,11 +1,11 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20261225s';
-import { applyToBook } from './sheet.js?v=20261225s';
-import { SPECIES } from './species.js?v=20261225s';
-import { run, stricter, enteringPrice, costOf } from './run.js?v=20261225s';
-import { Book } from '../engine/xl.js?v=20261225s';
-import { withProfit } from '../engine/lucro.js?v=20261225s';
+import loadHighs from '../vendor/highs.mjs?v=20261226a';
+import { applyToBook } from './sheet.js?v=20261226a';
+import { SPECIES } from './species.js?v=20261226a';
+import { run, stricter, enteringPrice, costOf } from './run.js?v=20261226a';
+import { Book } from '../engine/xl.js?v=20261226a';
+import { withProfit } from '../engine/lucro.js?v=20261226a';
 
 // the solver file has its own version: it changes only when HiGHS does, not at every publish
 const solver = loadHighs({ locateFile: () => new URL('../vendor/highs.wasm?v=1', import.meta.url).href });
@@ -13,7 +13,7 @@ solver.catch(() => {}); // reported by init
 let json, highs, costsJob = 0, warm; // costsJob: the Costs run in progress; 0 stops it. warm: its workbook, kept from one formulation to the next (js/run.js)
 const tick = () => new Promise((r) => setTimeout(r)); // lets a new formulation in between two steps of the Costs run
 
-const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261225s`, import.meta.url))).json();
+const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261226a`, import.meta.url))).json();
 async function workbook(S) { const [b, patch] = await Promise.all([getJSON(S.book), S.patch && getJSON(S.patch)]); return patch ? withProfit(b, patch) : b; }
 
 const actions = {

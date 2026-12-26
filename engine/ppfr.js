@@ -1,11 +1,8 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261225s';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261226a';
+import { solveLP } from './lp.js?v=20261226a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
-
-// A coefficient as the solver's text needs it, 17 digits. The same figures come back in every trial: each is written once.
-const written = new Map();
-const digits = (v) => { let s = written.get(v); if (s === undefined) { if (written.size > 2e4) written.clear(); written.set(v, (s = v.toPrecision(17))); } return s; };
 
 export class PPFR {
   constructor(json, highs) { this.json = json; this.book = new Book(json); this.highs = highs; }
@@ -113,13 +110,7 @@ export class PPFR {
     if (fixed) cons.push({ r: 8, sense: '=', coef: P.z, rhs: J8g });
     return { cost: P.cost, lo: P.lo, hi: P.hi, cons };
   }
-  lpText({ cost, lo, hi, cons }) {
-    const expr = (v) => { let s = ''; for (let i = 0; i < v.length; i++) { const c = v[i]; if (c) s += `${s ? ' ' : ''}${c >= 0 ? '+' : '-'} ${digits(Math.abs(c))} x${i}`; } return s || '0 x0'; };
-    const L = ['Minimize', ' cost: ' + expr(cost), 'Subject To'];
-    cons.forEach((c, k) => L.push(` r${c.r}_${k}: ${expr(c.coef)} ${c.sense} ${c.rhs.toPrecision(17)}`));
-    L.push('Bounds'); lo.forEach((l, i) => L.push(` ${l} <= x${i} <= ${hi[i] === Infinity ? 'inf' : hi[i]}`));
-    L.push('End'); return L.join('\n');
-  }
+  solveModel(model) { return solveLP(this.highs, model); }
   // Fixed point: amounts change J8 and the phytase level (FTU), which feed back into requirements and the phytase matrix.
   // Where a requirement grows with J8 squared (mEq/kg rows on daily-basis sets) the plain fixed point can alternate
   // between two answers; then J8 itself is searched, with every row exact for each J8 tried (refineJ8).
@@ -131,7 +122,7 @@ export class PPFR {
       if (it === 0) this.book.set('Ingredientes', 'K751', 0); else if (it === 1) this.book.unset('Ingredientes', 'K751');
       this._parts = null;
       model = this.buildLP(J8g);
-      res = this.highs.solve(this.lpText(model), { output_flag: false });
+      res = this.solveModel(model);
       if (res.Status !== 'Optimal') return { status: res.Status, iterations: it + 1, model };
       const En = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
       const J8n = En.reduce((s, e, i) => s + e * this._parts.z[i], 0);
@@ -172,7 +163,7 @@ export class PPFR {
   // Minimises cost over J8 near where the fixed point alternated: for each J8 the LP holds J8 fixed, so it is exact.
   refineJ8(seen) {
     const at = (t) => {
-      const model = this.buildLP(t, true), res = this.highs.solve(this.lpText(model), { output_flag: false });
+      const model = this.buildLP(t, true), res = this.solveModel(model);
       return res.Status === 'Optimal' ? { t, cost: res.ObjectiveValue, model, res, E: ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0) } : { t, cost: Infinity };
     };
     const lo0 = Math.min(...seen), hi0 = Math.max(...seen), w = Math.max(hi0 - lo0, 0.005 * hi0);

@@ -5,7 +5,7 @@
 // requirement except a few ratios scales with that energy. For a fixed energy the model is the least-cost one (weight
 // and intake are then constants), so the engine searches the energy: a grid over the allowed range, then golden-section
 // around the best, each point one least-cost LP; the phytase dose and the skin-colour loop are redone at the best energy.
-import { Frango } from './frango.js?v=20261225s';
+import { Frango } from './frango.js?v=20261226a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 

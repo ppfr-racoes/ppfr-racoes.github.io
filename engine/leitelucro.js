@@ -2,8 +2,8 @@
 // Formular E8:E32 are the 25 feeds (kg as fed per cow per day), E33 the milk sold (kg/day) and E34:E46 thirteen steps of milk production,
 // each needing more TDN per kg than the one before. Milk earns its price and uses protein, Ca and P; the steps use TDN; the feeds supply
 // them. The Solver maximises K1 = milk income less feed cost. Everything is linear, so one LP gives the exact answer.
-import { PPFR } from './ppfr.js?v=20261225s';
-import { useTable, nextCol } from './leite.js?v=20261225s';
+import { PPFR } from './ppfr.js?v=20261226a';
+import { useTable, nextCol } from './leite.js?v=20261226a';
 
 const F = 'Formular', ROWS = Array.from({ length: 39 }, (_, i) => 8 + i);
 export const FEEDS = 25, BLANK = 30; // BLANK: a library row without a feed (row 58 + 30)
@@ -42,7 +42,7 @@ export class LeiteLucro extends PPFR {
   }
   fullScale() { return 50; }
   solve() {
-    const model = this.model(), at = (m) => this.highs.solve(this.lpText(m), { output_flag: false }), res = at(model);
+    const model = this.model(), at = (m) => this.solveModel(m), res = at(model);
     if (res.Status !== 'Optimal') return { status: res.Status, model };
     const X = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
     // The profit at each amount of milk, from none to the most allowed: the same model with the milk held.

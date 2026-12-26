@@ -1,8 +1,8 @@
 // PPFR Frango de corte: the broiler workbook's own formulas (via xl.js) + the Solver model saved in it, solved with HiGHS.
 // Amounts E8:E37 are % of the diet (Solver: Y38 = 100). Every Formular J row is a SUMPRODUCT of the amounts or a ratio
 // of two of them, and the limits (I, K) come from Nutrientes alone. The one nonlinearity is the phytase dose (see solve).
-import { parseAddr, colStr, colNum } from './xl.js?v=20261225s';
-import { PPFR } from './ppfr.js?v=20261225s';
+import { parseAddr, colStr, colNum } from './xl.js?v=20261226a';
+import { PPFR } from './ppfr.js?v=20261226a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const CALC_SHEETS = { FM: '1-56 dias id. Fêmeas Des. Médio', FS: '1-56 dias id. Fêmeas Des. Super', MM: '1-56 dias id. Machos Des. Médio', MS: '1-56 dias id. Machos Des. Super' };
@@ -105,7 +105,7 @@ export class Frango extends PPFR {
     this.book.set(F, 'J102', t);
     const model = this.buildLP();
     model.cons.push({ r: 102, sense: '=', coef: c102, rhs: t });
-    const res = this.highs.solve(this.lpText(model), { output_flag: false });
+    const res = this.solveModel(model);
     return res.Status === 'Optimal' ? { t, cost: res.ObjectiveValue, model, res } : { t, cost: Infinity, model, res };
   }
   solveDose() {

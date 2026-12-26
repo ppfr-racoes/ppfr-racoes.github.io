@@ -1,8 +1,8 @@
 // PPFR Equinos (v3.0, July 2012): the horse workbook's own formulas (via xl.js) + its saved Solver model, solved with HiGHS.
 // Amounts E8:E46 are kg as fed per horse per day; the Solver minimises K1, the cost per horse per day. The requirements never
 // depend on the diet, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225s';
-import { colNum, colStr } from './xl.js?v=20261225s';
+import { PPFR } from './ppfr.js?v=20261226a';
+import { colNum, colStr } from './xl.js?v=20261226a';
 
 const F = 'Formular', N = 'Nutrientes', FEEDS = 39, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
 export const BLANK = 2; // the unused slots' library index in the saved workbook (row 54, blank)
@@ -55,7 +55,7 @@ export class Equinos extends PPFR {
   solve() {
     const model = this.model();
     if (model.lo.some((l, i) => l > model.hi[i])) return { status: 'Infeasible', model };
-    const res = this.highs.solve(this.lpText(model), { output_flag: false });
+    const res = this.solveModel(model);
     if (res.Status !== 'Optimal') return { status: res.Status, model };
     const E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
     ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));

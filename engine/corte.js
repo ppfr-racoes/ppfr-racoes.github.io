@@ -7,8 +7,8 @@
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261225s';
-import { useTable, nextCol } from './leite.js?v=20261225s';
+import { PPFR } from './ppfr.js?v=20261226a';
+import { useTable, nextCol } from './leite.js?v=20261226a';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
@@ -75,7 +75,7 @@ export class Corte extends PPFR {
     return { cost: ROWS.map((r) => this.num(F, 'X' + (r - 1))), lo: ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: ROWS.map((r) => this.num(F, 'F' + r)), rows, z, y, c, extra, need: this.num(F, 'I9') };
   }
   lp(model) {
-    const res = this.highs.solve(this.lpText(model), { output_flag: false }), ok = res.Status === 'Optimal';
+    const res = this.solveModel(model), ok = res.Status === 'Optimal';
     const X = ok ? model.cost.map((_, i) => res.Columns['x' + i]?.Primal ?? 0) : null;
     return { model, res, ok, X, cost: ok ? res.ObjectiveValue : Infinity };
   }
