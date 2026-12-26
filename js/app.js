@@ -1,10 +1,11 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261225r';
-import { applyToBook } from './sheet.js?v=20261225r';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225r';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225r';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225r';
-import * as MINE from './mine.js?v=20261225r';
-import { withProfit } from '../engine/lucro.js?v=20261225r';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261225s';
+import { applyToBook } from './sheet.js?v=20261225s';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225s';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225s';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261225s';
+import * as MINE from './mine.js?v=20261225s';
+import { withProfit } from '../engine/lucro.js?v=20261225s';
+import { normsinv } from '../engine/xl.js?v=20261225s';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -68,7 +69,7 @@ const label = (s) => esc(s).replace(/\bk(g|cal)\b/g, '<span class="lc">$&</span>
 const baseCell = (s, a) => base.get(s, a);
 const mineIng = (index) => mine.ings.find((x) => x.index === index);
 const point = (s, l) => (l === 'en' ? s.replace(/(\d),(?=\d{1,2}(?!\d))/g, '$1.') : s); // a few workbook names carry a decimal comma: "7,86%"
-const ingName = (index, l = lang) => mineIng(index)?.name ?? point(kg(SP.ingName(cell, index, l)), l);
+const ingName = (index, l = lang) => (mineIng(index)?.z ? `${ingName(mineIng(index).z.from, l)} · Z-score ${plain(mineIng(index).z.p)}%` : mineIng(index)?.name) ?? point(kg(SP.ingName(cell, index, l)), l);
 const nutName = (fr) => mine.nuts.find((n) => n.fr === fr)?.name ?? kg(SP.nutName(cell, fr, lang));
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -256,7 +257,7 @@ function renderAnimal() {
     : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>`;
   const names = L.probNames.slice(0, state.prob?.length); // Z-score: in every animal's library but the supplements'
   const probs = state.prob ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
-      <p class="note">${esc(fill(L.probNote, { x: new Intl.ListFormat(loc(), { type: 'conjunction' }).format(names.map((n) => n.toLowerCase())) }))}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p></fieldset>` : '';
+      <p class="note">${esc(fill(L.probNote, { x: new Intl.ListFormat(loc(), { type: 'conjunction' }).format(names.map((n) => n.toLowerCase())) }))}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p>${ownZ()}</fieldset>` : '';
   const goals = progOf(SP.id).goals; // least cost (?a=frango, ?a=leite) or maximum profit (?a=lucro, ?a=leitelucro), each its own workbook; or dogs | cats, one workbook
   const pets = goals?.includes('caes');
   $('#animal').innerHTML = `
@@ -277,6 +278,14 @@ function renderAnimal() {
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   checkFields();
   if (pr?.age) syncCarcass();
+}
+function ownZ() { // the ingredients the user gave a Z-score of their own (js/mine.js, z)
+  const L = t(), list = mine.ings.filter((x) => x.z);
+  return `<h3 class="mine-h">${esc(L.zOwn)}</h3>
+    ${list.length ? `<div class="grid">${list.map((x) => `<div class="z-own">${numField('zprob-' + x.index, ingName(x.z.from), x.z.p, SP.probRange ?? [1, 99], '%', ` data-zprob="${x.index}"`)}
+      <div class="z-act"><button type="button" class="link" data-edit-z="${x.index}" aria-label="${esc(`${L.edit}: ${ingName(x.index)}`)}">${esc(L.edit)}</button><button type="button" class="link" data-del-ing="${x.index}" aria-label="${esc(`${L.del}: ${ingName(x.index)}`)}">${esc(L.del)}</button></div></div>`).join('')}</div>` : ''}
+    <p class="note">${esc(L.zOwnNote)}</p>
+    <div class="mine-actions"><button type="button" class="act" id="new-z"${MINE.freeIndexes(SP, baseCell, mine) ? '' : ' disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(L.zAdd)}</span></button></div>`;
 }
 function syncCarcass() { // the workbook gives carcass yields from day 14 on (S30: IF(P11 > 13, …, ""))
   const c = $('input[name="pr-weight"][value="2"]'), off = state.profit.age <= 13;
@@ -362,14 +371,18 @@ const saveMine = () => { try { localStorage.setItem(mineKey(), JSON.stringify(mi
 function refreshLib() { LIB = [...SP.lib(baseCell), ...mine.ings.map((x) => x.index)]; }
 // What a link, saved formula or file brings, checked and merged into a copy: { m, map } or null.
 const adopt = (inc) => (inc && MINE.check(inc, SP, COMP) ? MINE.merge(SP, baseCell, mine, inc) : null);
-function commitMine() { saveMine(); refreshLib(); renderMine(); renderIngredients(); touch(); }
+function commitMine() {
+  saveMine(); refreshLib(); renderMine(); renderIngredients();
+  if (state.prob) { const open = $('details.settings')?.open; renderAnimal(); $('details.settings').open = open; } // the Z-score list is there
+  touch();
+}
 
 function renderMine() {
   const L = t(), rows = MINE.freeIndexes(SP, baseCell, mine), slots = SP.nutSlots.length - mine.nuts.length;
   const lim = (v) => (v == null ? L.noLimit : plain(v));
-  const plus = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+  const plus = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>', ings = mine.ings.filter((x) => !x.z); // those with a Z-score are listed in its section
   $('#mine-body').innerHTML = `<p class="note lead">${esc(L.mineLead)}</p>
-    ${mine.ings.length ? `<h3 class="mine-h">${esc(L.ingredients)}</h3><ul class="saved-list mine-list">${mine.ings.map((x) => `<li>
+    ${ings.length ? `<h3 class="mine-h">${esc(L.ingredients)}</h3><ul class="saved-list mine-list">${ings.map((x) => `<li>
       <span class="mine-name">${esc(x.name)}</span><span class="saved-meta">${esc(fill(L.nValues, { n: Object.keys(x.v).length }))}</span>
       <span class="saved-act"><button type="button" class="link" data-edit-ing="${x.index}">${esc(L.edit)}</button><button type="button" class="link" data-del-ing="${x.index}">${esc(L.del)}</button></span></li>`).join('')}</ul>` : ''}
     ${mine.nuts.length ? `<h3 class="mine-h">${esc(L.tabNutrients)}</h3><ul class="saved-list mine-list">${mine.nuts.map((n) => `<li>
@@ -400,7 +413,7 @@ function editIng(index) {
     ${g.cols.map(({ fr, col }) => { const n = nutName(fr), u = kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''); return field(n, u, numInput(`data-col="${col}"`, x?.v[col], `${n} ${u}`)); }).join('')}</div></details>`).join('');
   const nuts = mine.nuts.length ? `<details class="ed-group" open><summary>${esc(L.yourNuts)}</summary><div class="ef-grid">
     ${mine.nuts.map((n) => field(n.name, n.unit, numInput(`data-nut="${n.fr}"`, x ? n.v[x.index] : null, `${n.name} ${n.unit}`))).join('')}</div></details>` : '';
-  const lib = [...SP.lib(baseCell), ...mine.ings.map((y) => y.index)].filter((i) => i !== index)
+  const lib = [...SP.lib(baseCell), ...mine.ings.filter((y) => !y.z).map((y) => y.index)].filter((i) => i !== index)
     .map((i) => [i, ingName(i)]).sort((a, b) => a[1].localeCompare(b[1], loc()));
   ed().innerHTML = `<form class="ed" data-kind="ing"${x ? ` data-index="${x.index}"` : ''} novalidate>
     <header class="ed-head"><h2 id="ed-title">${esc(x ? L.edIngEdit : L.newIng)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
@@ -435,9 +448,83 @@ function editNut(fr) {
       <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
   ed().showModal(); $('#ed-name').focus();
 }
+// The editor of a Z-score ingredient: which one, the probability and the standard deviation of each nutrient.
+const zSources = () => [...SP.lib(baseCell).filter((i) => i !== SP.milk && !/z.?score/i.test(SP.ingName(baseCell, i, 'pt'))), ...mine.ings.filter((x) => !x.z).map((x) => x.index)].filter((i) => trim(ingName(i))); // all but those that already are Z-scores
+let zBook; // the workbook with the user's settings: the means shown are the ones the formulation uses
+function editZ(index) {
+  const L = t(), x = index == null ? null : mineIng(index);
+  const p = new SP.Engine(json, null), st = structuredClone(state); st.custom = structuredClone(mine); configure(p, st); zBook = p.book;
+  const byName = (a, b) => a[1].localeCompare(b[1], loc()), all = zSources(), inList = new Set(state.ingredients.map((y) => y.index));
+  const opts = (list) => list.map((i) => [i, ingName(i)]).sort(byName).map(([i, n]) => `<option value="${i}"${x?.z.from === i ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  const used = all.filter((i) => inList.has(i)), rest = all.filter((i) => !inList.has(i));
+  ed().innerHTML = `<form class="ed" data-kind="z"${x ? ` data-index="${x.index}"` : ''} novalidate>
+    <header class="ed-head"><h2 id="ed-title">${esc(x ? L.zEdit : L.zNew)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body">
+      <div class="field wide"><label class="label" for="ed-from">${esc(L.zFrom)}</label><select id="ed-from" aria-describedby="ed-from-r"><option value="">${esc(L.zPick)}</option>${used.length ? `<optgroup label="${esc(L.zInList)}">${opts(used)}</optgroup>` : ''}<optgroup label="${esc(L.zInLib)}">${opts(rest)}</optgroup></select><span class="range" id="ed-from-r"></span></div>
+      <div class="grid">${numField('ed-p', L.zProb, x?.z.p ?? 80, [1, 99], '%')}
+        <div class="field"><label class="label" for="ed-cv">${esc(L.zCv)}</label><div class="num"><input id="ed-cv" inputmode="decimal" aria-describedby="ed-cv-r"><span class="unit">%</span><button type="button" class="act" id="ed-cv-go">${esc(L.zCvGo)}</button></div><span class="range" id="ed-cv-r">${esc(L.zCvHint)}</span></div></div>
+      <p class="note">${esc(L.zSdNote)}</p>
+      <div class="combo ed-filter"><svg class="search" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="ed-filter" type="search" placeholder="${esc(L.filterNut)}" aria-label="${esc(L.filterNut)}" autocomplete="off"></div>
+      <p class="range" id="ed-sd-r" role="alert"></p>
+      <div id="ed-z"></div>
+      <label class="z-use" id="ed-use-l"${x ? ' hidden' : ''}><input type="checkbox" id="ed-use" checked><span></span></label>
+    </div>
+    <footer class="ed-foot">${x ? `<button type="button" class="link danger" data-del-ing="${x.index}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
+      <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
+  zTable(x?.z.sd);
+  ed().showModal(); $(x ? '#ed-p' : '#ed-from').focus();
+}
+function zTable(sd = {}) { // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
+  const L = t(), from = +$('#ed-from').value, inList = state.ingredients.some((y) => y.index === from), room = state.ingredients.length < maxIngs();
+  $('#ed-use-l span').textContent = from && inList ? fill(L.zReplace, { x: ingName(from) }) : L.zUse;
+  $('#ed-use').disabled = !inList && !room;
+  document.querySelector('.ed-filter').hidden = !from;
+  if (!from) { $('#ed-z').innerHTML = ''; return; }
+  const rows = COMP.filter((c) => !SP.compOver?.includes(c.col)).map(({ fr, col }) => ({ col, name: nutName(fr), unit: kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''), mean: zBook.get('Ingredientes', col + SP.rowOf(from)) })).filter((r) => typeof r.mean === 'number' && r.mean !== 0);
+  $('#ed-z').innerHTML = rows.length ? `<table class="data ed-vals z-vals"><thead><tr><th scope="col">${esc(L.zNut)}</th><th scope="col" class="n">${esc(L.zMean)}</th><th scope="col" class="n">${esc(L.zSd)}</th><th scope="col" class="n">${esc(L.zUsed)}</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="ef-row"><th scope="row">${esc(r.name)} <small>${esc(r.unit)}</small></th><td class="n fig">${auto(r.mean)}</td><td>${numInput(`data-sd="${r.col}" data-mean="${r.mean}"`, sd[r.col], `${L.zSd}: ${r.name} ${r.unit}`)}</td><td class="n fig" data-out></td></tr>`).join('')}</tbody></table>` : `<p class="note">${esc(L.zNoComp)}</p>`;
+  zUpdate(); filterEditor($('#ed-filter').value);
+}
+function zUpdate() { // as js/mine.js: the mean less z deviations, never below zero
+  const p = parseNum($('#ed-p').value), z = p >= 1 && p <= 99 ? normsinv(p / 100) : NaN;
+  ed().querySelectorAll('[data-sd]').forEach((el) => {
+    const d = parseNum(el.value), out = el.closest('tr').querySelector('[data-out]'), mean = +el.dataset.mean;
+    out.textContent = Number.isNaN(z) || Number.isNaN(d) ? '' : auto(d ? Math.max(0, mean - z * d) : mean); out.classList.toggle('moved', !!d);
+  });
+}
+function zFill() { // one coefficient of variation for every nutrient: a starting point the user may correct
+  const el = $('#ed-cv'), cv = parseNum(el.value), bad = cv === null || Number.isNaN(cv) || cv < 0 || cv > 100;
+  el.setAttribute('aria-invalid', bad); $('#ed-cv-r').dataset.err = bad ? fill(t().outOfRange, { a: 0, b: 100 }) : '';
+  if (bad) { el.focus(); return; }
+  if (!$('#ed-from').value) { needFrom(); return; }
+  ed().querySelectorAll('[data-sd]').forEach((x) => { x.value = cv ? plain(+(Math.abs(+x.dataset.mean) * cv / 100).toPrecision(4)) : ''; x.removeAttribute('aria-invalid'); });
+  $('#ed-sd-r').dataset.err = ''; zUpdate();
+}
+function needFrom() { const no = !$('#ed-from').value; $('#ed-from').setAttribute('aria-invalid', no); $('#ed-from-r').dataset.err = no ? t().zNeedFrom : ''; if (no) $('#ed-from').focus(); return no; }
+function saveZ(form) {
+  const L = t(), from = +$('#ed-from').value, pEl = $('#ed-p'), sd = {};
+  if (needFrom()) return;
+  if (rangeError(pEl, 1, 99)) { pEl.focus(); return; }
+  let bad = null;
+  form.querySelectorAll('[data-sd]').forEach((el) => { const v = readNum(el); if (Number.isNaN(v)) bad ??= el; else if (v) sd[el.dataset.sd] = v; });
+  if (bad) { bad.closest('tr').hidden = false; bad.focus(); return; }
+  if (!Object.keys(sd).length) { $('#ed-sd-r').dataset.err = L.zNeedSd; (form.querySelector('.ef-row:not([hidden]) [data-sd]') ?? pEl).focus(); return; }
+  const z = { from, p: parseNum(pEl.value), sd };
+  if (form.dataset.index) mineIng(+form.dataset.index).z = z;
+  else {
+    const index = MINE.newIndex(SP, baseCell, mine);
+    if (index == null) { toast(L.mineFull); return; }
+    mine.ings.push({ index, name: 'Z-score', v: {}, z }); // shown by its ingredient's name (ingName)
+    const at = $('#ed-use').checked && !$('#ed-use').disabled ? state.ingredients.findIndex((x) => x.index === from) : null;
+    if (at >= 0 && at !== null) state.ingredients[at] = { ...state.ingredients[at], index };
+    else if (at === -1) { state.ingredients.push({ index, cost: null, min: 0, max: SP.libMax(baseCell, from) }); toast(fill(L.zPrice, { x: ingName(index) })); }
+  }
+  ed().close(); commitMine();
+}
 // Reads a number field: undefined when empty, NaN (and marked) when not a number.
 function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-invalid', Number.isNaN(v)); return v === null ? undefined : v; }
 function saveEditor(form) {
+  if (form.dataset.kind === 'z') { saveZ(form); return; }
   const L = t(), name = $('#ed-name').value.trim();
   $('#ed-name').setAttribute('aria-invalid', !name); $('#ed-name-r').dataset.err = name ? '' : L.needName;
   let bad = !name;
@@ -478,13 +565,15 @@ function filterEditor(q) {
     g.querySelectorAll('.ef').forEach((el) => { const on = !f || fold(el.textContent).includes(f); el.hidden = !on; any ||= on; });
     g.hidden = !any; if (f && any) g.open = true;
   });
+  ed().querySelectorAll('.ef-row').forEach((el) => { el.hidden = !!f && !fold(el.cells[0].textContent).includes(f); });
 }
 function delIng(index) {
-  const x = mineIng(index);
-  if (!x || !confirm(fill(t().delIngAsk, { x: x.name }))) return false;
-  mine.ings = mine.ings.filter((y) => y !== x);
-  mine.nuts.forEach((n) => delete n.v[index]);
-  state.ingredients = state.ingredients.filter((y) => y.index !== index);
+  const x = mineIng(index), gone = new Set([index, ...mine.ings.filter((y) => y.z?.from === index).map((y) => y.index)]); // and the Z-scores made from it
+  if (!x || !confirm(fill(x.z ? t().zDelAsk : t().delIngAsk, { x: ingName(index) }) + (gone.size > 1 ? ' ' + t().zDelToo : ''))) return false;
+  if (x.z && !state.ingredients.some((y) => y.index === x.z.from)) state.ingredients.forEach((y) => { if (y.index === index) y.index = x.z.from; }); // the original takes its place back
+  mine.ings = mine.ings.filter((y) => !gone.has(y.index));
+  mine.nuts.forEach((n) => gone.forEach((i) => delete n.v[i]));
+  state.ingredients = state.ingredients.filter((y) => !gone.has(y.index));
   return true;
 }
 function delNut(fr) {
@@ -829,7 +918,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225r" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225s" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -847,7 +936,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225r'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225s'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -918,6 +1007,9 @@ function bind() {
     if (e.target.closest('#print')) { document.querySelectorAll('[role="tabpanel"]').forEach((p) => (p.hidden = false)); print(); return; }
     if (e.target.closest('#new-ing')) { editIng(null); return; }
     if (e.target.closest('#new-nut')) { editNut(null); return; }
+    if (e.target.closest('#new-z')) { editZ(null); return; }
+    if (e.target.closest('#ed-cv-go')) { zFill(); return; }
+    const ez = e.target.closest('[data-edit-z]'); if (ez) { editZ(+ez.dataset.editZ); return; }
     const ei = e.target.closest('[data-edit-ing]'); if (ei) { editIng(+ei.dataset.editIng); return; }
     const en = e.target.closest('[data-edit-nut]'); if (en) { editNut(+en.dataset.editNut); return; }
     const di = e.target.closest('[data-del-ing]'); if (di) { if (delIng(+di.dataset.delIng)) { if (ed().open) ed().close(); commitMine(); } return; }
@@ -942,6 +1034,7 @@ function bind() {
       touch(); return;
     }
     if (el.dataset.calc && (el.type === 'radio' || el.tagName === 'SELECT')) { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
+    if (el.id === 'ed-from') { needFrom(); zTable(); return; }
     if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
     if (el.id === 'mine-file') { if (el.files[0]) importMine(el.files[0]); el.value = ''; return; }
     if (el.id === 'compare') { compareId = el.value || null; refreshCompare(); $('#compare')?.focus(); return; }
@@ -975,6 +1068,9 @@ function bind() {
     if (el.id === 'yolk') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.yolk = Math.round(v); touch(); } return; }
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
+    if (el.dataset.zprob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { mineIng(+el.dataset.zprob).z.p = v; saveMine(); renderIngredients(); touch(); } return; }
+    if (el.id === 'ed-p') { rangeError(el, 1, 99); zUpdate(); return; }
+    if (el.dataset.sd) { readNum(el); $('#ed-sd-r').dataset.err = ''; zUpdate(); return; }
     if (el.id === 'batch') { if (v > 0) { state.batch = v; save(); const p = $('#panel-mix'); if (p && last) { const keep = el.selectionStart; p.innerHTML = mixTable(last); const b = $('#batch'); b.focus(); b.setSelectionRange(keep, keep); } } return; }
     if (el.id === 'ed-filter') { filterEditor(el.value); return; }
     if (el.id === 'add') search(el.value);
@@ -1032,7 +1128,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225r', 'vendor/highs.mjs?v=20261225r', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225s', 'vendor/highs.mjs?v=20261225s', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1057,7 +1153,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225r')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225s')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

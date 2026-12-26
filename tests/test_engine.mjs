@@ -16,6 +16,7 @@
 // Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 37 tables, names, notes, costs, added items.
 // Mineral and vitamin supplements (engine/mineral.json, vitaminico.json): 27. Formulas, the saved cases, every table and inclusion, the user's own levels, names, added items.
 // The Z-score feeds of tools/zscore.mjs, every animal: 29. the table's mean at 50%, the broiler workbook's own shift at other probabilities, solving, links.
+// The Z-score of an ingredient the user chooses: 30. the workbook's own corn repeated from its deviations, the library's feeds, solving, links.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -23,7 +24,7 @@ import { gunzipSync } from 'zlib';
 import loadHighs from '../vendor/highs.mjs';
 import { Book, isErr, colNum, colStr } from '../engine/xl.js';
 import { PPFR } from '../engine/ppfr.js';
-import { run, stricter, enteringPrice, guessPrice, costOf } from '../js/run.js';
+import { run, configure, stricter, enteringPrice, guessPrice, costOf } from '../js/run.js';
 import { CALCS } from '../js/sets.js';
 import * as SW2 from '../js/sets.js';
 import { Frango } from '../engine/frango.js';
@@ -965,6 +966,49 @@ if (part(29)) { // Z-score corn, soybean meal and gluten in the other animals' l
     const link = JSON.parse(JSON.stringify({ s: st.set, ...S.encode({ ...st, prob: feeds.map(() => 88) }) })), back = S.decode(link), old = S.decode({ ...link, z: undefined });
     if (back?.prob?.join() !== feeds.map(() => 88).join() || !old || old.prob || S.decode({ ...link, z: [0] }) !== false) bad.push('links');
     report(`${id}: Z-score`, !bad.length, `example ${+plain.s.cost.toPrecision(6)}; with the Z-score feeds at 50, 70, 95%: ${costs.join(', ')}${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
+  }
+}
+if (part(30)) { // the Z-score of an ingredient the user chooses (js/mine.js, z), every animal that has the Z-score
+  const { COLS } = await import('../tools/zscore.mjs'), highs = await loadHighs(), I = 'Ingredientes', FRZ = { feeds: [56], rows: [343] }; // broilers: the workbook's own Z-score corn
+  const fr = JSON.parse(read('../engine/frango.json')), { withProfit } = await import('../engine/lucro.js'), FRSD = { me: 'G', cp: 'H', ca: 'I', k: 'L', na: 'M', cl: 'N', dm: 'AQ', ee: 'AR', st: 'AV', cf: 'AW', ndf: 'AX', adf: 'AY', ash: 'BD', p: 'BE', mg: 'BH', s: 'BI', ge: 'CI', phy: 'CX' };
+  for (const id of ['frango', 'lucro', ...Object.keys(Z_FEEDS)]) {
+    const S = SPECIES[id], bad = [], book = JSON.parse(read('../' + S.book)), j = S.patch ? withProfit(book, JSON.parse(read('../' + S.patch))) : book;
+    const base = new S.Engine(j, null).book, g = (s, a) => base.get(s, a), scale = S.limitScale ?? 1, ings = [], comp = MINE.compCols(j, S), cols = MINE.zCols(j.sheets), num = (b, a) => { const v = b.get(I, a); return typeof v === 'number' ? v : 0; };
+    for (let r = 5; r < 5 + (S.maxIngs ?? 30); r++) { const saved = g(I, 'B' + r), index = saved > 1 ? S.listIndex?.(r, saved) ?? saved : saved; if (S.isFeed ? S.isFeed(index) : index > 1) ings.push({ index, cost: g(I, 'C' + r), min: (g(I, 'D' + r) ?? 0) * scale, max: (g(I, 'E' + r) ?? S.defMax / scale) * scale }); }
+    const calc = Object.fromEntries(Object.entries(S.CALCS).map(([col, c]) => [col, Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? g(c.sheet, f.cell) ?? 0]))]));
+    const st = { species: id, set: S.DEFAULT_SET, calc, ...S.defaults(g), ingredients: ings }, plain = run(j, highs, st), at = MINE.newIndex(S, g, MINE.empty());
+    const zOf = (from, p, sd, more = []) => ({ ings: [...more, { index: at, name: 'Z-score', v: {}, z: { from, p, sd } }], nuts: [] });
+    const put = (custom) => { const p = new S.Engine(j, null); configure(p, { ...st, custom }); return p.book; };
+    // the workbook's own corn, with its deviations typed by hand: the same row, column by column
+    const corn = Z_FEEDS[id]?.[0] ?? FRZ.feeds[0], zRow = Z_FEEDS[id] ? S.rowOf(S.free[1] - Z_FEEDS[id].length + 1) : FRZ.rows[0], p0 = st.prob[0], sd = {};
+    for (const [k, c, f] of COLS[id === 'gatos' ? 'caes' : id]?.split(' ').map((x) => x.split(':')) ?? Object.entries(FRSD).map(([k, c]) => [k, c, 1])) { const d = fr.sheets[I][FRSD[k] + 344]?.[1]; if (d && num(base, c + S.rowOf(corn))) sd[c] = +(d * f).toPrecision(12); }
+    const b = put(zOf(corn, p0, sd)), z = S.rowOf(at); let same0 = 0;
+    for (const c of cols) { const x = num(b, c + z), y = c === 'BD' ? Math.max(0, num(b, c + zRow)) : num(b, c + zRow); /* the broiler workbook gives corn no ash but takes the deviations off it: below zero */ if (Math.abs(x - y) > 1e-9 * Math.max(1, Math.abs(y))) bad.push(`corn ${c}: ${x}, ${y}`); else same0++; }
+    // every feed of the library at 50% is itself; at 84.13% (one deviation) each nutrient given 10% has 10% less, the others are as they were
+    let tried = 0;
+    for (const from of S.lib(g).filter((_, k) => k % 9 === 0)) {
+      const r = S.rowOf(from), some = comp.map((c) => c.col).filter((c, k) => k % 2 === 0 && !S.compOver?.includes(c) && num(base, c + r) > 0);
+      const dev = Object.fromEntries(some.map((c) => [c, num(base, c + r) / 10])), h = put(zOf(from, 50, dev)), l = put(zOf(from, 84.1344746068543, dev)), m = put(MINE.empty()); tried++;
+      for (const c of cols) if (Math.abs(num(h, c + z) - num(m, c + r)) > 1e-9 * Math.max(1, Math.abs(num(m, c + r)))) bad.push(`50% of ${from} ${c}: ${num(h, c + z)}, ${num(m, c + r)}`);
+      for (const c of comp.map((x) => x.col)) if (!S.compOver?.includes(c) && typeof g(I, c + r) !== 'object' && String(j.sheets[I][c + r]?.[0])[0] !== '=') { const w = num(m, c + r) * (some.includes(c) ? 0.9 : 1); if (Math.abs(num(l, c + z) - w) > 1e-9 * Math.max(1, Math.abs(w))) bad.push(`84% of ${from} ${c}: ${num(l, c + z)}, ${w}`); }
+    }
+    // in the formula, in the place of the largest ingredient: at 50% the same answer; with a deviation the site's checks hold and the cost does not fall
+    const E = plain.s.E, k = E.reduce((a, e, i) => (ings[i] && ings[i].index !== S.milk && e > E[a] ? i : a), 0), from = ings[k].index, r = S.rowOf(from), list = ings.map((x, i) => (i === k ? { ...x, index: at } : x));
+    const dev = Object.fromEntries(comp.map((c) => c.col).filter((c) => !S.compOver?.includes(c) && num(base, c + r) > 0).map((c) => [c, num(base, c + r) * 0.02]));
+    const same50 = run(j, highs, { ...st, ingredients: list, custom: zOf(from, 50, dev) }), at90 = run(j, highs, { ...st, ingredients: list, custom: zOf(from, 90, dev) });
+    if (Math.abs(same50.s.cost - plain.s.cost) > 1e-6 * Math.abs(plain.s.cost)) bad.push(`50% in the formula: ${same50.s.cost}, ${plain.s.cost}`);
+    if (at90.s.status === 'Optimal' && at90.s.check.length) bad.push('check at 90%: ' + at90.s.check[0]);
+    // from an ingredient of the user's own, with a nutrient of their own: the values follow it; through a link, a merge and a move of rows
+    const own = { index: MINE.newIndex(S, g, { ings: [{ index: at }] }), name: 'Meu', v: { [comp[1].col]: 40, [comp[2].col]: 8 } }, mm = zOf(own.index, 84.1344746068543, { [comp[1].col]: 4 }, [own]);
+    if (S.nutSlots.length) mm.nuts.push({ fr: S.nutSlots[0], name: 'N', unit: 'u', min: null, max: null, v: { [own.index]: 3 } });
+    const u = MINE.unpack(JSON.parse(JSON.stringify(MINE.pack(mm, new Set([at])))));
+    if (!MINE.check(u, S, comp) || u.ings.length !== 2) bad.push('link');
+    const taken = { ings: [{ index: own.index, name: 'Outro', v: {} }], nuts: [] }, one = MINE.merge(S, g, taken, u), two = MINE.merge(S, g, one.m, u), y = one.m.ings.find((x) => x.z), o = put(one.m);
+    if (one.m.ings.length !== 3 || two.m.ings.length !== 3 || one.m.ings.find((x) => x.index === y.z.from)?.name !== 'Meu') bad.push('merge');
+    if (Math.abs(num(o, comp[1].col + S.rowOf(y.index)) - 36) > 1e-9 || num(o, comp[2].col + S.rowOf(y.index)) !== 8) bad.push('own ingredient');
+    if (S.nutSlots.length && num(o, MINE.nutCol(S.nutSlots[0]) + S.rowOf(y.index)) !== 3) bad.push('own nutrient');
+    for (const no of [{ p: 0 }, { p: 100 }, { p: 'x' }, { from: at }, { from: 99999 }, { sd: { A: 1 } }, { sd: { [comp[1].col]: '=1' } }, { sd: null }]) { const m = zOf(from, 80, dev); Object.assign(m.ings[0].z, no); if (MINE.check(m, S, comp)) bad.push('check accepts ' + JSON.stringify(no)); }
+    report(`${id}: Z-score of any ingredient`, !bad.length, `${same0} columns as the workbook's corn, ${tried} feeds, ${+plain.s.cost.toPrecision(6)} → at 90% ${at90.s.status === 'Optimal' ? +at90.s.cost.toPrecision(6) : at90.s.status}${bad.length ? '; ' + bad.length + ' ' + bad.slice(0, 8).join(', ') : ''}`);
   }
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs

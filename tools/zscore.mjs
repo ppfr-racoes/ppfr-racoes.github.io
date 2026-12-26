@@ -4,8 +4,9 @@
 // The standard deviations are read from engine/frango.json; none is typed here. Only what that workbook gives has one: its energy is the poultry's
 // metabolizable energy, so it is used for the birds only, and the amino acids have none. What has no deviation stays at the table's mean.
 import fs from 'node:fs';
-import { Book, colStr, colNum } from '../engine/xl.js?v=20261225r';
-import { Z_FEEDS, SPECIES } from '../js/species.js?v=20261225r';
+import { Book } from '../engine/xl.js?v=20261225s';
+import { zCols, zRow } from '../js/mine.js?v=20261225s';
+import { Z_FEEDS, SPECIES } from '../js/species.js?v=20261225s';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url)));
 const FR = read('engine/frango.json').sheets.Ingredientes, SD = [344, 346, 348], MEAN = [100, 125, 106];
@@ -31,7 +32,6 @@ function write(id) {
   const S = SPECIES[id], json = read(S.book), I = json.sheets.Ingredientes, feeds = Z_FEEDS[id], first = S.free[1] - feeds.length + 1;
   const Z = (json.sheets[SHEET] = { A1: ['Ingrediente'], B1: ['Probabilidade, %'], C1: ['Z × (−1)'] }), made = [];
   const cols = Object.fromEntries(COLS[id].split(' ').map((x) => { const [k, c, f] = x.split(':'); return [c, { from: C[k], f: +f }]; }));
-  const picked = Object.keys(I).filter((a) => /^[A-Z]+5$/.test(a) && /^=OFFSET\(/.test(I[a][0])).map((a) => a.slice(0, -1)).filter((c) => colNum(c) >= colNum('G'));
   const put = (sheet, a, f) => { json.sheets[sheet][a] = [f, null]; made.push([sheet, a]); };
   feeds.forEach((index, i) => {
     const from = S.rowOf(index), to = S.rowOf(first + i), z = `'${SHEET}'!$C$${2 + i}`;
@@ -39,21 +39,11 @@ function write(id) {
     Z['B' + (2 + i)] = [FR[['J563', 'R563', 'Z563'][i]][0]]; // the probabilities saved in the broiler workbook
     put(SHEET, 'C' + (2 + i), `=-NORM.S.INV(B${2 + i}/100)`);
     put('Ingredientes', 'B' + to, `=B${from}&"_Z_Score"`);
-    const todo = [...picked], done = new Set();
-    while (todo.length) {
-      const c = todo.pop(), own = I[c + from]?.[0];
-      if (done.has(c)) continue;
-      done.add(c);
-      if (own == null || own === '') { delete I[c + to]; continue; }
-      const sd = cols[c] && FR[cols[c].from + SD[i]]?.[1];
-      if (sd && Number(I[c + from][1] ?? own)) { // the mean less z standard deviations, never below zero
-        const d = +(sd * cols[c].f).toPrecision(12);
-        put('Ingredientes', c + to, `=MAX(0,${c}${from}${d < 0 ? '-' : '+'}${z}*${Math.abs(d)})`);
-      } else if (typeof own === 'string' && own[0] === '=' && new RegExp(`[A-Z]${from}\\b`).test(own)) { // worked out from this feed's own figures
-        const f = own.replace(new RegExp(`(?<![\\w!$'])([A-Z]{1,3})${from}\\b`, 'g'), (_, x) => { todo.push(x); return x + to; });
-        put('Ingredientes', c + to, f);
-      } else put('Ingredientes', c + to, `=${c}${from}`);
-    }
+    const cells = zRow(zCols(json.sheets), (c) => I[c + from]?.[0], from, to, (c) => { // the mean less z standard deviations, never below zero
+      const sd = cols[c] && FR[cols[c].from + SD[i]]?.[1], d = sd && +(sd * cols[c].f).toPrecision(12);
+      return sd && Number(I[c + from][1] ?? I[c + from][0]) ? `${d < 0 ? '-' : '+'}${z}*${Math.abs(d)}` : '';
+    });
+    for (const [c, f] of cells) if (f === null) delete I[c + to]; else put('Ingredientes', c + to, f);
   });
   // formulas those rows already had (the cattle's concentrate): their saved values change with the rest
   const rows = feeds.map((_, i) => S.rowOf(first + i));

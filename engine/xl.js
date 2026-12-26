@@ -297,7 +297,7 @@ export class Book {
   }
 }
 // Inverse standard normal: Wichura's algorithm AS241 (PPND16), about 1e-16 relative accuracy.
-function normsinv(p) {
+export function normsinv(p) {
   const q = p - 0.5, poly = (c, x) => c.reduceRight((a, k) => a * x + k, 0);
   if (Math.abs(q) <= 0.425) {
     const r = 0.180625 - q * q;

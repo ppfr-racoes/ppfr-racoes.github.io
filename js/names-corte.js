@@ -1,7 +1,7 @@
 // Beef feed names by library index (row 39 + index). Rows 81..201 are the NRC 2001 feeds and 3..74 the Sistema Viçosa ones, which
 // the dairy workbook also has (js/names-leite.js); 202..401 come from CQBAL, in capitals in the workbook. Commercial products
 // (minerals, premixes) keep the workbook's name in every language.
-import { feedName as dairy, BANNED as DAIRY_BANNED } from './names-leite.js?v=20261225r';
+import { feedName as dairy, BANNED as DAIRY_BANNED } from './names-leite.js?v=20261225s';
 
 // index | Portuguese | English | Spanish
 const CQ = Object.fromEntries(`

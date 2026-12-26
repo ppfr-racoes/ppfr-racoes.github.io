@@ -3,9 +3,9 @@
 // - the ten vitamins it lacks in its spare nutrient rows (Formular 30-39), and the vitamin tables beside the mineral ones, phase by phase;
 // - the vitamin workbook's ingredients from index 112 on, less the six that both have; - 40 rows for ingredients instead of 25.
 import fs from 'node:fs';
-import { Book } from '../engine/xl.js?v=20261225r';
-import { SuplementoCompleto } from '../engine/peixes.js?v=20261225r';
-import { VITAMINS } from '../js/names-suplementos.js?v=20261225r';
+import { Book } from '../engine/xl.js?v=20261225s';
+import { SuplementoCompleto } from '../engine/peixes.js?v=20261225s';
+import { VITAMINS } from '../js/names-suplementos.js?v=20261225s';
 
 const url = (id) => new URL(`../engine/${id}.json`, import.meta.url), read = (id) => JSON.parse(fs.readFileSync(url(id)));
 const M = read('mineral'), V = read('vitaminico'), { Ingredientes: I, Nutrientes: N, Formular: F, 'Aves e Suínos': A } = M.sheets, VI = V.sheets.Ingredientes, VN = V.sheets.Nutrientes, VA = V.sheets['Aves e Suínos'];
