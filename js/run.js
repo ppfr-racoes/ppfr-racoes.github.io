@@ -1,17 +1,19 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261225o';
-import { apply } from './mine.js?v=20261225o';
+import { SPECIES } from './species.js?v=20261225p';
+import { apply } from './mine.js?v=20261225p';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
 export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 
 export const configure = (p, st) => { speciesOf(st).configure(p, st); if (st.custom) apply(p, speciesOf(st), st.custom); };
-export function run(json, highs, st, tweak) {
+// `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
+export function run(json, highs, st, tweak, warm) {
   const p = new (speciesOf(st).Engine)(json, highs);
   configure(p, st);
   tweak?.(p);
+  if (warm) { warm.adopt(p.book.inputs); p.book = warm; }
   return { p, s: p.solve() };
 }
 // The cost the Solver minimises: per day (Formular K1) on daily-basis sets, else per 100 kg of feed (Formular I1).
@@ -19,24 +21,24 @@ export const costOf = ({ p, s }, st) => (s.status !== 'Optimal' ? null : Number(
 
 // The cost (see costOf) when one binding requirement is made 1% stricter: a minimum raised, a maximum lowered.
 // Formular I_r / K_r read Nutrientes C / D of row r - 2 (some times J8), so scaling that cell scales the limit.
-export function stricter(json, highs, st, fr, side) {
+export function stricter(json, highs, st, fr, side, warm) {
   const a = (side === 'min' ? 'C' : 'D') + (fr - nutOff(speciesOf(st)));
   return costOf(run(json, highs, st, (p) => {
     const f = p.book.raw('Nutrientes', a)?.[0], k = side === 'min' ? 1 + MIN_STEP : 1 - MIN_STEP;
     if (speciesOf(st).limitsFollowDiet && typeof f === 'string' && f.startsWith('=')) { p.set('Nutrientes', a, `=(${f.slice(1)})*${k}`); return; } // dairy: some maximums grow with the intake
     const v = Number(p.book.get('Nutrientes', a)) || 0;
     p.set('Nutrientes', a, v * k);
-  }), st);
+  }, warm), st);
 }
 
 // The price per kg below which an ingredient that the formula left out starts to enter, found by re-solving.
 // A generator: it yields after each solve so the page stays responsive. The LP's reduced cost gives a first guess,
 // a bracket is grown around it, then halved until the price is known within 0.5% (or half a cent).
 // Returns null when the ingredient does not enter even at price 0.
-export function* enteringPrice(json, highs, st, i, guess) {
+export function* enteringPrice(json, highs, st, i, guess, warm) {
   const price = st.ingredients[i].cost, tol = (x) => Math.max(0.005, 0.005 * x);
   function* enters(c) {
-    const { s } = run(json, highs, { ...st, ingredients: st.ingredients.map((x, k) => (k === i ? { ...x, cost: c } : x)) });
+    const { s } = run(json, highs, { ...st, ingredients: st.ingredients.map((x, k) => (k === i ? { ...x, cost: c } : x)) }, null, warm);
     yield;
     return s.status === 'Optimal' && s.E[i] > 1e-6 * Math.max(1, s.E.reduce((a, b) => a + b, 0));
   }

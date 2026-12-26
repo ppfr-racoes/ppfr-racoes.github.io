@@ -4,8 +4,8 @@
 // The standard deviations are read from engine/frango.json; none is typed here. Only what that workbook gives has one: its energy is the poultry's
 // metabolizable energy, so it is used for the birds only, and the amino acids have none. What has no deviation stays at the table's mean.
 import fs from 'node:fs';
-import { Book, colStr, colNum } from '../engine/xl.js?v=20261225o';
-import { Z_FEEDS, SPECIES } from '../js/species.js?v=20261225o';
+import { Book, colStr, colNum } from '../engine/xl.js?v=20261225p';
+import { Z_FEEDS, SPECIES } from '../js/species.js?v=20261225p';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL('../' + f, import.meta.url)));
 const FR = read('engine/frango.json').sheets.Ingredientes, SD = [344, 346, 348], MEAN = [100, 125, 106];

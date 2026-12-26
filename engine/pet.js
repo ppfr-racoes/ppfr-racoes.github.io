@@ -2,7 +2,7 @@
 // Solver model, solved with HiGHS. Amounts E8:E37 are g per animal per day; the Solver minimises K1, the cost per animal per day.
 // The requirements depend on the animal only, never on the diet, so the model is linear and one solve gives the optimum.
 // In pet.json the sheets carry the names of the other workbooks: BALANCEAR DIETA = Formular, Alimentos = Ingredientes.
-import { PPFR } from './ppfr.js?v=20261225o';
+import { PPFR } from './ppfr.js?v=20261225p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 export const BLANK = 261; // the unused slots' library index in the saved workbook (row 314, blank)
@@ -35,7 +35,7 @@ export class Pet extends PPFR {
 
   coefCol(r) { // the sums run to row 44; the Solver's amounts stop at row 37 and the rest is empty
     const m = /^=SUMPRODUCT\(\$E\$8:\$E\$44,([A-Z]+)7:\1(?:43)\)$/.exec(String(this.json.sheets[F]['J' + r]?.[0] ?? ''));
-    return m ? { kind: 'sum', c: ROWS.map((rr) => this.num(F, m[1] + (rr - 1))) } : super.coefCol(r);
+    return m ? { kind: 'sum', c: this.column(m[1], ROWS) } : super.coefCol(r);
   }
   model() {
     const cost = ROWS.map((r) => this.num(F, 'X' + (r - 1))), lo = ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi = ROWS.map((r) => this.num(F, 'F' + r)), cons = [];

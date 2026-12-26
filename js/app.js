@@ -1,10 +1,10 @@
-import { startSolver, call } from './solver.js?v=20261225o';
-import { applyToBook } from './sheet.js?v=20261225o';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225o';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261225o';
-import { guessPrice, costOf, nutOff } from './run.js?v=20261225o';
-import * as MINE from './mine.js?v=20261225o';
-import { withProfit } from '../engine/lucro.js?v=20261225o';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261225p';
+import { applyToBook } from './sheet.js?v=20261225p';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261225p';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261225p';
+import { guessPrice, costOf, nutOff } from './run.js?v=20261225p';
+import * as MINE from './mine.js?v=20261225p';
+import { withProfit } from '../engine/lucro.js?v=20261225p';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -15,6 +15,7 @@ const LANG = 'ppfr-lang';
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
+let fromSheet = []; // the workbook cells that the Google Sheet changed
 let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
 const t = () => tr(lang, SP?.id);
 // The animals: one tag each on the first screen and one tab each in the top bar. An animal with several programs shows them
@@ -121,7 +122,7 @@ async function formulate() { // the solving runs in the worker; the page stays u
     Object.assign(p.book, { inputs, cache });
     book = p.book; // the result screens read the workbook in its solved state
     const out = { s, p, st, diag, set: st.set, daily: isDaily(st.set), total: SP.total(p.book.get.bind(p.book)) };
-    call('stopCosts');
+    stopCosts();
     last = out; stale = false;
     renderResult(out);
     if (edits !== asked) { stale = true; markStale(); } // something was changed while it was formulating
@@ -768,7 +769,7 @@ async function computeCosts(r) {
   const progress = (n) => { const el = $('#costs-progress'); if (el && last === r) el.textContent = fill(t().computing, { n, t: total }); };
   let done;
   try {
-    done = await call('costs', { st, base, jobs: jobs.map(({ fr, side }) => ({ fr, side })), outs: outs.map(({ i }) => ({ i, guess: guessPrice(s, i, st) })) }, progress);
+    done = await costs({ st, base, jobs: jobs.map(({ fr, side }) => ({ fr, side })), outs: outs.map(({ i }) => ({ i, guess: guessPrice(s, i, st) })) }, { species: SP.id, changed: fromSheet }, progress);
   } catch (e) { console.error(e); r.busy = false; const el = $('#costs-progress'); if (el && last === r) el.textContent = String(e.message || e); return; }
   if (!done || last !== r) return;
   jobs.forEach((x, k) => { x.delta = done.deltas[k]; });
@@ -827,7 +828,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225o" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261225p" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -845,7 +846,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261225o'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261225p'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1030,7 +1031,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261225o', 'vendor/highs.mjs?v=20261225o', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261225p', 'vendor/highs.mjs?v=20261225p', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1055,7 +1056,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261225o')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261225p')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -1081,7 +1082,8 @@ async function start() {
   // The worker reads the species' Google Sheet (the author's data) over the embedded Excel copy and says which cells differ.
   try {
     const { changed } = await loading;
-    if (changed.length) { console.info('Sheet values that differ from the Excel copy:', changed); applyToBook(json, changed.map((c) => [c.sheet, c.cell, c.to])); }
+    fromSheet = changed.map((c) => [c.sheet, c.cell, c.to]);
+    if (changed.length) { console.info('Sheet values that differ from the Excel copy:', changed); applyToBook(json, fromSheet); }
     ready = true;
   } catch (e) { console.error(e); toast(String(e.message || e)); }
   book = base = new SP.Engine(json, null).book; // names and defaults now come from the sheet

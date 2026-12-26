@@ -7,8 +7,8 @@
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261225o';
-import { useTable, nextCol } from './leite.js?v=20261225o';
+import { PPFR } from './ppfr.js?v=20261225p';
+import { useTable, nextCol } from './leite.js?v=20261225p';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
@@ -41,7 +41,7 @@ export class Corte extends PPFR {
   coefs(r) {
     const m = /^=SUMPRODUCT\(\$E\$8:\$E\$32,([A-Z]+)7:\1(?:31)\)$/.exec(String(this.json.sheets[F]['J' + r]?.[0] ?? ''));
     if (!m) throw new Error(`Unknown J${r} form`);
-    return ROWS.map((rr) => this.num(F, m[1] + (rr - 1)));
+    return this.column(m[1], ROWS);
   }
   // The limits' values when the diet gives this much dry matter, TDN, crude protein and concentrate.
   limitsAt(cells, { S, T, P, n }) {

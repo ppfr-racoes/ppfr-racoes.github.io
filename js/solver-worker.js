@@ -1,28 +1,30 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20261225o';
-import { applyToBook } from './sheet.js?v=20261225o';
-import { SPECIES } from './species.js?v=20261225o';
-import { run, stricter, enteringPrice, costOf } from './run.js?v=20261225o';
-import { withProfit } from '../engine/lucro.js?v=20261225o';
+import loadHighs from '../vendor/highs.mjs?v=20261225p';
+import { applyToBook } from './sheet.js?v=20261225p';
+import { SPECIES } from './species.js?v=20261225p';
+import { run, stricter, enteringPrice, costOf } from './run.js?v=20261225p';
+import { Book } from '../engine/xl.js?v=20261225p';
+import { withProfit } from '../engine/lucro.js?v=20261225p';
 
 // the solver file has its own version: it changes only when HiGHS does, not at every publish
 const solver = loadHighs({ locateFile: () => new URL('../vendor/highs.wasm?v=1', import.meta.url).href });
 solver.catch(() => {}); // reported by init
-let json, highs, costsJob = 0; // costsJob: the Costs run in progress; 0 stops it
+let json, highs, costsJob = 0, warm; // costsJob: the Costs run in progress; 0 stops it. warm: its workbook, kept from one formulation to the next (js/run.js)
 const tick = () => new Promise((r) => setTimeout(r)); // lets a new formulation in between two steps of the Costs run
+
+const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261225p`, import.meta.url))).json();
+async function workbook(S) { const [b, patch] = await Promise.all([getJSON(S.book), S.patch && getJSON(S.patch)]); return patch ? withProfit(b, patch) : b; }
 
 const actions = {
   // Loads everything for a species. Returns the cells where the Google Sheet differs from the embedded Excel copy.
   async init({ species }) {
     const S = SPECIES[species];
-    const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20261225o`, import.meta.url))).json();
     // dairy has no Google Sheet yet: it always uses the embedded Excel copy
     const sheet = !S.sheet ? Promise.resolve([]) : Promise.race([S.sheet.readSheet(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))])
       .then((d) => S.sheet.mapToWorkbook(d));
     sheet.catch(() => {});
-    const [b, patch] = await Promise.all([getJSON(S.book), S.patch && getJSON(S.patch)]);
-    json = patch ? withProfit(b, patch) : b;
+    json = await workbook(S);
     let changed = [];
     try { changed = applyToBook(json, await sheet); } catch (err) { console.warn('Google Sheet not read, using the embedded Excel copy:', err); }
     highs = await solver;
@@ -34,20 +36,19 @@ const actions = {
     const diag = s.status === 'Optimal' ? undefined : p.diagnose(s.model);
     return { s, diag, inputs: p.book.inputs, cache: p.book.cache };
   },
+  // A helper for the Costs tab: the same workbook, with the cells the Google Sheet changed as the page got them from init.
+  async join({ species, changed }) { json = await workbook(SPECIES[species]); applyToBook(json, changed); highs = await solver; },
   async costs({ st, base, jobs, outs }, id) {
-    costsJob = id;
-    let n = 0;
+    costsJob = id; warm ??= new Book(json);
     const stopped = async () => { await tick(); return costsJob !== id; };
     const deltas = [], prices = [];
     for (const j of jobs) {
-      postMessage({ id, progress: ++n });
       if (await stopped()) return null;
-      const v = stricter(json, highs, st, j.fr, j.side);
+      const v = stricter(json, highs, st, j.fr, j.side, warm);
       deltas.push(v == null ? null : v - base);
     }
     for (const o of outs) {
-      postMessage({ id, progress: ++n });
-      const gen = enteringPrice(json, highs, st, o.i, o.guess);
+      const gen = enteringPrice(json, highs, st, o.i, o.guess, warm);
       let step;
       do { if (await stopped()) return null; step = gen.next(); } while (!step.done);
       prices.push(step.value);

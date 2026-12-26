@@ -1,7 +1,11 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261225o';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261225p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
+
+// A coefficient as the solver's text needs it, 17 digits. The same figures come back in every trial: each is written once.
+const written = new Map();
+const digits = (v) => { let s = written.get(v); if (s === undefined) { if (written.size > 2e4) written.clear(); written.set(v, (s = v.toPrecision(17))); } return s; };
 
 export class PPFR {
   constructor(json, highs) { this.json = json; this.book = new Book(json); this.highs = highs; }
@@ -42,13 +46,15 @@ export class PPFR {
 
   // --- the model ---
   num(sheet, a) { const v = this.book.get(sheet, a); if (isErr(v)) throw new Error(`${sheet}!${a} = ${v.err}`); return typeof v === 'number' ? v : Number(v) || 0; }
+  // The numbers of one Formular column at these rows, a coefficient for each amount.
+  column(col, rows) { return this.book.list(`#${col}${rows[0]}:${rows.length}`, () => rows.map((r) => this.num(F, col + (r - 1)))); }
   coefCol(r) { // J_r's formula: which coefficient column, and how J8 enters it
     const f = String(this.json.sheets[F]['J' + r]?.[0] ?? '');
     const m = /^=\(?SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:\$?[A-Z]+\$?36\)(.*)$/.exec(f);
     if (m) {
       const kind = { '': 'sum', ')': 'sum', '/($J$8/1000)': 'perkg', '*$J$8)/100': 'timesJ8' }[m[2]]; // ')': =(SUMPRODUCT(…)) in the hens workbook
       if (!kind) throw new Error(`Unknown J${r} form: ${f}`);
-      return { kind, c: ROWS.map((rr) => this.num(F, m[1] + (rr - 1))) };
+      return { kind, c: this.column(m[1], ROWS) };
     }
     const q = /^=IF\(J(\d+)=0,\s*"0",\s*J(\d+)\/J(\d+)\)$/.exec(f.replace(/\s/g, '').replace('IF(J', 'IF(J'));
     if (q && q[1] === q[3]) return { kind: 'ratio', num: +q[2], den: +q[3] };
@@ -56,11 +62,14 @@ export class PPFR {
     if (p) return { kind: 'ratio', num: +p[1], den: +p[2] };
     throw new Error(`Unknown J${r} form: ${f}`);
   }
-  affineInJ8(col, r) { // I_r or K_r = a + b*J8 (their formulas multiply Nutrientes values by $J$8 or not)
-    this.book.set(F, 'J8', 0); const a = this.num(F, col + r);
-    this.book.set(F, 'J8', 1000); const b = (this.num(F, col + r) - a) / 1000;
+  // I_r or K_r = a + b*J8 (their formulas multiply Nutrientes values by $J$8 or not), for every nutrient constraint but those
+  // `skip` names: { I9: { a, b }, ... }. All are read together, as each change of J8 makes the workbook work out again all that follows from it.
+  affineInJ8(skip = () => false) {
+    const cells = this.pairs().filter(([lc, lr, , rc]) => ((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K')) && !skip(lc, lr)).map(([lc, lr]) => (lc === 'I' ? 'I' : 'K') + lr);
+    this.book.set(F, 'J8', 0); const at0 = cells.map((c) => this.num(F, c));
+    this.book.set(F, 'J8', 1000); const at1 = cells.map((c) => this.num(F, c));
     this.book.unset(F, 'J8');
-    return { a, b };
+    return Object.fromEntries(cells.map((c, i) => [c, { a: at0[i], b: (at1[i] - at0[i]) / 1000 }]));
   }
   // Linear row  coef·E  (>= or <=)  rhs  for "J_r vs I_r/K_r". With fixed = false it is exact where J8 cancels and
   // otherwise uses the J8 estimate; with fixed = true the LP also holds J8 = J8g, so every row is exact.
@@ -84,14 +93,14 @@ export class PPFR {
   // The model's pieces that do not depend on the J8 estimate (they change only when the amounts change the phytase level).
   parts() {
     const z = this.coefCol(8).c, cost = ROWS.map((r) => this.num(F, 'X' + (r - 1)));
-    const lo = ROWS.map(() => 0), hi = ROWS.map(() => Infinity), rows = [];
+    const lo = ROWS.map(() => 0), hi = ROWS.map(() => Infinity), rows = [], limits = this.affineInJ8();
     const lin = (k) => { const x = this.coefCol(k); if (x.kind === 'ratio') throw new Error('nested ratio'); return x; };
     for (const [lc, lr, rel, rc, rr] of this.pairs()) {
       if (rel !== '<=') throw new Error('Only <= constraints are in this workbook');
       if (lc === 'D' && rc === 'E') lo[lr - 8] = Math.max(lo[lr - 8], this.num(F, 'D' + lr));
       else if (lc === 'E' && rc === 'F') hi[lr - 8] = Math.min(hi[lr - 8], this.num(F, 'F' + lr));
       else if ((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K')) {
-        const J = this.coefCol(lr), part = { r: lr, sense: lc === 'I' ? '>=' : '<=', J, ab: this.affineInJ8(lc === 'I' ? 'I' : 'K', lr) };
+        const J = this.coefCol(lr), part = { r: lr, sense: lc === 'I' ? '>=' : '<=', J, ab: limits[(lc === 'I' ? 'I' : 'K') + lr] };
         if (J.kind === 'ratio') { part.n = lin(J.num); part.d = lin(J.den); if (part.n.kind !== part.d.kind) throw new Error(`ratio J${lr}: mixed forms`); }
         rows.push(part);
       } else throw new Error(`Unexpected constraint ${lc}${lr} <= ${rc}${rr}`);
@@ -105,8 +114,7 @@ export class PPFR {
     return { cost: P.cost, lo: P.lo, hi: P.hi, cons };
   }
   lpText({ cost, lo, hi, cons }) {
-    const term = (c, i) => `${c >= 0 ? '+' : '-'} ${Math.abs(c).toPrecision(17)} x${i}`;
-    const expr = (v) => v.map((c, i) => (c ? term(c, i) : '')).filter(Boolean).join(' ') || '0 x0';
+    const expr = (v) => { let s = ''; for (let i = 0; i < v.length; i++) { const c = v[i]; if (c) s += `${s ? ' ' : ''}${c >= 0 ? '+' : '-'} ${digits(Math.abs(c))} x${i}`; } return s || '0 x0'; };
     const L = ['Minimize', ' cost: ' + expr(cost), 'Subject To'];
     cons.forEach((c, k) => L.push(` r${c.r}_${k}: ${expr(c.coef)} ${c.sense} ${c.rhs.toPrecision(17)}`));
     L.push('Bounds'); lo.forEach((l, i) => L.push(` ${l} <= x${i} <= ${hi[i] === Infinity ? 'inf' : hi[i]}`));

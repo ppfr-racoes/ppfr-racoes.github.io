@@ -4,7 +4,7 @@
 // so, as for broilers, the cost is minimised over that level. The yolk colour (CorGema!G85, a concave quadratic in the
 // yellow and red carotenoids) is held by tangent cuts: each cut is valid for the true curve, and cuts are added until the
 // workbook's own G85 meets the minimum.
-import { PPFR } from './ppfr.js?v=20261225o';
+import { PPFR } from './ppfr.js?v=20261225p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const PHY = ['Especif. Ração', 'N97']; // FTU/kg = J95*1000/J8 (named FTU via Ingredientes!J548); read by Poedeiras!M17
@@ -41,6 +41,7 @@ export class Poedeiras extends PPFR {
     const z = this.coefCol(8).c, cost = ROWS.map((r) => this.num(F, 'X' + (r - 1)));
     const lo = ROWS.map(() => 0), hi = ROWS.map(() => Infinity), rows = [];
     const lin = (k) => { const x = this.coefCol(k); if (x.kind !== 'sum' && x.kind !== 'perkg') throw new Error(`J${k}: not linear`); return x; };
+    const limits = this.affineInJ8((lc, lr) => lr === YOLK && lc === 'I');
     let yolk = null, phy = null;
     for (const [lc, lr, rel, rc, rr] of this.pairs()) {
       if (rel !== '<=') throw new Error('Only <= constraints are in this workbook');
@@ -54,7 +55,7 @@ export class Poedeiras extends PPFR {
         continue;
       }
       if (!((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K'))) throw new Error(`Unexpected constraint ${lc}${lr} <= ${rc}${rr}`);
-      const J = this.coefCol(lr), ab = this.affineInJ8(lc === 'I' ? 'I' : 'K', lr), part = { r: lr, sense: lc === 'I' ? '>=' : '<=', J, ab };
+      const J = this.coefCol(lr), ab = limits[(lc === 'I' ? 'I' : 'K') + lr], part = { r: lr, sense: lc === 'I' ? '>=' : '<=', J, ab };
       if (J.kind === 'ratio') { part.n = lin(J.num); part.d = lin(J.den); if (part.n.kind !== part.d.kind) throw new Error(`ratio J${lr}: mixed forms`); }
       // exact without a J8 estimate: a per-kg value or a ratio against a fixed limit, a "times J8" value against a limit times J8
       const tiny = (x) => Math.abs(x) < 1e-12;

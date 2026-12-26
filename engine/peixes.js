@@ -2,7 +2,7 @@
 // June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261225o';
+import { PPFR } from './ppfr.js?v=20261225p';
 
 const F = 'Formular';
 
@@ -29,7 +29,7 @@ export class Peixes extends PPFR {
   coefs(r) { // J = SUMPRODUCT of the amounts and one column of the ingredients in use
     const m = /^=SUMPRODUCT\(\$E\$8:\$E\$\d+,([A-Z]+)7:\1\d+\)$/.exec(String(this.json.sheets[F]['J' + r]?.[0] ?? ''));
     if (!m) throw new Error(`Unknown J${r} form`);
-    return this.rows.map((rr) => this.num(F, m[1] + (rr - 1)));
+    return this.column(m[1], this.rows);
   }
   model() {
     const cons = [{ r: 0, sense: '=', coef: this.rows.map((r) => this.num(F, 'Y' + (r - 1))), rhs: this.json.solver.total[1], hard: true }]; // the total

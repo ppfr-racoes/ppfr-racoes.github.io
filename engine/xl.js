@@ -124,6 +124,7 @@ export class Book {
   constructor(json) {
     this.sheets = json.sheets; this.names = json.names;
     this.inputs = {}; this.cache = new Map(); this.stack = new Set();
+    this.lists = new Map(); // see list()
     this.readers = new Map(); this.cur = null; // cell -> the cells whose cached value read it
   }
   // Like Excel: a new value drops the cached values that (directly or not) read this cell, and only those.
@@ -133,17 +134,32 @@ export class Book {
     const todo = [k];
     while (todo.length) {
       const x = todo.pop(), rs = this.readers.get(x);
-      this.cache.delete(x);
+      this.cache.delete(x); if (x.charCodeAt(0) === 35) this.lists.delete(x);
       if (rs) { this.readers.delete(x); for (const y of rs) todo.push(y); }
     }
   }
   unset(sheet, a) { const k = sheet + '!' + a; if (k in this.inputs) { delete this.inputs[k]; this.drop(k); } }
-  clear() { this.cache.clear(); this.readers.clear(); }
+  // Takes exactly these inputs, keeping every worked-out cell that they do not change.
+  adopt(inputs) {
+    for (const k in this.inputs) if (!(k in inputs)) { delete this.inputs[k]; this.drop(k); }
+    for (const k in inputs) if (!(k in this.inputs) || !Object.is(this.inputs[k], inputs[k])) { this.inputs[k] = inputs[k]; this.drop(k); }
+  }
+  clear() { this.cache.clear(); this.lists.clear(); this.readers.clear(); }
+  // What `make` reads from the workbook, kept until one of the cells it read changes, like a cell of its own named #key. Not to be written to.
+  list(key, make) {
+    let v = this.lists.get(key); if (v) return v;
+    const cur = this.cur; this.cur = key;
+    try { v = make(); } finally { this.cur = cur; }
+    this.lists.set(key, v); return v;
+  }
   reset() { this.inputs = {}; this.clear(); }
   raw(sheet, a) { const k = sheet + '!' + a; if (k in this.inputs) return [this.inputs[k]]; return this.sheets[sheet]?.[a]; }
   get(sheet, a) {
     if (a.includes('$')) a = a.replace(/\$/g, '');
-    const k = sheet + '!' + a, reader = this.cur;
+    return this.at(sheet, a, sheet + '!' + a);
+  }
+  at(sheet, a, k) { // k: the cell's key, sheet!address. References keep theirs (see cellsOf), as putting it together costs more than the look-up
+    const reader = this.cur;
     if (reader !== null) { const rs = this.readers.get(k); if (rs) rs.add(reader); else this.readers.set(k, new Set([reader])); }
     const hit = this.cache.get(k);
     if (hit !== undefined) return hit;
@@ -156,7 +172,7 @@ export class Book {
         this.stack.add(k); this.cur = k;
         try {
           v = this.evalAst(this.compile(f), sheet);
-          if (v && v.range) v = this.get(v.sheet, addr(v.r1, v.c1)); // a single-cell reference result
+          if (v && v.range) v = this.first(v); // a single-cell reference result
         } finally { this.stack.delete(k); this.cur = reader; }
       } else v = f ?? null;
     }
@@ -174,23 +190,29 @@ export class Book {
     const k = sheet + '!' + a; let v = REFS.get(k);
     if (!v) {
       const [x, y] = a.split(':'), p = parseAddr(x), q = y ? parseAddr(y) : p;
-      v = Object.freeze({ range: true, sheet, r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c) });
+      v = { range: true, sheet, r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c), cells: null };
       REFS.set(k, v);
     }
     return v;
   }
+  cellsOf(v) { // a range's addresses and keys: [a, k, a, k...], row by row
+    if (v.cells) return v.cells;
+    const out = []; for (let r = v.r1; r <= v.r2; r++) for (let c = v.c1; c <= v.c2; c++) { const a = addr(r, c); out.push(a, v.sheet + '!' + a); }
+    return (v.cells = out);
+  }
+  first(v) { const c = v.cells; if (c) return this.at(v.sheet, c[0], c[1]); return v.r1 === v.r2 && v.c1 === v.c2 ? this.first((this.cellsOf(v), v)) : this.get(v.sheet, addr(v.r1, v.c1)); }
   values(v) { // flatten a range into its cell values
     if (!(v && v.range)) return [v];
-    const out = []; for (let r = v.r1; r <= v.r2; r++) for (let c = v.c1; c <= v.c2; c++) out.push(this.get(v.sheet, addr(r, c)));
+    const c = this.cellsOf(v), out = new Array(c.length >> 1); for (let i = 0; i < out.length; i++) out[i] = this.at(v.sheet, c[2 * i], c[2 * i + 1]);
     return out;
   }
-  scalar(v) { if (v && v.range) return v.r1 === v.r2 && v.c1 === v.c2 ? this.get(v.sheet, addr(v.r1, v.c1)) : ERR('#VALUE!'); return v; }
+  scalar(v) { if (v && v.range) return v.r1 === v.r2 && v.c1 === v.c2 ? this.first(v) : ERR('#VALUE!'); return v; }
   evalAst(n, sheet) {
     const ev = (x) => this.scalar(this.evalAst(x, sheet));
     switch (n.t) {
       case 'lit': return n.v;
       case 'missing': return null;
-      case 'ref': return this.rangeOf(n.sheet || sheet, n.a);
+      case 'ref': { const s = n.sheet || sheet; if (n.on !== s) { n.on = s; n.at = this.rangeOf(s, n.a); } return n.at; } // the same formula text can stand in two sheets
       case 'name': return this.resolveName(n.n, n.sheet || sheet);
       case 'neg': { const v = toNum(ev(n.e)); return isErr(v) ? v : -v; }
       case 'pct': { const v = toNum(ev(n.e)); return isErr(v) ? v : v / 100; }
@@ -200,7 +222,7 @@ export class Book {
         if (n.op === '&') return toStr(l) + toStr(r);
         if (CMP.has(n.op)) {
           const c = cmp(l, r);
-          return { '=': c === 0, '<>': c !== 0, '<': c < 0, '>': c > 0, '<=': c <= 0, '>=': c >= 0 }[n.op];
+          switch (n.op) { case '=': return c === 0; case '<>': return c !== 0; case '<': return c < 0; case '>': return c > 0; case '<=': return c <= 0; default: return c >= 0; }
         }
         const a = toNum(l), b = toNum(r); if (isErr(a)) return a; if (isErr(b)) return b;
         switch (n.op) {
@@ -262,7 +284,7 @@ export class Book {
         const h = A[3] ? toNum(ev(A[3])) : base.r2 - base.r1 + 1, w = A[4] ? toNum(ev(A[4])) : base.c2 - base.c1 + 1;
         if (isErr(h)) return h; if (isErr(w)) return w;
         const r1 = base.r1 + dr, c1 = base.c1 + dc;
-        return { ...base, r1, c1, r2: r1 + h - 1, c2: c1 + w - 1 };
+        return { range: true, sheet: base.sheet, r1, c1, r2: r1 + h - 1, c2: c1 + w - 1, cells: null };
       }
       case 'MATCH': { // exact match (match_type 0) is the only form the workbooks use
         const want = ev(A[0]); if (isErr(want)) return want;

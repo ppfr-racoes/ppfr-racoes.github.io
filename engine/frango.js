@@ -1,8 +1,8 @@
 // PPFR Frango de corte: the broiler workbook's own formulas (via xl.js) + the Solver model saved in it, solved with HiGHS.
 // Amounts E8:E37 are % of the diet (Solver: Y38 = 100). Every Formular J row is a SUMPRODUCT of the amounts or a ratio
 // of two of them, and the limits (I, K) come from Nutrientes alone. The one nonlinearity is the phytase dose (see solve).
-import { parseAddr, colStr, colNum } from './xl.js?v=20261225o';
-import { PPFR } from './ppfr.js?v=20261225o';
+import { parseAddr, colStr, colNum } from './xl.js?v=20261225p';
+import { PPFR } from './ppfr.js?v=20261225p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const CALC_SHEETS = { FM: '1-56 dias id. Fêmeas Des. Médio', FS: '1-56 dias id. Fêmeas Des. Super', MM: '1-56 dias id. Machos Des. Médio', MS: '1-56 dias id. Machos Des. Super' };
@@ -41,7 +41,7 @@ export class Frango extends PPFR {
     if (/^-?\d+(\.\d+)?$/.test(a)) return { k: 'const', v: +a };
     const f = String(this.json.sheets[F][a]?.[0] ?? '');
     const m = /^=SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:\$?[A-Z]+\$?36\)$/.exec(f);
-    if (m) return { k: 'lin', c: ROWS.map((rr) => this.num(F, m[1] + (rr - 1))) };
+    if (m) return { k: 'lin', c: this.column(m[1], ROWS) };
     const q = /^=J(\d+)\/J(\d+)$/.exec(f);
     if (q) return { k: 'ratio', n: this.term('J' + q[1]).c, d: this.term('J' + q[2]).c };
     if (/^[IK]\d+$/.test(a)) return { k: 'const', v: this.num(F, a) };

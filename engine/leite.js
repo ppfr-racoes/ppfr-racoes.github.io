@@ -4,8 +4,8 @@
 // - the maximum of most minerals is a share of the dry matter intake (Minerais!F18:F28 = level × Formular J8): linear in the amounts;
 // - the rumen-degradable protein (PDR, row 11) of the NRC 2001 feeds follows the passage rate (sheet "Kp e PDR"), which changes
 //   with the dry matter intake (J8) and the concentrate (J40) and fibre (NDF, J12) in it. This is the only nonlinear row (see solve).
-import { PPFR } from './ppfr.js?v=20261225o';
-import { colNum, colStr } from './xl.js?v=20261225o';
+import { PPFR } from './ppfr.js?v=20261225p';
+import { colNum, colStr } from './xl.js?v=20261225p';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const DM = 'J8', CONC = 'J40', NDF = 'J12', PDR = 11, MEQ = 30;
@@ -40,7 +40,7 @@ export class Leite extends PPFR {
   coefs(r) {
     const m = /^=\(?SUMPRODUCT\(\$E\$8:\$E\$37,([A-Z]+)7:\1(?:36)\)(\)\/J8)?$/.exec(String(this.json.sheets[F]['J' + r]?.[0] ?? ''));
     if (!m || !!m[2] !== (r === MEQ)) throw new Error(`Unknown J${r} form`);
-    return ROWS.map((rr) => this.num(F, m[1] + (rr - 1)));
+    return this.column(m[1], ROWS);
   }
   // The PDR each ingredient supplies per kg at a given intake of dry matter, concentrate and NDF (kg/day).
   pdrAt(...intakes) {
@@ -53,11 +53,12 @@ export class Leite extends PPFR {
   parts() {
     const z = this.coefs(8), y = this.coefs(40), n = this.coefs(12), cost = ROWS.map((r) => this.num(F, 'X' + (r - 1)));
     const lo = ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi = ROWS.map((r) => this.num(F, 'F' + r)), rows = [];
+    const limits = this.affineInJ8((lc, lr) => lr === PDR && lc === 'I');
     for (const [lc, lr, rel, rc] of this.pairs()) {
       if (lc === 'D' || lc === 'E') continue; // the amounts' own limits, above
       if (rel !== '<=' || !((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K'))) throw new Error(`Unexpected constraint ${lc}${lr}`);
       if (lr === PDR && lc === 'I') continue; // held in solve
-      const { a, b } = this.affineInJ8(lc === 'I' ? 'I' : 'K', lr), c = lr === PDR ? null : this.coefs(lr);
+      const { a, b } = limits[(lc === 'I' ? 'I' : 'K') + lr], c = lr === PDR ? null : this.coefs(lr);
       if (lr === PDR) { if (a < 100 || b) throw new Error('J11: a real maximum is not supported'); continue; } // the workbook's 100 kg means none
       if (lr === MEQ && b) throw new Error(`J${lr}: limit grows with J8`);
       // J <= a + b·J8, and J30 = c·E / J8, so its limits become c·E - a·J8
