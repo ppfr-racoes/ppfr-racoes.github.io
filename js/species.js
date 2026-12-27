@@ -2,30 +2,30 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261227a';
-import { Frango } from '../engine/frango.js?v=20261227a';
-import { Lucro } from '../engine/lucro.js?v=20261227a';
-import { STRAINS } from '../engine/cortes.js?v=20261227a';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261227a';
-import { Leite, nextCol } from '../engine/leite.js?v=20261227a';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227a';
-import { feedName, BANNED } from './names-leite.js?v=20261227a';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227a';
-import * as BEEF from './names-corte.js?v=20261227a';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227a';
-import * as PET from './names-pet.js?v=20261227a';
-import { Equinos, split } from '../engine/equinos.js?v=20261227a';
-import * as HORSE from './names-equinos.js?v=20261227a';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227a';
-import * as FISH from './names-peixes.js?v=20261227a';
-import * as RABBIT from './names-coelhos.js?v=20261227a';
-import * as BIRD from './names-aves.js?v=20261227a';
-import * as SUPP from './names-suplementos.js?v=20261227a';
-import { colNum, colStr } from '../engine/xl.js?v=20261227a';
-import * as SW from './sets.js?v=20261227a';
-import * as SHEET_SW from './sheet.js?v=20261227a';
-import * as SHEET_FR from './sheet-frango.js?v=20261227a';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261227a';
+import { PPFR } from '../engine/ppfr.js?v=20261227b';
+import { Frango } from '../engine/frango.js?v=20261227b';
+import { Lucro } from '../engine/lucro.js?v=20261227b';
+import { STRAINS } from '../engine/cortes.js?v=20261227b';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261227b';
+import { Leite, nextCol } from '../engine/leite.js?v=20261227b';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227b';
+import { feedName, BANNED } from './names-leite.js?v=20261227b';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227b';
+import * as BEEF from './names-corte.js?v=20261227b';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227b';
+import * as PET from './names-pet.js?v=20261227b';
+import { Equinos, split } from '../engine/equinos.js?v=20261227b';
+import * as HORSE from './names-equinos.js?v=20261227b';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227b';
+import * as FISH from './names-peixes.js?v=20261227b';
+import * as RABBIT from './names-coelhos.js?v=20261227b';
+import * as BIRD from './names-aves.js?v=20261227b';
+import * as SUPP from './names-suplementos.js?v=20261227b';
+import { colNum, colStr } from '../engine/xl.js?v=20261227b';
+import * as SW from './sets.js?v=20261227b';
+import * as SHEET_SW from './sheet.js?v=20261227b';
+import * as SHEET_FR from './sheet-frango.js?v=20261227b';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261227b';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -113,7 +113,15 @@ const FR_CALCS = {
 };
 const frGroupOf = (col) => FR_GROUPS.find((g) => g.cols.includes(col));
 const nums = (s) => trim(s).match(/\d+(?:[.,]\d+)*/g) || [];
+// The example's prices, R$/kg, wholesale in Brazil, December 2026, in place of the workbook's older ones (the workbook is untouched).
+// Corn: ESALQ/B3 indicator, 65.92 per 60 kg (Dec 23). Soybean meal: Rio Verde 2,060, Rondonópolis 2,000 and RS 2,240 per t (Dec).
+// Soybean oil: Cepea, São Paulo, 7,291 per t (November mean). Sorghum: corn's price × the sorghum/corn ratio in Goiás (about 0.82).
+// Dicalcium phosphate: offers of 4,700 to 5,500 per t. DL-methionine: US$ 2.70-2.75 per kg at 5.65. The two Z-score feeds cost
+// what corn and soybean meal do. Lysine and threonine stay at the workbook's 10, still in line with the market; for the rest
+// (salt, limestone, premix, phytase...) no reliable quotation was found and the workbook's price stays.
+const FR_PRICES = { 56: 1.1, 299: 1.1, 81: 2.1, 301: 2.1, 67: 7.3, 91: 0.9, 129: 5, 277: 15.5 };
 const frango = {
+  examplePrices: FR_PRICES,
   id: 'frango', Engine: Frango, book: 'engine/frango.json', sheet: SHEET_FR, hash: 'f', // share links: #f={a:'f',…}
   store: 'ppfr-frango-v1', saved: 'ppfr-frango-saved',
   GROUPS: FR_GROUPS, CALCS: FR_CALCS, DEFAULT_SET: 'L', // the column the saved workbook was formulated with
@@ -203,9 +211,12 @@ const frango = {
 // The same 2024 workbook and Google Sheet, with the profit layer of "PPFR_Frango PNL Lucro Máximo 10.xlsm" over it
 // (engine/lucro.js, engine/lucro.json). Inputs are the cells of that workbook's controls; see Lucro.useProfit.
 const PR = { price: [0, 300], age: [7, 56], energy: [2850, 3300] }; // Q4's spin 0..30000 (÷ 100), U2's 7..56, Z2's 285..330 (× 10)
-// The strain and the prices of the carcass and of each cut ($/kg) are the site's own. To start with, one price for all of them, the
-// one that makes the carcass worth the workbook's live bird (2.9 / 0.75); the rest of the carcass counts only when it gets a price.
-const SALE = { strain: 'ross308ap', pCarcass: 3.9, pBreast: 3.9, pThigh: 3.9, pDrum: 3.9, pWing: 3.9, pRest: 0 };
+// The strain and the prices of the carcass and of each cut ($/kg) are the site's own. The example's, R$/kg, wholesale in São Paulo,
+// December 2026: live bird 5.00, thigh and drumstick 6.80 and wing 12.30 (Safras & Mercado, Dec 18); carcass 8.24 (Cepea, Dec 23).
+// Estimated: the boneless breast, from the breast at 9.50 (Safras) × the retail ratio of fillet to breast (21.99 / 16.99); the rest
+// of the carcass, from the retail price of backs (5.99) less the trade's margin.
+const LIVE = 5, SALE = { strain: 'ross308ap', pCarcass: 8.24, pBreast: 12.3, pThigh: 6.8, pDrum: 6.8, pWing: 12.3, pRest: 3 };
+const OLD_SALE = { price: 2.9, pCarcass: 3.9, pBreast: 3.9, pThigh: 3.9, pDrum: 3.9, pWing: 3.9, pRest: 0 }; // the first example, until 2026-12-27
 // Settings kept before the cuts existed: `price` was then also the carcass's.
 const fullProfit = (q) => q && { ...SALE, ...(q.weight === 2 && q.pCarcass === undefined ? { pCarcass: q.price } : {}), ...q };
 const okProfit = (q) => q && okNum(q.price, ...PR.price) && Number.isInteger(q.age) && okNum(q.age, ...PR.age)
@@ -217,10 +228,13 @@ const lucro = {
   store: 'ppfr-lucro-v1', saved: 'ppfr-lucro-saved', noCosts: true, profitRange: PR,
   defaults(get) {
     const f = (a) => get('Formular', a);
-    return { ...frango.defaults(get), profit: { price: f('Q4') / 100, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null, ...SALE } };
+    return { ...frango.defaults(get), profit: { price: LIVE, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null, ...SALE } };
   },
   configure(p, st) { frango.configure(p, st); p.useProfit(st.profit); },
   upgrade: (st) => ({ ...st, profit: fullProfit(st.profit) }),
+  // The example's prices of what is sold: back to them, and whether a visitor's are still the first example's.
+  resetPrices(st) { const { strain, ...p } = SALE; Object.assign(st.profit, { price: LIVE, ...p }); },
+  oldPrices: (st) => Object.entries(OLD_SALE).every(([k, v]) => (st.profit[k] ?? v) === v),
   encode: (st) => ({ ...frango.encode(st), l: st.profit }),
   decode(d) {
     const b = frango.decode(d), q = fullProfit(d.l);

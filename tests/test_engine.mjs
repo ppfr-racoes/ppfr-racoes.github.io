@@ -247,7 +247,12 @@ if (part(14)) {
   }
   const lb = new Lucro(lj, null).book, lget = (sh, a) => lb.get(sh, a);
   const lst = { ...fbase, species: 'lucro', ...LU.defaults(lget) };
-  if (lst.profit.price !== ex.Q4 / 100 || lst.profit.age !== ex.U2) bad.push(`defaults ${JSON.stringify(lst.profit)}`);
+  // The example's prices: a real ingredient behind each, and live < carcass < cuts for the same bird, all of them profitable.
+  for (const i of Object.keys(LU.examplePrices)) if (!lget('Ingredientes', 'B' + (44 + +i)) || !fbase.ingredients.some((x) => x.index === +i)) bad.push(`example price of ${i}: not in the example`);
+  { const st = { ...lst, ingredients: fbase.ingredients.map((x) => ({ ...x, cost: LU.examplePrices[x.index] ?? x.cost })) }, v = [1, 2, 3].map((weight) => run(lj, highs, { ...st, profit: { ...lst.profit, weight } }).s.profit?.value);
+    if (!(v[0] > 0 && v[1] > v[0] && v[2] > v[1])) bad.push(`example profits ${v}`); console.log('     example profits, live, carcass, cuts:', v.map((x) => x?.toFixed(2)).join(' ')); }
+  lst.profit.price = ex.Q4 / 100; // the workbook's own from here on
+  if (lst.profit.age !== ex.U2) bad.push(`defaults ${JSON.stringify(lst.profit)}`);
   for (const q of [lst.profit, { ...lst.profit, price: 12, age: 42, lot: 2, feed: 1 }]) {
     const st = { ...lst, profit: q }, { p, s } = run(lj, highs, st), pf = s.profit;
     if (s.status !== 'Optimal' || s.check.length || !pf) { bad.push(`${JSON.stringify(q)}: ${s.status} ${s.check?.length}`); continue; }
