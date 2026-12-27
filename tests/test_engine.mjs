@@ -248,19 +248,52 @@ if (part(14)) {
   const lb = new Lucro(lj, null).book, lget = (sh, a) => lb.get(sh, a);
   const lst = { ...fbase, species: 'lucro', ...LU.defaults(lget) };
   if (lst.profit.price !== ex.Q4 / 100 || lst.profit.age !== ex.U2) bad.push(`defaults ${JSON.stringify(lst.profit)}`);
-  for (const q of [lst.profit, { ...lst.profit, price: 12, age: 42, lot: 2, feed: 1, weight: 2 }]) {
+  for (const q of [lst.profit, { ...lst.profit, price: 12, age: 42, lot: 2, feed: 1 }]) {
     const st = { ...lst, profit: q }, { p, s } = run(lj, highs, st), pf = s.profit;
     if (s.status !== 'Optimal' || s.check.length || !pf) { bad.push(`${JSON.stringify(q)}: ${s.status} ${s.check?.length}`); continue; }
-    const g = (a) => p.book.get('Formular', a), want = (q.weight === 1 ? g('S3') : g('S30')) * g('P4') - g('S5') * g('I7');
+    const g = (a) => p.book.get('Formular', a), want = g('S3') * g('P4') - g('S5') * g('I7');
     if (Math.abs(pf.value - want) > 1e-6 * Math.abs(want)) bad.push(`profit ${pf.value} vs P7 formula ${want}`);
     if (Math.abs(g('J8') - g('I8')) > 1e-6 * g('I8') || Math.abs(g('I8') - pf.energy * 1000) > 1e-6) bad.push(`energy row: I8 ${g('I8')} J8 ${g('J8')} E ${pf.energy}`);
     let best = -Infinity; for (let k = 0; k <= 30; k++) best = Math.max(best, p.fullAt(2.85 + 0.015 * k).profit);
     if (best > pf.value + 0.01) bad.push(`${JSON.stringify(q)}: a grid energy earns ${best} > ${pf.value}`);
   }
+  // The yields: the author's workbook's own results at 3 kg (Objetivos ROSS G11..K15, COBB G11..L15), then every published table.
+  const { STRAINS, CUTS, cutsAt, weightRange } = await import('../engine/cortes.js'), KEYS = ['carcass', ...CUTS];
+  const WB = { ross308ap: [[2212.881, 796.98, 421.611, 293.832, 235.977], [2231.148, 862.191, 413.565, 275.718, 234.603], [2222.0145, 829.5855, 417.588, 284.775, 235.29]],
+    cobb500: [[2272.3825767687445, 776.1905620719419, 415.10140094951703, 291.4022208227313, 229.7346979375233], [2283.6543084807963, 819.241741183425, 410.76754602570304, null, 225.1850033254602], [2278.02381708843, 797.7338166140371, 413.8140355046489, 280.83047560256614, 227.48436148811967]] };
+  for (const [id, lots] of Object.entries(WB)) lots.forEach((want, i) => { const g = cutsAt(id, i + 1, 3000); KEYS.forEach((k, j) => { if (want[j] != null && Math.abs(g[k] - want[j]) > 1e-6) bad.push(`${id} ${i + 1} ${k}: ${g[k]} vs workbook ${want[j]}`); }); });
+  const tables = JSON.parse(read('./fixtures/rendimento-frango.json')); let nt = 0;
+  for (const id of Object.keys(STRAINS)) for (const [sex, rows] of Object.entries(tables[id])) for (const [kg, ...pct] of rows) {
+    const g = cutsAt(id, { m: 1, f: 2, a: 3 }[sex], kg * 1000);
+    KEYS.forEach((k, j) => { nt++; if (!(Math.abs(g[k] / kg / 10 - pct[j]) <= 0.1)) bad.push(`${id} ${sex} ${kg} kg ${k}: ${g[k] / kg / 10} vs table ${pct[j]}`); });
+    if (!(g.rest > 0)) bad.push(`${id} ${sex} ${kg} kg: the cuts weigh more than the carcass`);
+  }
+  // Each basis: profit = the sum of what is sold less the feed, and no energy (within the equations' range) earns more.
+  const cutP = { pCarcass: 4.2, pBreast: 9, pThigh: 5, pDrum: 4.5, pWing: 6, pRest: 0.5 };
+  for (const q of [{ ...lst.profit, ...cutP, weight: 2, strain: 'cobb500', age: 42, lot: 2 }, { ...lst.profit, ...cutP, weight: 3, age: 42, lot: 3 }, { ...lst.profit, ...cutP, weight: 3, strain: 'ross708', age: 28, lot: 1 }]) {
+    const st = { ...lst, profit: q }, { p, s } = run(lj, highs, st), pf = s.profit, name = `${q.strain} ${q.weight} ${q.age}`;
+    if (s.status !== 'Optimal' || s.check.length) { bad.push(`${name}: ${s.status}`); continue; }
+    const g = cutsAt(q.strain, q.lot, pf.weight), inc = q.weight === 2 ? g.carcass * q.pCarcass : g.breast * q.pBreast + g.thigh * q.pThigh + g.drum * q.pDrum + g.wing * q.pWing + g.rest * q.pRest;
+    if (Math.abs(pf.value - (inc - pf.feedTotal)) > 1e-6 * Math.abs(pf.value) || Math.abs(pf.income - inc) > 1e-6 * inc) bad.push(`${name}: profit ${pf.value} vs ${inc} - ${pf.feedTotal}`);
+    const [lo, hi] = p.yieldRange(2.85, 3.3).energies ?? []; let best = -Infinity;
+    for (let k = 0; k <= 15; k++) best = Math.max(best, p.fullAt(lo + ((hi - lo) * k) / 15).profit);
+    if (best > pf.value + 0.01) bad.push(`${name}: a grid energy earns ${best} > ${pf.value}`);
+  }
+  // Too light for the equations: said so, not formulated; the live price still works. At the edge, only the energies in range count.
+  const young = run(lj, highs, { ...lst, profit: { ...lst.profit, weight: 3, age: 14 } }).s;
+  if (young.status !== 'Weight' || !(young.weights[0] < 1600)) bad.push(`14 days: ${young.status}`);
+  const edge = Array.from({ length: 50 }, (_, i) => i + 7).map((age) => { const p = new Lucro(lj, null); p.useProfit({ ...lst.profit, weight: 3, age }); return [age, p.yieldRange(2.85, 3.3)]; }).find(([, y]) => y.energies && (y.energies[0] > 2.85 || y.energies[1] < 3.3));
+  if (edge) {
+    const { s } = run(lj, highs, { ...lst, profit: { ...lst.profit, weight: 3, age: edge[0] } }), pf = s.profit, [a, b] = weightRange('ross308ap', lst.profit.lot);
+    if (s.status !== 'Optimal' || !pf.cut || pf.weight < a * 1000 - 1e-3 || pf.weight > b * 1000 + 1e-3) bad.push(`edge at ${edge[0]} days: ${s.status} ${pf?.weight}`);
+  } else bad.push('no age at the edge of the range');
+  // Settings kept before the cuts existed: the carcass had the one price.
+  const old = LU.upgrade({ profit: { price: 5, age: 42, lot: 1, feed: 2, weight: 2, energy: null } }).profit;
+  if (old.pCarcass !== 5 || old.strain !== 'ross308ap' || !LU.decode({ ...LU.encode({ ...lst, profit: old }), l: { price: 5, age: 42, lot: 1, feed: 2, weight: 2, energy: null } })) bad.push('old settings');
   const d = { s: 'L', ...LU.encode(lst) };
   if (JSON.stringify(LU.decode(JSON.parse(JSON.stringify(d))).profit) !== JSON.stringify(lst.profit)) bad.push('link round trip');
-  if (LU.decode({ ...d, l: { ...lst.profit, age: 13, weight: 2 } }) || LU.decode({ ...d, l: { ...lst.profit, energy: 2000 } })) bad.push('link accepts a bad profit setting');
-  report('maximum profit', !bad.length, `growth formulas = Excel, profit = P7, no grid energy beats the optimum, links checked${bad.length ? '; ' + bad.join(', ') : ''}`);
+  if (LU.decode({ ...d, l: { ...lst.profit, weight: 4 } }) || LU.decode({ ...d, l: { ...lst.profit, strain: 'toString' } }) || LU.decode({ ...d, l: { ...lst.profit, pWing: -1 } }) || LU.decode({ ...d, l: { ...lst.profit, energy: 2000 } })) bad.push('link accepts a bad profit setting');
+  report('maximum profit', !bad.length, `growth formulas = Excel, profit = P7, no grid energy beats the optimum, ${nt} published yields within 0.1 point, live/carcass/cuts, links checked${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
 // 15. Laying hens and quails (engine/poedeiras.json, PPFRPoedeirasgramas2024.xlsm).
 if (part(15)) {

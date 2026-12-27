@@ -2,29 +2,30 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261226a';
-import { Frango } from '../engine/frango.js?v=20261226a';
-import { Lucro } from '../engine/lucro.js?v=20261226a';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261226a';
-import { Leite, nextCol } from '../engine/leite.js?v=20261226a';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261226a';
-import { feedName, BANNED } from './names-leite.js?v=20261226a';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261226a';
-import * as BEEF from './names-corte.js?v=20261226a';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261226a';
-import * as PET from './names-pet.js?v=20261226a';
-import { Equinos, split } from '../engine/equinos.js?v=20261226a';
-import * as HORSE from './names-equinos.js?v=20261226a';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261226a';
-import * as FISH from './names-peixes.js?v=20261226a';
-import * as RABBIT from './names-coelhos.js?v=20261226a';
-import * as BIRD from './names-aves.js?v=20261226a';
-import * as SUPP from './names-suplementos.js?v=20261226a';
-import { colNum, colStr } from '../engine/xl.js?v=20261226a';
-import * as SW from './sets.js?v=20261226a';
-import * as SHEET_SW from './sheet.js?v=20261226a';
-import * as SHEET_FR from './sheet-frango.js?v=20261226a';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261226a';
+import { PPFR } from '../engine/ppfr.js?v=20261227a';
+import { Frango } from '../engine/frango.js?v=20261227a';
+import { Lucro } from '../engine/lucro.js?v=20261227a';
+import { STRAINS } from '../engine/cortes.js?v=20261227a';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261227a';
+import { Leite, nextCol } from '../engine/leite.js?v=20261227a';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227a';
+import { feedName, BANNED } from './names-leite.js?v=20261227a';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227a';
+import * as BEEF from './names-corte.js?v=20261227a';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227a';
+import * as PET from './names-pet.js?v=20261227a';
+import { Equinos, split } from '../engine/equinos.js?v=20261227a';
+import * as HORSE from './names-equinos.js?v=20261227a';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227a';
+import * as FISH from './names-peixes.js?v=20261227a';
+import * as RABBIT from './names-coelhos.js?v=20261227a';
+import * as BIRD from './names-aves.js?v=20261227a';
+import * as SUPP from './names-suplementos.js?v=20261227a';
+import { colNum, colStr } from '../engine/xl.js?v=20261227a';
+import * as SW from './sets.js?v=20261227a';
+import * as SHEET_SW from './sheet.js?v=20261227a';
+import * as SHEET_FR from './sheet-frango.js?v=20261227a';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261227a';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -202,23 +203,29 @@ const frango = {
 // The same 2024 workbook and Google Sheet, with the profit layer of "PPFR_Frango PNL Lucro Máximo 10.xlsm" over it
 // (engine/lucro.js, engine/lucro.json). Inputs are the cells of that workbook's controls; see Lucro.useProfit.
 const PR = { price: [0, 300], age: [7, 56], energy: [2850, 3300] }; // Q4's spin 0..30000 (÷ 100), U2's 7..56, Z2's 285..330 (× 10)
+// The strain and the prices of the carcass and of each cut ($/kg) are the site's own. To start with, one price for all of them, the
+// one that makes the carcass worth the workbook's live bird (2.9 / 0.75); the rest of the carcass counts only when it gets a price.
+const SALE = { strain: 'ross308ap', pCarcass: 3.9, pBreast: 3.9, pThigh: 3.9, pDrum: 3.9, pWing: 3.9, pRest: 0 };
+// Settings kept before the cuts existed: `price` was then also the carcass's.
+const fullProfit = (q) => q && { ...SALE, ...(q.weight === 2 && q.pCarcass === undefined ? { pCarcass: q.price } : {}), ...q };
 const okProfit = (q) => q && okNum(q.price, ...PR.price) && Number.isInteger(q.age) && okNum(q.age, ...PR.age)
-  && [1, 2, 3].includes(q.lot) && [1, 2].includes(q.feed) && [1, 2].includes(q.weight) && !(q.weight === 2 && q.age <= 13)
+  && [1, 2, 3].includes(q.lot) && [1, 2].includes(q.feed) && [1, 2, 3].includes(q.weight) && Object.hasOwn(STRAINS, q.strain)
+  && Object.keys(SALE).every((k) => k === 'strain' || okNum(q[k], ...PR.price))
   && (q.energy === null || okNum(q.energy, ...PR.energy));
 const lucro = {
   ...frango, id: 'lucro', Engine: Lucro, patch: 'engine/lucro.json', kin: 'frango', hash: 'l',
   store: 'ppfr-lucro-v1', saved: 'ppfr-lucro-saved', noCosts: true, profitRange: PR,
   defaults(get) {
     const f = (a) => get('Formular', a);
-    return { ...frango.defaults(get), profit: { price: f('Q4') / 100, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null } };
+    return { ...frango.defaults(get), profit: { price: f('Q4') / 100, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null, ...SALE } };
   },
   configure(p, st) { frango.configure(p, st); p.useProfit(st.profit); },
+  upgrade: (st) => ({ ...st, profit: fullProfit(st.profit) }),
   encode: (st) => ({ ...frango.encode(st), l: st.profit }),
   decode(d) {
-    const b = frango.decode(d);
-    if (!b || !okProfit(d.l)) return false;
-    const { price, age, lot, feed, weight, energy } = d.l;
-    return { ...b, profit: { price, age, lot, feed, weight, energy } };
+    const b = frango.decode(d), q = fullProfit(d.l);
+    if (!b || !okProfit(q)) return false;
+    return { ...b, profit: Object.fromEntries(['price', 'age', 'lot', 'feed', 'weight', 'energy', ...Object.keys(SALE)].map((k) => [k, q[k]])) };
   },
 };
 // ---------- laying hens, pullets, broiler breeders, cockerels and quails ----------

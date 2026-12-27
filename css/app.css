@@ -533,3 +533,10 @@ button.link.danger:hover { color: var(--bad); }
 .profit .seg { flex-wrap: wrap; }
 @media print { .pc-table { display: none; } }
 .pc-hover[hidden] { display: none; }
+/* Broilers, maximum profit: the Income tab; what is sold in bold */
+.income { width: 100%; max-width: 640px; } .income thead th, .income thead .n { white-space: normal; vertical-align: bottom; }
+@media (max-width: 560px) { .income th, .income td { padding-left: 4px; padding-right: 4px; font-size: 13px; } .income thead th { font-size: 11.5px; } }
+.profit .meta { margin-bottom: 16px; }
+.income tbody tr:not(.sold) { color: var(--ink-3); } .income tbody .sold > * { font-weight: 700; }
+.income tfoot tr:not(:first-child) > * { border-top: 1px solid var(--rule-2); } .income tfoot tr:not(.total) > * { font-weight: 500; } .income tfoot .total > * { border-top: 1.5px solid var(--ink); }
+.income tfoot th { text-align: left; }
