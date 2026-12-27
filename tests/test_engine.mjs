@@ -268,11 +268,17 @@ if (part(14)) {
     cobb500: [[2272.3825767687445, 776.1905620719419, 415.10140094951703, 291.4022208227313, 229.7346979375233], [2283.6543084807963, 819.241741183425, 410.76754602570304, null, 225.1850033254602], [2278.02381708843, 797.7338166140371, 413.8140355046489, 280.83047560256614, 227.48436148811967]] };
   for (const [id, lots] of Object.entries(WB)) lots.forEach((want, i) => { const g = cutsAt(id, i + 1, 3000); KEYS.forEach((k, j) => { if (want[j] != null && Math.abs(g[k] - want[j]) > 1e-6) bad.push(`${id} ${i + 1} ${k}: ${g[k]} vs workbook ${want[j]}`); }); });
   const tables = JSON.parse(read('./fixtures/rendimento-frango.json')); let nt = 0;
-  for (const id of Object.keys(STRAINS)) for (const [sex, rows] of Object.entries(tables[id])) for (const [kg, ...pct] of rows) {
+  for (const id of Object.keys(STRAINS).filter((k) => !STRAINS[k].like)) for (const [sex, rows] of Object.entries(tables[id])) for (const [kg, ...pct] of rows) {
     const g = cutsAt(id, { m: 1, f: 2, a: 3 }[sex], kg * 1000);
     KEYS.forEach((k, j) => { nt++; if (!(Math.abs(g[k] / kg / 10 - pct[j]) <= 0.1)) bad.push(`${id} ${sex} ${kg} kg ${k}: ${g[k] / kg / 10} vs table ${pct[j]}`); });
     if (!(g.rest > 0)) bad.push(`${id} ${sex} ${kg} kg: the cuts weigh more than the carcass`);
   }
+  // Hubbard Flex, estimated: Table 5 of Nogueira et al. (2019) worked out by hand, at every weight, sex and lot; the cuts fit in the carcass.
+  const HF = { carcass: 0.98841, breast: 0.91693, thigh: 1.01173, drum: 1.05447, wing: 1.01306 };
+  for (const lot of [1, 2, 3]) for (const w of [1600, 2500, 4000]) { const h = cutsAt('hubbardflex', lot, w), r = cutsAt('ross308ap', lot, w);
+    for (const k of KEYS) if (Math.abs(h[k] / r[k] - HF[k]) > 2e-5) bad.push(`hubbardflex ${lot} ${w} ${k}: ${h[k] / r[k]}`);
+    if (!(h.rest > 0)) bad.push('hubbardflex: the cuts weigh more than the carcass'); }
+  if (cutsAt('hubbardflex', 1, 1500)) bad.push('hubbardflex: no range');
   // Each basis: profit = the sum of what is sold less the feed, and no energy (within the equations' range) earns more.
   const cutP = { pCarcass: 4.2, pBreast: 9, pThigh: 5, pDrum: 4.5, pWing: 6, pRest: 0.5 };
   for (const q of [{ ...lst.profit, ...cutP, weight: 2, strain: 'cobb500', age: 42, lot: 2 }, { ...lst.profit, ...cutP, weight: 3, age: 42, lot: 3 }, { ...lst.profit, ...cutP, weight: 3, strain: 'ross708', age: 28, lot: 1 }]) {

@@ -5,10 +5,13 @@
 // its x^4 coefficient rounded to 0.00000000000002, which adds up to 0.54 points at 4.3 kg; here it is 0.0184401, fitted to
 // the table of the sheet Equações COBB, like the other coefficients.
 // The other strains: the same kind of equation (cubic, least squares), fitted to the 2022 Broiler Performance Objectives of each.
-// The published tables are in tests/fixtures/rendimento-frango.json; every equation here is within 0.1 point of them.
+// The published tables are in tests/fixtures/rendimento-frango.json; every equation is within 0.1 point of them (Hubbard has none: see below).
 // Carcass: eviscerated, before the chiller. Breast: without skin and bone. Thigh, drumstick and wing: with skin and bone.
 export const CUTS = ['breast', 'thigh', 'drum', 'wing']; // + the rest of the carcass (back, skin and bones of the breast): the difference
 const AVIAGEN = { m: [1.6, 4.86], f: [1.6, 4.04], a: [1.6, 4.04] }; // kg; the limits the workbook gives Ross (its table ends at 4.8 and 4.0)
+
+// Trial figures: carcass in % of the live weight, cuts in % of the carcass (breast: fillet + tender). The ratio of each in % of the live weight.
+function trialRatio(a, b) { return Object.fromEntries(Object.keys(a).map((k) => [k, (a[k] / b[k]) * (k === 'carcass' ? 1 : a.carcass / b.carcass)])); }
 
 export const STRAINS = {
   ross308ap: { name: 'Ross 308 AP', range: AVIAGEN,
@@ -30,6 +33,10 @@ export const STRAINS = {
   indianriver: { name: 'Indian River', range: AVIAGEN,
     m: { carcass: [0.167215, -2.10304, 9.50913, 59.3133], breast: [0.195648, -2.45878, 11.1026, 8.9153], thigh: [0.0503633, -0.634288, 2.86879, 9.70884], drum: [-0.00779369, 0.0959752, -0.426855, 10.4153], wing: [-0.0109112, 0.128902, -0.542952, 8.26125] },
     f: { carcass: [0.284819, -3.1526, 12.676, 56.6977], breast: [0.357663, -3.95504, 15.8918, 5.81682], thigh: [0.0477127, -0.524413, 2.09482, 10.8424], drum: [-0.02331, 0.263362, -1.07662, 10.6513], wing: [-0.0131119, 0.147852, -0.60537, 8.2949] } },
+  // Hubbard publishes no yields. Estimated: Ross 308 AP's equations times Hubbard Flex ÷ Ross AP95 in the one trial that grew and
+  // slaughtered both (Nogueira et al., 2019, Rev. Bras. Cienc. Avic., doi 10.1590/1806-9061-2018-0866, Table 5: 42 days, 600 birds of
+  // each, means of both sexes, as sex and strain did not interact but for the wing). It shows the difference at one age only.
+  hubbardflex: { name: 'Hubbard Flex', range: AVIAGEN, like: 'ross308ap', ratio: trialRatio({ carcass: 78.48, breast: 20.56 + 5.48, thigh: 17.79, drum: 12.77, wing: 11.92 }, { carcass: 79.40, breast: 22.92 + 5.15, thigh: 17.38, drum: 11.97, wing: 11.63 }) },
 };
 const LOT = { 1: 'm', 2: 'f', 3: 'a' }; // the profit workbook's lot: males, females, as hatched
 const poly = (c, x) => c.reduce((s, k) => s * x + k, 0);
@@ -38,9 +45,9 @@ export const weightRange = (strain, lot) => STRAINS[strain].range[LOT[lot]]; // 
 // Grams per bird at a live weight in grams: { carcass, breast, thigh, drum, wing, rest }, or null outside the equations' range.
 // As hatched: Cobb's own equations; the other strains, the mean of males and females, as in the workbook (row 15).
 export function cutsAt(strain, lot, grams) {
-  const S = STRAINS[strain], sex = LOT[lot], x = grams / 1000, [lo, hi] = S.range[sex];
+  const { like, ratio, ...own } = STRAINS[strain], S = like ? { ...STRAINS[like], ...own } : own, sex = LOT[lot], x = grams / 1000, [lo, hi] = S.range[sex];
   if (!(x >= lo && x <= hi)) return null;
-  const pct = (k) => (S[sex] ? poly(S[sex][k], x) : (poly(S.m[k], x) + poly(S.f[k], x)) / 2);
+  const pct = (k) => (S[sex] ? poly(S[sex][k], x) : (poly(S.m[k], x) + poly(S.f[k], x)) / 2) * (ratio ? ratio[k] : 1);
   const out = Object.fromEntries(['carcass', ...CUTS].map((k) => [k, pct(k) * x * 10]));
   out.rest = out.carcass - CUTS.reduce((s, k) => s + out[k], 0);
   return out;

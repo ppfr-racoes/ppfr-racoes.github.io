@@ -1,12 +1,12 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261227b';
-import { applyToBook } from './sheet.js?v=20261227b';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261227b';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261227b';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261227b';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261227b';
-import * as MINE from './mine.js?v=20261227b';
-import { withProfit } from '../engine/lucro.js?v=20261227b';
-import { normsinv } from '../engine/xl.js?v=20261227b';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261227c';
+import { applyToBook } from './sheet.js?v=20261227c';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261227c';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261227c';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261227c';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261227c';
+import * as MINE from './mine.js?v=20261227c';
+import { withProfit } from '../engine/lucro.js?v=20261227c';
+import { normsinv } from '../engine/xl.js?v=20261227c';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -247,7 +247,7 @@ function renderAnimal() {
       ${numField('pr-price', L.milkPrice, pr.price, PR.price, L.perKg, ' data-pr="price"')}${numField('pr-milk', L.milkMax, pr.milk, PR.milk, L.kgDay, ' data-pr="milk"')}</div>
       <p class="note">${esc(L.profitNote)}</p></fieldset>` : pr ? `<fieldset class="calc profit"><legend>${esc(L.profitInputs)}</legend><div class="grid">
       ${numField('pr-age', L.birdAge, pr.age, PR.age, L.days, ' data-pr="age"')}
-      <div class="field"><label class="label" for="pr-strain">${esc(L.strain)}</label><select id="pr-strain" data-pr="strain">${Object.entries(STRAINS).map(([id, s]) => `<option value="${id}"${id === pr.strain ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select><span class="range">${esc(L.strainHint)}</span></div></div>
+      <div class="field"><label class="label" for="pr-strain">${esc(L.strain)}</label><select id="pr-strain" data-pr="strain">${Object.keys(STRAINS).map((id) => `<option value="${id}"${id === pr.strain ? ' selected' : ''}>${esc(strainName(id))}</option>`).join('')}</select><span class="range" id="pr-strain-h">${esc(strainHint(pr.strain))}</span></div></div>
       ${segField('lot', L.lot, [[1, L.lotM], [2, L.lotF], [3, L.lotA]], pr.lot)}
       ${segField('feed', L.feedForm, [[1, L.mash], [2, L.pellets]], pr.feed)}
       ${segField('weight', L.priceOn, [[1, L.body], [2, L.carcass], [3, L.parts]], pr.weight)}
@@ -653,7 +653,7 @@ function renderResult(r) {
       <div><dt>${esc(L.feedIntake)}</dt><dd class="fig">${fmt(pf.intake, 0)} <small>g</small></dd></div>
       <div><dt>${esc(L.fcr)}</dt><dd class="fig">${fmt(pf.fcr, 3)}</dd></div>
       <div><dt>${esc(L.priceOn)}</dt><dd>${esc([L.body, L.carcass, L.parts][pf.basis - 1])}</dd></div>
-      ${pf.cuts ? `<div><dt>${esc(L.cuts)}</dt><dd>${esc(STRAINS[pf.strain].name)}: ${esc(fill(L.cutsTxt, { c: fmt(pf.cuts.carcass, 0), b: fmt(pf.cuts.breast, 0), t: fmt(pf.cuts.thigh + pf.cuts.drum, 0) }))}</dd></div>` : ''}` :
+      ${pf.cuts ? `<div><dt>${esc(L.cuts)}</dt><dd>${esc(strainName(pf.strain))}: ${esc(fill(L.cutsTxt, { c: fmt(pf.cuts.carcass, 0), b: fmt(pf.cuts.breast, 0), t: fmt(pf.cuts.thigh + pf.cuts.drum, 0) }))}</dd></div>` : ''}` :
       SP.facts ? factRows(SP.facts(cell, L, fmt, set)) :
       daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
@@ -781,14 +781,16 @@ function charts({ p }) {
 
 // Broilers, maximum profit: the bird divided into carcass and cuts, what is sold at its price, and the profit.
 function incomeTable(pf) {
-  const L = t(), S = STRAINS[pf.strain], kg = (v) => fmt(v, 2), g = { live: pf.weight, ...pf.cuts };
+  const L = t(), kg = (v) => fmt(v, 2), g = { live: pf.weight, ...pf.cuts };
   const rows = ['live', 'carcass', ...CUTS, 'rest'].filter((k) => g[k] != null).map((k) => `<tr${pf.sold[k] ? ' class="sold"' : ''}><th scope="row">${esc({ live: L.body, carcass: L.carcass }[k] ?? L.cutNames[k])}</th>
       <td class="n fig">${fmt((g[k] / pf.weight) * 100, 1)}</td><td class="n fig">${fmt(g[k], 0)}</td><td class="n fig">${pf.sold[k] ? kg(pf.sold[k].price) : '–'}</td><td class="n fig">${pf.sold[k] ? kg(pf.sold[k].income) : '–'}</td></tr>`).join('');
   const sum = (name, v, cls = '') => `<tr${cls}><th scope="row" colspan="4">${esc(name)}</th><td class="n fig">${kg(v)}</td></tr>`;
-  return `<p class="legend lead">${esc(fill(L.incomeNote, { s: S.name }))}${pf.cuts ? '' : ' ' + esc(fill(L.noCuts, { a: fmt(pf.range[0], 2), b: fmt(pf.range[1], 2) }))}</p>
+  return `<p class="legend lead">${esc(fill(L.incomeNote, { s: strainName(pf.strain) }))}${pf.cuts ? '' : ' ' + esc(fill(L.noCuts, { a: fmt(pf.range[0], 2), b: fmt(pf.range[1], 2) }))}</p>
     <table class="data income"><thead><tr><th scope="col">${esc(L.incomeItem)}</th><th scope="col" class="n">${esc(L.pctLive)}</th><th scope="col" class="n">${esc(L.gBird)}</th><th scope="col" class="n">${esc(L.priceKg)}</th><th scope="col" class="n">${esc(L.per1000)}</th></tr></thead>
     <tbody>${rows}</tbody><tfoot>${sum(L.incomeTotal, pf.income)}${sum(L.feedTotal, -pf.feedTotal)}${sum(L.profitShort, pf.value, ' class="total"')}</tfoot></table>`;
 }
+const strainName = (id) => STRAINS[id].name + (STRAINS[id].like ? ` (${t().estimate})` : ''); // estimated from a trial, not from the breeder's tables
+const strainHint = (id) => (STRAINS[id].like ? t().strainEst : t().strainHint);
 // The profit pages' curve: the profit at each energy of the feed (broilers) or amount of milk (dairy); each point is a least-cost formulation.
 const axis = () => SP.curve ?? { k: 1000, step: 100, d: 0, unit: 'kcal/kg' }, bestAt = (pf) => pf.milk ?? pf.energy; // Mcal/kg shown as kcal/kg
 const CW = 640, CH = 270, CM = { l: 70, r: 18, t: 18, b: 44 };
@@ -807,7 +809,7 @@ function profitCurve({ s }) {
   const xt = []; for (let v = Math.ceil(x0 / ax.step) * ax.step; v <= x1 + 1e-6; v += ax.step) xt.push(v);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.E).toFixed(1)},${Y(p.profit).toFixed(1)}`).join('');
   const bx = X(bestAt(pf)), by = Y(pf.value), right = bx > CW * 0.62;
-  return `<p class="legend lead">${esc(L.curveNote)}${pf.cut ? ' ' + esc(fill(L.curveCut, { s: STRAINS[pf.strain].name, a: fmt(pf.range[0], 2), b: fmt(pf.range[1], 2) })) : ''}</p>
+  return `<p class="legend lead">${esc(L.curveNote)}${pf.cut ? ' ' + esc(fill(L.curveCut, { s: strainName(pf.strain), a: fmt(pf.range[0], 2), b: fmt(pf.range[1], 2) })) : ''}</p>
     <div class="pcurve"><svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(fill(L.curveAria, { e: fmt(bestAt(pf) * ax.k, ax.d), v: fmt(pf.value, 2) }))}">
       ${yt.map((v) => `<line class="pc-grid" x1="${CM.l}" x2="${CW - CM.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="pc-tick" x="${CM.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${fmt(v, step < 1 ? 2 : 0)}</text>`).join('')}
       ${xt.map((v) => `<text class="pc-tick" x="${X(v / ax.k).toFixed(1)}" y="${CH - CM.b + 20}" text-anchor="middle">${fmt(v, 0)}</text>`).join('')}
@@ -939,7 +941,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261227b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261227c" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -957,7 +959,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261227b'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261227c'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1055,7 +1057,7 @@ function bind() {
       else { state.profit[k] = v; if (k === 'weight') { renderAnimal(); $('input[name="pr-weight"]:checked').focus(); } } // each basis has its own prices
       touch(); return;
     }
-    if (el.id === 'pr-strain') { state.profit.strain = el.value; touch(); return; }
+    if (el.id === 'pr-strain') { state.profit.strain = el.value; $('#pr-strain-h').textContent = strainHint(el.value); touch(); return; }
     if (el.dataset.calc && (el.type === 'radio' || el.tagName === 'SELECT')) { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
     if (el.id === 'ed-from') { needFrom(); zTable(); return; }
     if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
@@ -1151,7 +1153,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261227b', 'vendor/highs.mjs?v=20261227b', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261227c', 'vendor/highs.mjs?v=20261227c', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1176,7 +1178,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261227b')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261227c')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
