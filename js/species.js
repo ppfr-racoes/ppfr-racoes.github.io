@@ -2,31 +2,31 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261227e';
-import { Frango } from '../engine/frango.js?v=20261227e';
-import { Lucro } from '../engine/lucro.js?v=20261227e';
-import { STRAINS } from '../engine/cortes.js?v=20261227e';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261227e';
-import { Leite, nextCol } from '../engine/leite.js?v=20261227e';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227e';
-import { feedName, BANNED } from './names-leite.js?v=20261227e';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227e';
-import * as BEEF from './names-corte.js?v=20261227e';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227e';
-import * as PET from './names-pet.js?v=20261227e';
-import { Equinos, split } from '../engine/equinos.js?v=20261227e';
-import * as HORSE from './names-equinos.js?v=20261227e';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227e';
-import * as FISH from './names-peixes.js?v=20261227e';
-import * as RABBIT from './names-coelhos.js?v=20261227e';
-import * as BIRD from './names-aves.js?v=20261227e';
-import * as SUPP from './names-suplementos.js?v=20261227e';
-import { colNum, colStr } from '../engine/xl.js?v=20261227e';
-import * as SW from './sets.js?v=20261227e';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261227e';
-import * as SHEET_SW from './sheet.js?v=20261227e';
-import * as SHEET_FR from './sheet-frango.js?v=20261227e';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261227e';
+import { PPFR } from '../engine/ppfr.js?v=20261227f';
+import { Frango } from '../engine/frango.js?v=20261227f';
+import { Lucro } from '../engine/lucro.js?v=20261227f';
+import { STRAINS } from '../engine/cortes.js?v=20261227f';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261227f';
+import { Leite, nextCol } from '../engine/leite.js?v=20261227f';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227f';
+import { feedName, BANNED } from './names-leite.js?v=20261227f';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227f';
+import * as BEEF from './names-corte.js?v=20261227f';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227f';
+import * as PET from './names-pet.js?v=20261227f';
+import { Equinos, split } from '../engine/equinos.js?v=20261227f';
+import * as HORSE from './names-equinos.js?v=20261227f';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227f';
+import * as FISH from './names-peixes.js?v=20261227f';
+import * as RABBIT from './names-coelhos.js?v=20261227f';
+import * as BIRD from './names-aves.js?v=20261227f';
+import * as SUPP from './names-suplementos.js?v=20261227f';
+import { colNum, colStr } from '../engine/xl.js?v=20261227f';
+import * as SW from './sets.js?v=20261227f';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261227f';
+import * as SHEET_SW from './sheet.js?v=20261227f';
+import * as SHEET_FR from './sheet-frango.js?v=20261227f';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261227f';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -208,10 +208,13 @@ const PR = { price: [0, 300], age: [7, 56], energy: [2850, 3300] }; // Q4's spin
 // December 2026: live bird 5.00, thigh and drumstick 6.80 and wing 12.30 (Safras & Mercado, Dec 18); carcass 8.24 (Cepea, Dec 23).
 // Estimated: the boneless breast, from the breast at 9.50 (Safras) × the retail ratio of fillet to breast (21.99 / 16.99); the rest
 // of the carcass, from the retail price of backs (5.99) less the trade's margin.
-const LIVE = 5, SALE = { strain: 'ross308ap', pCarcass: 8.24, pBreast: 12.3, pThigh: 6.8, pDrum: 6.8, pWing: 12.3, pRest: 3 };
+// Slaughter and cutting, R$ per kg of carcass, without the live bird: Areté for AVEC, October 2026, table 5.4, 0.15 euro in Brazil in 2024 × 6.04, the
+// PTAX of December 23, 2026. The same as in PPO (js/precos.js there). No figure was found for cutting and deboning: the first cost of the cuts is
+// the slaughter alone, and the page says so.
+const LIVE = 5, SALE = { strain: 'ross308ap', pCarcass: 8.24, pBreast: 12.3, pThigh: 6.8, pDrum: 6.8, pWing: 12.3, pRest: 3, wCarcass: 0.9, wParts: 0.9 };
 const OLD_SALE = { price: 2.9, pCarcass: 3.9, pBreast: 3.9, pThigh: 3.9, pDrum: 3.9, pWing: 3.9, pRest: 0 }; // the first example, until 2026-12-27
-// Settings kept before the cuts existed: `price` was then also the carcass's.
-const fullProfit = (q) => q && { ...SALE, ...(q.weight === 2 && q.pCarcass === undefined ? { pCarcass: q.price } : {}), ...q };
+// Settings kept before the cuts existed: `price` was then also the carcass's. Before the slaughter cost existed: none, so the result is the same.
+const fullProfit = (q) => q && { ...SALE, ...(q.weight > 1 ? { wCarcass: 0, wParts: 0 } : {}), ...(q.weight === 2 && q.pCarcass === undefined ? { pCarcass: q.price } : {}), ...q };
 const okProfit = (q) => q && okNum(q.price, ...PR.price) && Number.isInteger(q.age) && okNum(q.age, ...PR.age)
   && [1, 2, 3].includes(q.lot) && [1, 2].includes(q.feed) && [1, 2, 3].includes(q.weight) && Object.hasOwn(STRAINS, q.strain)
   && Object.keys(SALE).every((k) => k === 'strain' || okNum(q[k], ...PR.price))

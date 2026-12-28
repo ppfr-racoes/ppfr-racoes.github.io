@@ -7,8 +7,8 @@
 // around the best, each point one least-cost LP; the phytase dose and the skin-colour loop are redone at the best energy.
 // The price may be per kg of live weight (the workbook's P7), of carcass, or one for each cut; the last two take the carcass and
 // the cuts from the yields of the strain (engine/cortes.js), which replaced Guevara's carcass equations (S30, S33, S36).
-import { Frango } from './frango.js?v=20261227e';
-import { CUTS, cutsAt, weightRange } from './cortes.js?v=20261227e';
+import { Frango } from './frango.js?v=20261227f';
+import { CUTS, cutsAt, weightRange } from './cortes.js?v=20261227f';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -26,9 +26,10 @@ export function withProfit(json, patch) {
 export class Lucro extends Frango {
   // Profit inputs, the cells the workbook's controls write: price $/kg (Q4 = price × 100), age 7..56 days (U2),
   // lot 1 males / 2 females / 3 mixed (GP1), feed 1 mash / 2 pellets (GR1), energy 1 free / 2 fixed at Z2 kcal per 100 g (Y2).
-  // The site's own: weight, what is sold (1 live bird, 2 carcass, 3 cuts), strain, and the $/kg of the carcass and of each cut.
-  useProfit({ price, age, lot, feed, weight, energy, strain, pCarcass, pBreast, pThigh, pDrum, pWing, pRest }) {
-    this.sale = { basis: weight, strain, lot, prices: { live: price, carcass: pCarcass, breast: pBreast, thigh: pThigh, drum: pDrum, wing: pWing, rest: pRest } };
+  // The site's own: weight, what is sold (1 live bird, 2 carcass, 3 cuts), strain, the $/kg of the carcass and of each cut, and the cost
+  // of slaughter (wCarcass) or of slaughter and cutting (wParts), $ per kg of carcass.
+  useProfit({ price, age, lot, feed, weight, energy, strain, pCarcass, pBreast, pThigh, pDrum, pWing, pRest, wCarcass = 0, wParts = 0 }) {
+    this.sale = { basis: weight, strain, lot, prices: { live: price, carcass: pCarcass, breast: pBreast, thigh: pThigh, drum: pDrum, wing: pWing, rest: pRest }, work: [0, wCarcass, wParts][weight - 1] };
     this.book.set(F, 'Q4', price * 100);
     this.book.set(F, 'U2', age);
     this.book.set(F, 'GP1', lot);
@@ -51,7 +52,7 @@ export class Lucro extends Frango {
     if (this.sale.basis === 1) v = this.book.get(F, 'P7');
     else { // g per bird × $/kg = $ per 1000 birds
       const g = this.gramsNow();
-      v = this.soldKeys().reduce((s, k) => s + g[k] * this.sale.prices[k], 0) - this.num(F, 'S5') * this.num(F, 'I7');
+      v = this.soldKeys().reduce((s, k) => s + g[k] * this.sale.prices[k], 0) - g.carcass * this.sale.work - this.num(F, 'S5') * this.num(F, 'I7');
     }
     return typeof v === 'number' && Number.isFinite(v) ? v : -Infinity;
   }
@@ -122,7 +123,7 @@ export class Lucro extends Frango {
     const n = (a) => { const v = this.book.get(F, a); return typeof v === 'number' ? v : null; };
     const { live, ...cuts } = this.gramsNow(), g = { live, ...cuts };
     const sold = Object.fromEntries(this.soldKeys().map((k) => [k, { price: this.sale.prices[k], income: g[k] * this.sale.prices[k] }]));
-    s.profit = { value: cur.profit, energy: E, weight: live, intake: n('S5'), fcr: n('S7'), basis: this.sale.basis, strain: this.sale.strain, range: weightRange(this.sale.strain, this.sale.lot), cuts: cuts.carcass ? cuts : null, sold, income: Object.values(sold).reduce((a, x) => a + x.income, 0), feedCost: n('I7'), feedTotal: n('S5') * n('I7'), cut, curve: curve.filter((x) => x.profit > -Infinity).map(({ E: e, profit, cost }) => ({ E: e, profit, cost })) };
+    s.profit = { value: cur.profit, energy: E, weight: live, intake: n('S5'), fcr: n('S7'), basis: this.sale.basis, strain: this.sale.strain, range: weightRange(this.sale.strain, this.sale.lot), cuts: cuts.carcass ? cuts : null, sold, income: Object.values(sold).reduce((a, x) => a + x.income, 0), feedCost: n('I7'), feedTotal: n('S5') * n('I7'), work: this.sale.basis === 1 ? null : { price: this.sale.work, total: g.carcass * this.sale.work }, cut, curve: curve.filter((x) => x.profit > -Infinity).map(({ E: e, profit, cost }) => ({ E: e, profit, cost })) };
     return s;
   }
 }

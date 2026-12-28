@@ -249,8 +249,9 @@ if (part(14)) {
   const lst = { ...fbase, species: 'lucro', ...LU.defaults(lget) };
   // The example's prices: a real ingredient behind each, and live < carcass < cuts for the same bird, all of them profitable.
   for (const i of Object.keys(LU.examplePrices)) if (!lget('Ingredientes', 'B' + (44 + +i)) || !fbase.ingredients.some((x) => x.index === +i)) bad.push(`example price of ${i}: not in the example`);
-  { const st = { ...lst, ingredients: fbase.ingredients.map((x) => ({ ...x, cost: LU.examplePrices[x.index] ?? x.cost })) }, v = [1, 2, 3].map((weight) => run(lj, highs, { ...st, profit: { ...lst.profit, weight } }).s.profit?.value);
-    if (!(v[0] > 0 && v[1] > v[0] && v[2] > v[1])) bad.push(`example profits ${v}`); console.log('     example profits, live, carcass, cuts:', v.map((x) => x?.toFixed(2)).join(' ')); }
+  { const st = { ...lst, ingredients: fbase.ingredients.map((x) => ({ ...x, cost: LU.examplePrices[x.index] ?? x.cost })) }, at = (own) => [1, 2, 3].map((weight) => run(lj, highs, { ...st, profit: { ...lst.profit, ...own, weight } }).s.profit?.value), v = at({ wCarcass: 0, wParts: 0 }), c = at({});
+    if (!(v[0] > 0 && v[1] > v[0] && v[2] > v[1])) bad.push(`example profits before the slaughter ${v}`); if (!(c[0] === v[0] && c[1] > 0 && c[1] < v[1] && c[2] > c[1] && c[2] < v[2])) bad.push(`example profits ${c}`);
+    console.log('     example profits, live, carcass, cuts:', c.map((x) => x?.toFixed(2)).join(' '), '| without slaughter and cutting:', v.map((x) => x?.toFixed(2)).join(' ')); }
   lst.profit.price = ex.Q4 / 100; // the workbook's own from here on
   if (lst.profit.age !== ex.U2) bad.push(`defaults ${JSON.stringify(lst.profit)}`);
   for (const q of [lst.profit, { ...lst.profit, price: 12, age: 42, lot: 2, feed: 1 }]) {
@@ -280,12 +281,13 @@ if (part(14)) {
     if (!(h.rest > 0)) bad.push('hubbardflex: the cuts weigh more than the carcass'); }
   if (cutsAt('hubbardflex', 1, 1500)) bad.push('hubbardflex: no range');
   // Each basis: profit = the sum of what is sold less the feed, and no energy (within the equations' range) earns more.
-  const cutP = { pCarcass: 4.2, pBreast: 9, pThigh: 5, pDrum: 4.5, pWing: 6, pRest: 0.5 };
+  const cutP = { pCarcass: 4.2, pBreast: 9, pThigh: 5, pDrum: 4.5, pWing: 6, pRest: 0.5, wCarcass: 1.1, wParts: 1.6 };
   for (const q of [{ ...lst.profit, ...cutP, weight: 2, strain: 'cobb500', age: 42, lot: 2 }, { ...lst.profit, ...cutP, weight: 3, age: 42, lot: 3 }, { ...lst.profit, ...cutP, weight: 3, strain: 'ross708', age: 28, lot: 1 }]) {
     const st = { ...lst, profit: q }, { p, s } = run(lj, highs, st), pf = s.profit, name = `${q.strain} ${q.weight} ${q.age}`;
     if (s.status !== 'Optimal' || s.check.length) { bad.push(`${name}: ${s.status}`); continue; }
     const g = cutsAt(q.strain, q.lot, pf.weight), inc = q.weight === 2 ? g.carcass * q.pCarcass : g.breast * q.pBreast + g.thigh * q.pThigh + g.drum * q.pDrum + g.wing * q.pWing + g.rest * q.pRest;
-    if (Math.abs(pf.value - (inc - pf.feedTotal)) > 1e-6 * Math.abs(pf.value) || Math.abs(pf.income - inc) > 1e-6 * inc) bad.push(`${name}: profit ${pf.value} vs ${inc} - ${pf.feedTotal}`);
+    const work = g.carcass * (q.weight === 2 ? 1.1 : 1.6); if (Math.abs(pf.work.total - work) > 1e-9 * work) bad.push(`${name}: slaughter ${pf.work.total} vs ${work}`);
+    if (Math.abs(pf.value - (inc - work - pf.feedTotal)) > 1e-6 * Math.abs(pf.value) || Math.abs(pf.income - inc) > 1e-6 * inc) bad.push(`${name}: profit ${pf.value} vs ${inc} - ${work} - ${pf.feedTotal}`);
     const [lo, hi] = p.yieldRange(2.85, 3.3).energies ?? []; let best = -Infinity;
     for (let k = 0; k <= 15; k++) best = Math.max(best, p.fullAt(lo + ((hi - lo) * k) / 15).profit);
     if (best > pf.value + 0.01) bad.push(`${name}: a grid energy earns ${best} > ${pf.value}`);
@@ -301,6 +303,8 @@ if (part(14)) {
   // Settings kept before the cuts existed: the carcass had the one price.
   const old = LU.upgrade({ profit: { price: 5, age: 42, lot: 1, feed: 2, weight: 2, energy: null } }).profit;
   if (old.pCarcass !== 5 || old.strain !== 'ross308ap' || !LU.decode({ ...LU.encode({ ...lst, profit: old }), l: { price: 5, age: 42, lot: 1, feed: 2, weight: 2, energy: null } })) bad.push('old settings');
+  // Kept or linked before the slaughter cost existed: none where it counts, so nothing changes; the live bird has none in any case.
+  if (old.wCarcass !== 0 || old.wParts !== 0 || LU.upgrade({ profit: { price: 5, age: 42, lot: 1, feed: 2, weight: 1, energy: null } }).profit.wParts !== lst.profit.wParts) bad.push('old settings, slaughter');
   const d = { s: 'L', ...LU.encode(lst) };
   if (JSON.stringify(LU.decode(JSON.parse(JSON.stringify(d))).profit) !== JSON.stringify(lst.profit)) bad.push('link round trip');
   if (LU.decode({ ...d, l: { ...lst.profit, weight: 4 } }) || LU.decode({ ...d, l: { ...lst.profit, strain: 'toString' } }) || LU.decode({ ...d, l: { ...lst.profit, pWing: -1 } }) || LU.decode({ ...d, l: { ...lst.profit, energy: 2000 } })) bad.push('link accepts a bad profit setting');
