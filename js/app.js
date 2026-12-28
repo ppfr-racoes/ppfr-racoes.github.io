@@ -1,13 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228b';
-import { applyToBook } from './sheet.js?v=20261228b';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261228b';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261228b';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228b';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228b';
-import * as MINE from './mine.js?v=20261228b';
-import { loadMarket, hasMarket, compare, days, OLD_DAYS, STATES } from './mercado.js?v=20261228b';
-import { withProfit } from '../engine/lucro.js?v=20261228b';
-import { normsinv } from '../engine/xl.js?v=20261228b';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228c';
+import { applyToBook } from './sheet.js?v=20261228c';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261228c';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261228c';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228c';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228c';
+import * as MINE from './mine.js?v=20261228c';
+import { loadMarket, hasMarket, compare, days, OLD_DAYS, STATES } from './mercado.js?v=20261228c';
+import { withProfit } from '../engine/lucro.js?v=20261228c';
+import { normsinv } from '../engine/xl.js?v=20261228c';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -290,7 +290,7 @@ function renderAnimal() {
     ${daily && !SP.noIntake ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
     ${SP.yolkRange && SP.hasYolk(state.set) ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
-  checkFields();
+  wholeText($('#animal')); checkFields();
 }
 function ownZ() { // the ingredients the user gave a Z-score of their own (js/mine.js, z)
   const L = t(), list = mine.ings.filter((x) => x.z);
@@ -375,7 +375,7 @@ async function openMarket() {
     </div>
     <footer class="ed-foot"><span class="grow"></span><button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary" id="mk-go">${esc(L.mkApply)}</button></footer></form>`;
   marketList();
-  ed().showModal(); $('#mk-uf').focus();
+  wholeText(ed()); ed().showModal(); $('#mk-uf').focus();
 }
 function marketRows() { // what would change: the ingredients' prices and, on the profit pages, the price of what is sold
   const s = market.states[$('#mk-uf').value], freight = parseNum($('#mk-freight').value) ?? 0;
@@ -473,6 +473,16 @@ function renderMine() {
 
 // The editor: one dialog for a new or changed ingredient or nutrient.
 const ed = () => $('#editor');
+// A select shows one line and cuts the rest: its chosen text goes over it, in as many lines as it needs (.sel in app.css).
+function wholeText(root) {
+  for (const s of root.querySelectorAll('select')) {
+    if (!s.parentNode.classList.contains('sel')) {
+      const box = document.createElement('div'), text = document.createElement('span');
+      box.className = 'sel'; text.setAttribute('aria-hidden', 'true'); s.before(box); box.append(s, text);
+    }
+    s.nextElementSibling.textContent = s.selectedOptions[0]?.text ?? '';
+  }
+}
 function numInput(attrs, v, label) { return `<input inputmode="decimal" ${attrs} value="${esc(plain(v))}" aria-label="${esc(label)}">`; }
 function editIng(index) {
   const L = t(), x = index == null ? null : mineIng(index);
@@ -501,7 +511,7 @@ function editIng(index) {
     </div>
     <footer class="ed-foot">${x ? `<button type="button" class="link danger" data-del-ing="${x.index}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
       <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
-  ed().showModal(); $('#ed-name').focus();
+  wholeText(ed()); ed().showModal(); $('#ed-name').focus();
 }
 function editNut(fr) {
   const L = t(), n = fr == null ? null : mine.nuts.find((y) => y.fr === fr);
@@ -521,7 +531,7 @@ function editNut(fr) {
     </div>
     <footer class="ed-foot">${n ? `<button type="button" class="link danger" data-del-nut="${n.fr}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
       <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
-  ed().showModal(); $('#ed-name').focus();
+  wholeText(ed()); ed().showModal(); $('#ed-name').focus();
 }
 // The editor of a Z-score ingredient: which one, the probability and the standard deviation of each nutrient.
 const zSources = () => [...SP.lib(baseCell).filter((i) => i !== SP.milk && !/z.?score/i.test(SP.ingName(baseCell, i, 'pt'))), ...mine.ings.filter((x) => !x.z).map((x) => x.index)].filter((i) => trim(ingName(i))); // all but those that already are Z-scores
@@ -547,7 +557,7 @@ function editZ(index) {
     <footer class="ed-foot">${x ? `<button type="button" class="link danger" data-del-ing="${x.index}">${esc(L.del)}</button>` : ''}<span class="grow"></span>
       <button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary">${esc(L.saveBtn)}</button></footer></form>`;
   zTable(x?.z.sd);
-  ed().showModal(); $(x ? '#ed-p' : '#ed-from').focus();
+  wholeText(ed()); ed().showModal(); $(x ? '#ed-p' : '#ed-from').focus();
 }
 function zTable(sd = {}) { // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
   const L = t(), from = +$('#ed-from').value, inList = state.ingredients.some((y) => y.index === from), room = state.ingredients.length < maxIngs();
@@ -752,6 +762,7 @@ function renderResult(r) {
       <button type="button" class="act" id="print"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6V1.5h8V6M4 12H2.5V6.5h11V12H12M4.5 9.5h7v5h-7z"/></svg><span class="act-t">${esc(L.print)}</span></button></div>` : '';
   box.innerHTML = `${actions}<div class="result-head">${tag}${facts}</div><p class="stale-note" aria-live="polite">${esc(L.stale)}</p>${body}
     <p class="print-only print-id">${esc(L.identification)}: ${esc(L.g[groupOf(set).id])} · ${esc(setName)} · ${esc(fill(L.printedOn, { d: new Date().toLocaleString(loc()) }))}</p>`;
+  wholeText(box);
   if (pf?.curve.length > 1) bindCurve($('.pcurve', box), pf);
   if (optimal) {
     const tg = $('.tag', box);
@@ -787,7 +798,7 @@ function formulaTable({ s, st, daily, total }) {
 function refreshCompare() { // the saved list changed: redraw the Formula tab if a result is showing
   if (!readSaved().some((f) => f.id === compareId)) compareId = null;
   const panel = $('#panel-formula');
-  if (panel && last?.s.status === 'Optimal') { book = last.p.book; panel.innerHTML = formulaTable(last); }
+  if (panel && last?.s.status === 'Optimal') { book = last.p.book; panel.innerHTML = formulaTable(last); wholeText(panel); }
 }
 
 function mixTable({ s, st }) {
@@ -1012,7 +1023,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228c" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1030,7 +1041,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228b'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261228c'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1119,6 +1130,7 @@ function bind() {
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.closest('.sel')) wholeText(el.closest('.sel'));
     if (el.id === 'set') { const before = state.set; if (SP.keepCalc === true || SP.keepCalc?.(before, el.value)) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
@@ -1229,7 +1241,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261228b', 'vendor/highs.mjs?v=20261228b', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261228c', 'vendor/highs.mjs?v=20261228c', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1254,7 +1266,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228b')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261228c')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

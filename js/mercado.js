@@ -1,6 +1,6 @@
 // The "Preços de mercado" window: market prices by state, quoted or estimated (dados/mercado.json, written every week by tools/mercado.py), over the
 // user's own list. Nothing here changes a price by itself: the user sees the old and the new one and confirms.
-import { PRICE_KEYS } from './precos.js?v=20261228b';
+import { PRICE_KEYS } from './precos.js?v=20261228c';
 
 const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja']; // the ingredients some state quotes
 export const OLD_DAYS = 30; // an older quotation is shown with a warning
