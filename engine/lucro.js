@@ -7,8 +7,8 @@
 // around the best, each point one least-cost LP; the phytase dose and the skin-colour loop are redone at the best energy.
 // The price may be per kg of live weight (the workbook's P7), of carcass, or one for each cut; the last two take the carcass and
 // the cuts from the yields of the strain (engine/cortes.js), which replaced Guevara's carcass equations (S30, S33, S36).
-import { Frango } from './frango.js?v=20261228k';
-import { CUTS, cutsAt, weightRange } from './cortes.js?v=20261228k';
+import { Frango } from './frango.js?v=20261228l';
+import { CUTS, cutsAt, weightRange } from './cortes.js?v=20261228l';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 

@@ -164,7 +164,7 @@ details.settings[open] summary { margin-bottom: 14px; }
 .minerals .seg span { padding: 5px 10px; font-size: 13px; }
 
 /* skin colour wheel (js/app.js skinWheel): a ring of 7 bands, each a full-size label cut to its sector */
-.wheel { position: relative; container-type: inline-size; width: 100%; max-width: 340px; margin: 4px auto 10px; aspect-ratio: 1; border-radius: 50%; }
+.wheel { position: relative; container-type: inline-size; width: 100%; max-width: 250px; margin: 4px auto 10px; aspect-ratio: 1; border-radius: 50%; }
 .wheel:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .band { position: absolute; inset: 0; cursor: pointer; background: var(--b); transition: transform .18s var(--ease); }
 .band input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }

@@ -1,13 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228k';
-import { applyToBook } from './sheet.js?v=20261228k';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228k';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228k';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228k';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228k';
-import * as MINE from './mine.js?v=20261228k';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228k';
-import { withProfit } from '../engine/lucro.js?v=20261228k';
-import { normsinv } from '../engine/xl.js?v=20261228k';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228l';
+import { applyToBook } from './sheet.js?v=20261228l';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228l';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228l';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228l';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228l';
+import * as MINE from './mine.js?v=20261228l';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228l';
+import { withProfit } from '../engine/lucro.js?v=20261228l';
+import { normsinv } from '../engine/xl.js?v=20261228l';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -1060,7 +1060,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228k" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228l" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1078,7 +1078,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228k'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261228l'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1284,7 +1284,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228k`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228k', 'vendor/highs.mjs?v=20261228k', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228l`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228l', 'vendor/highs.mjs?v=20261228l', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1309,7 +1309,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228k')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261228l')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
