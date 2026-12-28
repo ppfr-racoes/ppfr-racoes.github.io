@@ -1,11 +1,16 @@
-// The "Preços de mercado" window: market prices by state (dados/mercado.json, written every week by tools/mercado.py) over the
+// The "Preços de mercado" window: market prices by state, quoted or estimated (dados/mercado.json, written every week by tools/mercado.py), over the
 // user's own list. Nothing here changes a price by itself: the user sees the old and the new one and confirms.
-import { PRICE_KEYS } from './precos.js?v=20261227g';
+import { PRICE_KEYS } from './precos.js?v=20261228a';
 
 const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja']; // the ingredients some state quotes
 export const OLD_DAYS = 30; // an older quotation is shown with a warning
 // The price an animal's page sells at, if some state quotes it: live broiler, milk.
 export const SELLS = { lucro: 'frangoVivo', leitelucro: 'leite' };
+export const STATES = {
+  AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso',
+  MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
+  RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
+};
 export const hasMarket = (sp) => Object.values(PRICE_KEYS[sp] ?? {}).some((k) => KEYS.includes(k));
 
 let data;

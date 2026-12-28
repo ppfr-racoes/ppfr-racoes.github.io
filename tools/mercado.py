@@ -2,14 +2,14 @@
 """Market prices by state for the "Preços de mercado" window: reads the public sources and writes dados/mercado.json.
 
 Run every week by .github/workflows/mercado.yml; by hand: python3 tools/mercado.py (needs xlrd, see tools/mercado-requirements.txt; on a Mac, SSL_CERT_FILE=/etc/ssl/cert.pem).
-Only states with both corn and soybean meal from an open source are here. A source that fails, or a price that looks wrong,
+The states with both corn and soybean meal from an open source are read; the others are estimated from them (see estimate). A source that fails, or a price that looks wrong,
 keeps what the file already had (with its own date) and the program ends with an error, so that the run is reported as failed.
 """
 import datetime as dt, html, json, pathlib, re, sys, urllib.request
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'dados' / 'mercado.json'
 LIMITS = {  # R$/kg: anything outside is a reading error, not a price
-    'milho': (0.3, 3), 'fareloSoja': (0.8, 6), 'oleoSoja': (2, 18), 'sojaGrao': (0.8, 6), 'trigo': (0.4, 4), 'cascaSoja': (0.3, 4),
+    'milho': (0.3, 3), 'milhoProdutor': (0.3, 3), 'fareloSoja': (0.8, 6), 'oleoSoja': (2, 18), 'sojaGrao': (0.8, 6), 'trigo': (0.4, 4), 'cascaSoja': (0.3, 4),
     'frangoVivo': (2, 15), 'leite': (0.8, 8),
 }
 JUMP = 0.35  # a change larger than this since the last reading (a week or so) needs a person to look at it
@@ -33,7 +33,7 @@ def parana():
         'pva.xls': ('atacado', {'Milho comum': ('milho', '60 kg', 60), 'Farelo soja 48% prot': ('fareloSoja', 't', 1000),
                                 'Oleo bruto de soja': ('oleoSoja', 't', 1000), 'Trigo (grao)': ('trigo', '60 kg', 60)}),
         'prp.xls': ('produtor', {'Soja': ('sojaGrao', '60 kg', 60),
-                                 'Frango vivo': ('frangoVivo', 'kg', 1), 'Leite *': ('leite', 'litro', 1.03)}),  # 1.03 kg per litre
+                                 'Milho': ('milhoProdutor', '60 kg', 60), 'Frango vivo': ('frangoVivo', 'kg', 1), 'Leite *': ('leite', 'litro', 1.03)}),  # 1.03 kg per litre
     }
     out = {}
     for name, (level, items) in want.items():
@@ -88,6 +88,41 @@ STATES = {
 }
 
 
+# Conab, week ending December 25, 2026: corn and soybeans paid to the producer, R$ per 60 kg, as republished by calculadorarural.com.br
+# (Conab's own site was out). RO: December 18. CE, PB, AM and AP had no recent price: the mean of their neighbours
+# (PI, RN, PE; RN, PE; AC, RO, RR, PA; PA, RR). To be renewed now and then: the differences between states change with the harvests.
+CONAB = {
+    'AC': (84.00, None), 'AL': (80.00, None), 'AM': (74.96, None), 'AP': (78.99, None), 'BA': (63.76, 150.67), 'CE': (75.77, None), 'DF': (56.50, 150.00),
+    'ES': (81.28, None), 'GO': (48.48, 139.86), 'MA': (63.32, 145.25), 'MG': (57.04, 147.61), 'MS': (50.16, 142.54), 'MT': (42.53, 137.82), 'PA': (61.98, 142.54),
+    'PB': (80.34, None), 'PE': (90.00, None), 'PI': (66.64, 145.63), 'PR': (53.40, 137.41), 'RJ': (87.00, None), 'RN': (70.67, None), 'RO': (57.86, 135.40),
+    'RR': (96.00, None), 'RS': (60.58, 145.97), 'SC': (57.71, 143.00), 'SE': (71.50, None), 'SP': (60.01, 145.15), 'TO': (55.00, 140.00),
+}
+BUYING = 8  # R$ per 60 kg from the price paid to the producer to the one a feed maker pays: 10.1 in PR, 8.1 in RS, 5.9 in SP (December 2026)
+MEAL = 0.94  # see estimate
+
+
+def estimate(pr, mt, corn_producer):
+    """The other states, from this week's prices in Paraná. Checked in December 2026 against real prices:
+
+    corn: Paraná's price paid to the producer + the difference between the states (CONAB) + BUYING. Against ACSURS's price in RS, January to
+      November 2026: 4% off on average; São Paulo's ESALQ/B3 index: 3%. The difference kept fixed for a year: 6% off in BA and in MT.
+    soybean meal: MEAL × Paraná's price + the difference in corn, R$/t, which stands for the freight. MT, GO, RS, SP and MG, each one left out of the
+      fit: 2 to 7% off (Paraná's price as it is: up to 18%). There is no price to check it with in the North and Northeast.
+    soybean oil: the mean of PR and MT. Soybeans: Paraná's price + the difference between the states, where Conab has one.
+    """
+    out = {}
+    for uf, (corn, soy) in CONAB.items():
+        gap = corn - CONAB['PR'][0]
+        v = {'milho': (corn_producer + gap + BUYING, '60 kg', 60), 'fareloSoja': (MEAL * pr['fareloSoja']['value'] + gap / 60 * 1000, 't', 1000),
+             'oleoSoja': ((pr['oleoSoja']['value'] + mt['oleoSoja']['value']) / 2, 't', 1000)}
+        if soy:
+            v['sojaGrao'] = (pr['sojaGrao']['value'] + soy - CONAB['PR'][1], '60 kg', 60)
+        out[uf] = {k: dict(kg=round(x / kg, 2), value=round(x, 2), unit=u, level='estimativa', date=pr['fareloSoja']['date']) for k, (x, u, kg) in v.items()}
+        for k, p in out[uf].items():
+            assert LIMITS[k][0] <= p['kg'] <= LIMITS[k][1], (uf, k, p)
+    return out
+
+
 def check(key, new, old, today):
     lo, hi = LIMITS[key]
     if not lo <= new['kg'] <= hi:
@@ -105,9 +140,10 @@ def check(key, new, old, today):
 def main():
     today = dt.date.today()
     before = json.loads(OUT.read_text('utf-8'))['states'] if OUT.exists() else {}
+    real = lambda uf: {k: p for k, p in before.get(uf, {}).get('prices', {}).items() if p['level'] != 'estimativa'}
     states, problems = {}, []
     for uf, (read, source, url) in STATES.items():
-        prices = dict(before.get(uf, {}).get('prices', {}))
+        prices = real(uf)
         try:
             for key, new in read().items():
                 if why := check(key, new, prices.get(key), today):
@@ -118,10 +154,19 @@ def main():
             problems.append(f'{uf}: {type(e).__name__}: {e}; kept the previous prices')
         if {'milho', 'fareloSoja'} <= prices.keys():
             states[uf] = {'source': source, 'url': url, 'prices': prices}
+    try:
+        for uf, prices in estimate(states['PR']['prices'], states['MT']['prices'], states['PR']['prices']['milhoProdutor']['value']).items():
+            if uf in states:  # only what its source does not have
+                states[uf]['prices'] = {**prices, **states[uf]['prices']}
+            else:
+                states[uf] = {'estimate': True, 'source': 'Deral/SEAB-PR, Imea, Conab', 'url': STATES['PR'][2], 'prices': prices}
+    except Exception as e:
+        problems.append(f'estimates: {type(e).__name__}: {e}; kept the previous ones')
+        states = {**{uf: s for uf, s in before.items() if s.get('estimate')}, **states}
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps({'checked': today.isoformat(), 'states': states}, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     for uf, s in states.items():
-        print(uf, ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in s['prices'].items()))
+        print(uf, '(estimate)' if s.get('estimate') else '', ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in s['prices'].items()))
     for p in problems:
         print(f'::error::{p}')
     return 1 if problems else 0
