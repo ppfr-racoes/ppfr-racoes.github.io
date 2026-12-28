@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Market prices by state for the "Preços de mercado" window: reads the public sources and writes dados/mercado.json.
 
+The PPO site (ppo-otimizacao.github.io) reads the same file: suino, boiGordo and ovo are there for it. Keep the names and the units.
 Run every week by .github/workflows/mercado.yml; by hand: python3 tools/mercado.py (needs xlrd, see tools/mercado-requirements.txt; on a Mac, SSL_CERT_FILE=/etc/ssl/cert.pem).
 The states with both corn and soybean meal from an open source are read; the others are estimated from them (see estimate). A source that fails, or a price that looks wrong,
 keeps what the file already had (with its own date) and the program ends with an error, so that the run is reported as failed.
@@ -10,8 +11,9 @@ import datetime as dt, html, json, pathlib, re, sys, urllib.request
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'dados' / 'mercado.json'
 LIMITS = {  # R$/kg: anything outside is a reading error, not a price
     'milho': (0.3, 3), 'milhoProdutor': (0.3, 3), 'fareloSoja': (0.8, 6), 'oleoSoja': (2, 18), 'sojaGrao': (0.8, 6), 'trigo': (0.4, 4), 'cascaSoja': (0.3, 4),
-    'frangoVivo': (2, 15), 'leite': (0.8, 8),
+    'frangoVivo': (2, 15), 'leite': (0.8, 8), 'suino': (2, 15), 'boiGordo': (10, 50), 'ovo': (2, 20),
 }
+EGG = 30 * 12 * 0.0575  # kg in 30 dozen of large eggs, 55 to 60 g each
 JUMP = 0.35  # a change larger than this since the last reading (a week or so) needs a person to look at it
 
 
@@ -33,7 +35,8 @@ def parana():
         'pva.xls': ('atacado', {'Milho comum': ('milho', '60 kg', 60), 'Farelo soja 48% prot': ('fareloSoja', 't', 1000),
                                 'Oleo bruto de soja': ('oleoSoja', 't', 1000), 'Trigo (grao)': ('trigo', '60 kg', 60)}),
         'prp.xls': ('produtor', {'Soja': ('sojaGrao', '60 kg', 60),
-                                 'Milho': ('milhoProdutor', '60 kg', 60), 'Frango vivo': ('frangoVivo', 'kg', 1), 'Leite *': ('leite', 'litro', 1.03)}),  # 1.03 kg per litre
+                                 'Milho': ('milhoProdutor', '60 kg', 60), 'Frango vivo': ('frangoVivo', 'kg', 1), 'Leite *': ('leite', 'litro', 1.03),  # 1.03 kg per litre
+                                 'Suino': ('suino', 'kg', 1), 'Boi gordo': ('boiGordo', 'arroba', 15), 'Ovo grande': ('ovo', '30 dz', EGG)}),
     }
     out = {}
     for name, (level, items) in want.items():
@@ -59,7 +62,9 @@ def mato_grosso():
     out = {}
     for chain, ids in {4: {'705907228083486720': ('fareloSoja', 'R$/t', 't', 1000, 'industria'), '705907578567917568': ('oleoSoja', 'R$/t', 't', 1000, 'industria'),
                            '708192508838936580': ('sojaGrao', 'R$/sc', '60 kg', 60, 'disponivel')},
-                       3: {'708192508838936581': ('milho', 'R$/sc', '60 kg', 60, 'margem')}}.items():
+                       3: {'708192508838936581': ('milho', 'R$/sc', '60 kg', 60, 'margem')},
+                       2: {'708192508809576456': ('boiGordo', 'R$/@', 'arroba', 15, 'produtor')},  # paid at sight
+                       7: {'727070707335299226': ('suino', 'R$/kg', 'kg', 1, 'produtor')}}.items():
         rows = json.loads(get(f'https://api1.imea.com.br/api/v2/mobile/cadeias/{chain}/cotacoes'))
         for i, (key, sigla, unit, kg, level) in ids.items():
             hits = [x for x in rows if x['IndicadorFinalId'] == i and x['Localidade'].strip() == 'Mato Grosso' and x['Valor'] and x['UnidadeSigla'] == sigla]
@@ -76,7 +81,8 @@ def rio_grande_do_sul():
     text = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', box)))
     date = day(re.search(r'semana (\d\d/\d\d/\d{4})', text)[1])
     out = {}
-    for key, pattern, unit, kg in (('milho', r'Milho Saca', '60 kg', 60), ('fareloSoja', r'Farelo de soja à vista tonelada', 't', 1000), ('cascaSoja', r'Casquinha de soja à vista tonelada', 't', 1000)):
+    for key, pattern, unit, kg in (('milho', r'Milho Saca', '60 kg', 60), ('fareloSoja', r'Farelo de soja à vista tonelada', 't', 1000), ('cascaSoja', r'Casquinha de soja à vista tonelada', 't', 1000),
+                                   ('suino', r'Suíno Independente kg vivo', 'kg', 1)):
         v = float(re.search(pattern + r' R\$ ([\d.]+,\d\d)', text)[1].replace('.', '').replace(',', '.'))
         out[key] = dict(kg=v / kg, value=v, unit=unit, level='pesquisa', date=date)
     return out
@@ -98,6 +104,13 @@ CONAB = {
     'PB': (80.34, None), 'PE': (90.00, None), 'PI': (66.64, 145.63), 'PR': (53.40, 137.41), 'RJ': (87.00, None), 'RN': (70.67, None), 'RO': (57.86, 135.40),
     'RR': (96.00, None), 'RS': (60.58, 145.97), 'SC': (57.71, 143.00), 'SE': (71.50, None), 'SP': (60.01, 145.15), 'TO': (55.00, 140.00),
 }
+# The same survey: milk, R$ per litre (SP had no recent price; AP, PE and RO: December 18), and finished cattle, R$ per arroba (no other state had one; MT: December 18).
+# Live pigs, broilers and eggs are left out: few states, or contract and free market prices side by side.
+CONAB_SALES = {
+    'leite': {'AC': 2.05, 'AL': 2.30, 'AM': 7.50, 'AP': 7.00, 'BA': 2.71, 'CE': 2.46, 'DF': 2.60, 'ES': 2.24, 'GO': 2.49, 'MA': 2.27, 'MG': 2.71, 'MS': 2.57, 'MT': 2.04, 'PA': 2.30, 'PB': 3.70,
+              'PE': 2.78, 'PI': 2.42, 'PR': 2.59, 'RJ': 2.53, 'RN': 2.54, 'RO': 1.99, 'RR': 6.39, 'RS': 2.33, 'SC': 2.45, 'SE': 2.30, 'TO': 2.00},
+    'boiGordo': {'BA': 393.26, 'GO': 380.17, 'MG': 378.74, 'MS': 383.91, 'MT': 368.77, 'PA': 396.17, 'PR': 401.10, 'SP': 386.33, 'TO': 381.63},
+}
 BUYING = 8  # (the label 'margem' in js/i18n.js says this figure) R$ per 60 kg from the price paid to the producer to the one a feed maker pays: 10.1 in PR, 8.1 in RS, 5.9 in SP (December 2026)
 MEAL = 0.94  # see estimate
 
@@ -109,7 +122,8 @@ def estimate(pr, mt, corn_producer):
       November 2026: 4% off on average; São Paulo's ESALQ/B3 index: 3%. The difference kept fixed for a year: 6% off in BA and in MT.
     soybean meal: MEAL × Paraná's price + the difference in corn, R$/t, which stands for the freight. MT, GO, RS, SP and MG, each one left out of the
       fit: 2 to 7% off (Paraná's price as it is: up to 18%). There is no price to check it with in the North and Northeast.
-    soybean oil: the mean of PR and MT. Soybeans: Paraná's price + the difference between the states, where Conab has one.
+    soybean oil: the mean of PR and MT. Soybeans, milk and finished cattle: Paraná's price + the difference between the states, where Conab has one.
+      Cattle in MT, against Imea's price: 2% off.
     """
     out = {}
     for uf, (corn, soy) in CONAB.items():
@@ -118,6 +132,9 @@ def estimate(pr, mt, corn_producer):
              'oleoSoja': ((pr['oleoSoja']['value'] + mt['oleoSoja']['value']) / 2, 't', 1000)}
         if soy:
             v['sojaGrao'] = (pr['sojaGrao']['value'] + soy - CONAB['PR'][1], '60 kg', 60)
+        for k, unit, kg in (('leite', 'litro', 1.03), ('boiGordo', 'arroba', 15)):
+            if uf in CONAB_SALES[k]:
+                v[k] = (pr[k]['value'] + CONAB_SALES[k][uf] - CONAB_SALES[k]['PR'], unit, kg)
         out[uf] = {k: dict(kg=round(x / kg, 2), value=round(x, 2), unit=u, level='estimativa', date=pr['fareloSoja']['date']) for k, (x, u, kg) in v.items()}
         for k, p in out[uf].items():
             assert LIMITS[k][0] <= p['kg'] <= LIMITS[k][1], (uf, k, p)

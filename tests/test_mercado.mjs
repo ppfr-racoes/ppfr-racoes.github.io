@@ -11,9 +11,10 @@ assert.ok(Object.values(states).filter((s) => s.estimate).every((s) => Object.va
 for (const [uf, s] of Object.entries(states)) {
   assert.ok(s.prices.milho && s.prices.fareloSoja && s.source && s.url.startsWith('https://'), uf);
   for (const [k, p] of Object.entries(s.prices)) {
-    const kg = { '60 kg': 60, t: 1000, kg: 1, litro: 1.03 }[p.unit];
+    const kg = { '60 kg': 60, t: 1000, kg: 1, litro: 1.03, arroba: 15, '30 dz': 20.7 }[p.unit];
     assert.ok(Math.abs(p.value / kg - p.kg) <= 0.0051, `${uf} ${k}`); assert.match(p.date, /^\d{4}-\d\d-\d\d$/);
-    for (const L of Object.values(T)) assert.ok(L.mkUnits[p.unit] && L.mkLevels[p.level], `${uf} ${k}: text`);
+    if (!['suino', 'boiGordo', 'ovo'].includes(k)) for (const L of Object.values(T)) // those are for the PPO site
+      assert.ok(L.mkUnits[p.unit] && L.mkLevels[p.level], `${uf} ${k}: text`);
   }
 }
 const q = (kg) => ({ kg, value: kg, unit: 'kg', level: 'atacado', date: '2026-12-17' }), st = { prices: { milho: q(1.06), fareloSoja: q(2.25), frangoVivo: q(4.97) } };
