@@ -55,16 +55,17 @@ def parana():
 
 
 def mato_grosso():
-    """Imea: the state's mean, as in the indicators on its site."""
+    """Imea: the state's mean, as in the indicators on its site. Its corn is close to what the producer receives, so BUYING is added to it."""
     out = {}
     for chain, ids in {4: {'705907228083486720': ('fareloSoja', 'R$/t', 't', 1000, 'industria'), '705907578567917568': ('oleoSoja', 'R$/t', 't', 1000, 'industria'),
                            '708192508838936580': ('sojaGrao', 'R$/sc', '60 kg', 60, 'disponivel')},
-                       3: {'708192508838936581': ('milho', 'R$/sc', '60 kg', 60, 'disponivel')}}.items():
+                       3: {'708192508838936581': ('milho', 'R$/sc', '60 kg', 60, 'margem')}}.items():
         rows = json.loads(get(f'https://api1.imea.com.br/api/v2/mobile/cadeias/{chain}/cotacoes'))
         for i, (key, sigla, unit, kg, level) in ids.items():
             hits = [x for x in rows if x['IndicadorFinalId'] == i and x['Localidade'].strip() == 'Mato Grosso' and x['Valor'] and x['UnidadeSigla'] == sigla]
             x = max(hits, key=lambda y: y['DataPublicacao'])
-            out[key] = dict(kg=x['Valor'] / kg, value=x['Valor'], unit=unit, level=level, date=x['DataPublicacao'][:10])
+            value = x['Valor'] + (BUYING if key == 'milho' else 0)
+            out[key] = dict(kg=value / kg, value=value, unit=unit, level=level, date=x['DataPublicacao'][:10])
     return out
 
 
@@ -97,7 +98,7 @@ CONAB = {
     'PB': (80.34, None), 'PE': (90.00, None), 'PI': (66.64, 145.63), 'PR': (53.40, 137.41), 'RJ': (87.00, None), 'RN': (70.67, None), 'RO': (57.86, 135.40),
     'RR': (96.00, None), 'RS': (60.58, 145.97), 'SC': (57.71, 143.00), 'SE': (71.50, None), 'SP': (60.01, 145.15), 'TO': (55.00, 140.00),
 }
-BUYING = 8  # R$ per 60 kg from the price paid to the producer to the one a feed maker pays: 10.1 in PR, 8.1 in RS, 5.9 in SP (December 2026)
+BUYING = 8  # (the label 'margem' in js/i18n.js says this figure) R$ per 60 kg from the price paid to the producer to the one a feed maker pays: 10.1 in PR, 8.1 in RS, 5.9 in SP (December 2026)
 MEAL = 0.94  # see estimate
 
 

@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-28",
+ "checked": "2026-12-27",
  "states": {
   "PR": {
    "source": "Deral/SEAB-PR",
@@ -76,10 +76,10 @@
    "url": "https://www.imea.com.br/imea-site/indicador-soja",
    "prices": {
     "milho": {
-     "kg": 0.71,
-     "value": 42.59,
+     "kg": 0.84,
+     "value": 50.59,
      "unit": "60 kg",
-     "level": "disponivel",
+     "level": "margem",
      "date": "2026-12-18"
     },
     "fareloSoja": {
