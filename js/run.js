@@ -1,7 +1,7 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261228d';
-import { apply } from './mine.js?v=20261228d';
+import { SPECIES } from './species.js?v=20261228e';
+import { apply } from './mine.js?v=20261228e';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row

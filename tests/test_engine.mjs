@@ -1161,6 +1161,8 @@ if (part(31)) {
     for (const [i, x] of Object.entries(S.examplePrices)) if (!(x > 0) || !ings.some((y) => y.index === +i)) bad.push(`${id} ${i}: ${x}`);
     const calc = Object.fromEntries(Object.entries(S.CALCS ?? {}).map(([col, q]) => [col, Object.fromEntries(q.fields.map((f) => [f.id, f.def ?? c(f.sheet ?? q.sheet, f.cell) ?? 0]))]));
     const st = { v: 1, species: id, set: S.DEFAULT_SET, calc, ingredients: ings, ...S.defaults(c), batch: 1000 }, { s } = run(j, highs, st);
+    const fill = { mineral: 105, vitaminico: 59, minvit: 105 }[id]; // the supplements are made up to 100% with the inert carrier, not with salt
+    if (fill && !(s.E[ings.findIndex((x) => x.index === fill)] > 0.4)) bad.push(`${id}: not filled up with the inert carrier`);
     if (s.status !== 'Optimal' || s.check.length || (s.profit && !(s.profit.value > 0))) bad.push(`${id}: ${s.status} ${s.check?.length}`);
     out.push(id);
     if (S.oldPrices) { const old = { profit: { ...st.profit, price: 0.7 } }; if (!S.oldPrices(old) || S.oldPrices(st)) bad.push(`${id}: old price`); S.resetPrices(old); if (old.profit.price !== st.profit.price) bad.push(`${id}: reset`); }

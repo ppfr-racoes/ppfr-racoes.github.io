@@ -195,6 +195,13 @@
      "unit": "t",
      "level": "pesquisa",
      "date": "2026-12-23"
+    },
+    "suino": {
+     "kg": 4.98,
+     "value": 4.98,
+     "unit": "kg",
+     "level": "pesquisa",
+     "date": "2026-12-23"
     }
    }
   },
@@ -1162,6 +1169,214 @@
      "level": "estimativa",
      "date": "2026-12-17"
     }
+   }
+  }
+ },
+ "imported": {
+  "source": "Comex Stat/MDIC, chinafeed.com.cn, boyar.cn, Mysteel, kekuang.cn",
+  "url": "https://comexstat.mdic.gov.br/",
+  "dollar": 5.65,
+  "fx": "2026-12-24",
+  "prices": {
+   "niacina": {
+    "kg": 22.8,
+    "value": 5.73,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "pantotenato": {
+    "kg": 17.7,
+    "value": 5.72,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "b6": {
+    "kg": 113.0,
+    "value": 14.35,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "b1": {
+    "kg": 295.0,
+    "value": 37.28,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "b2": {
+    "kg": 99.3,
+    "value": 10.46,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "folico": {
+    "kg": 69.6,
+    "value": 43.1,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "vitC": {
+    "kg": 24.7,
+    "value": 3.12,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "bht": {
+    "kg": 26.0,
+    "value": 3.28,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "borico": {
+    "kg": 7.96,
+    "value": 1.17,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "sulfK": {
+    "kg": 5.41,
+    "value": 0.8,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "enxofre": {
+    "kg": 7.53,
+    "value": 1.11,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "sulfZn34": {
+    "kg": 7.88,
+    "value": 1.2,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "iodato": {
+    "kg": 380.0,
+    "value": 72.21,
+    "cur": "US$",
+    "unit": "kg",
+    "level": "importacao",
+    "date": "2026-11-30"
+   },
+   "vitA650": {
+    "kg": 84.9,
+    "value": 51.5,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "vitD1000": {
+    "kg": 176.0,
+    "value": 69.5,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "vitE50": {
+    "kg": 51.4,
+    "value": 40.5,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "biotina": {
+    "kg": 34.3,
+    "value": 27,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "b12": {
+    "kg": 1174.0,
+    "value": 92.5,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "k3": {
+    "kg": 28.5,
+    "value": 68,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-08"
+   },
+   "colina50": {
+    "kg": 6.28,
+    "value": 4.95,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "sulfCu": {
+    "kg": 36.2,
+    "value": 28.5,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "sulfMn": {
+    "kg": 5.27,
+    "value": 4.15,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-23"
+   },
+   "sulfFe": {
+    "kg": 4.31,
+    "value": 3.4,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-10-21"
+   },
+   "sulfCo": {
+    "kg": 92.3,
+    "value": 71,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-21"
+   },
+   "carbCo": {
+    "kg": 311.0,
+    "value": 205,
+    "cur": "¥",
+    "unit": "kg",
+    "level": "china",
+    "date": "2026-12-15"
    }
   }
  }

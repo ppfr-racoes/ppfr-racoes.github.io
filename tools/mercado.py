@@ -13,12 +13,15 @@ LIMITS = {  # R$/kg: anything outside is a reading error, not a price
     'milho': (0.3, 3), 'milhoProdutor': (0.3, 3), 'fareloSoja': (0.8, 6), 'oleoSoja': (2, 18), 'sojaGrao': (0.8, 6), 'trigo': (0.4, 4), 'cascaSoja': (0.3, 4),
     'frangoVivo': (2, 15), 'leite': (0.8, 8), 'suino': (2, 15), 'boiGordo': (10, 50), 'ovo': (2, 20),
 }
+# Imported minerals, vitamins and additives, R$/kg of the ingredient as the supplements' pages have it (see imported)
+LIMITS |= {'niacina': (8, 80), 'pantotenato': (6, 60), 'b6': (40, 450), 'b1': (90, 900), 'b2': (35, 400), 'folico': (20, 250), 'vitC': (8, 90), 'bht': (9, 90), 'borico': (3, 25),
+           'sulfK': (2, 16), 'enxofre': (0.8, 20), 'sulfZn34': (3, 25), 'iodato': (120, 1200)}
 EGG = 30 * 12 * 0.0575  # kg in 30 dozen of large eggs, 55 to 60 g each
 JUMP = 0.35  # a change larger than this since the last reading (a week or so) needs a person to look at it
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (compatible; market price reader)'})
+def get(url, body=None):
+    req = urllib.request.Request(url, body and json.dumps(body).encode(), {'User-Agent': 'Mozilla/5.0 (compatible; market price reader)', **({'Content-Type': 'application/json'} if body else {})})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read()
 
@@ -141,6 +144,59 @@ def estimate(pr, mt, corn_producer):
     return out
 
 
+# Brazil's imports (Comex Stat, the customs' open data), mean CIF price of the last three months: NCM code, only from China (where the feed grades come from; the
+# others ship pharmaceutical grades too), kg of the imported product per kg of the ingredient, and what goes on top of the CIF price for duty, port, freight and
+# margin: 1.2 for minerals (zinc and magnesium sulfates offered in Brazil in December 2026: 1.1 to 1.2 × CIF), 1.4 for the fine chemicals (lysine: 1.4 to 1.5).
+COMEX = {
+    'niacina': ('29362951', True, 0.5 / 0.995, 1.4),
+    'pantotenato': ('29362410', True, 0.3527 / 0.90, 1.4),  # by pantothenic acid: 35.27%, against 90% in the calcium salt at 98%
+    'b6': ('29362520', True, 1, 1.4), 'b1': ('29362210', True, 1, 1.4),
+    'b2': ('29362310', True, 0.96 / 0.80, 1.4),  # most of it is the feed grade, 80%
+    'folico': ('29362911', True, 0.20 / 0.98, 1.4), 'vitC': ('29362720', True, 1, 1.4), 'bht': ('29071910', True, 1, 1.4),
+    'borico': ('28100010', False, 1, 1.2), 'sulfK': ('31043010', False, 1, 1.2), 'enxofre': ('25030010', False, 1, 1.2),
+    'sulfZn34': ('28332970', True, 0.34 / 0.35, 1.2),
+    'iodato': ('28276012', False, 0.593 / 0.764, 1.2),  # from potassium iodide, by iodine: hardly any iodate is imported
+}
+# Quotations in China, yuan per kg, the middle of the range, for what customs data cannot tell apart (several strengths under one code). Typed by hand, to be renewed
+# every month or two; the exchange rate follows by itself. 1.5: freight, duty, port and margin (CIF is about the price inside China: 0.9 to 1.2 ×).
+# chinafeed.com.cn's weekly report of December 23 (deals): A 500 50-53, D3 500 64-75, E 50% 39-42, biotin 2% 26-28, choline 50% 4.7-5.2, copper sulfate 28-29, manganese
+# sulfate 4.15; of October 21: iron sulfate 3.3-3.5. boyar.cn: B12 1% 90-95 (December 23), MSB 96% 68 (December 8). Mysteel, December 21: cobalt sulfate, 20.5% Co, 70-72.
+# kekuang.cn, December 15: cobalt carbonate, 46% Co, 205.
+CHINA = {  # key: yuan per kg, kg of it per kg of the ingredient, date
+    'vitA650': (51.5, 650 / 500, '2026-12-23'), 'vitD1000': (69.5, 2, '2026-12-23'), 'vitE50': (40.5, 1, '2026-12-23'), 'biotina': (27, 1, '2026-12-23'), 'b12': (92.5, 10, '2026-12-23'),
+    'k3': (68, 0.165 / 0.50, '2026-12-08'), 'colina50': (4.95, 1, '2026-12-23'), 'sulfCu': (28.5, 1, '2026-12-23'), 'sulfMn': (4.15, 1, '2026-12-23'), 'sulfFe': (3.4, 1, '2026-10-21'),
+    'sulfCo': (71, 21 / 20.5, '2026-12-21'), 'carbCo': (205, 55 / 46, '2026-12-15'),
+}
+CHINA_FACTOR = 1.5
+
+
+def imported(today):
+    """International references for the three supplements' pages. Estimates: the price abroad in R$, plus COMEX's or CHINA's factor."""
+    fx = json.loads(get('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL,CNY'))  # the European Central Bank's reference rates
+    dollar, yuan = fx['rates']['BRL'], fx['rates']['BRL'] / fx['rates']['CNY']
+    if not (3 < dollar < 10 and 0.4 < yuan < 1.6):
+        raise ValueError(f'exchange rates: {fx}')
+    month = lambda n: (lambda m: f'{m // 12}-{m % 12 + 1:02d}')(today.year * 12 + today.month - 1 - n)
+    body = {'flow': 'import', 'monthDetail': True, 'period': {'from': month(5), 'to': month(0)}, 'details': ['ncm', 'country'], 'metrics': ['metricCIF', 'metricKG'],
+            'filters': [{'filter': 'ncm', 'values': [x[0] for x in COMEX.values()]}]}
+    rows = json.loads(get('https://api-comexstat.mdic.gov.br/general?language=pt', body))['data']['list']
+    last = sorted({(int(x['year']), int(x['monthNumber'])) for x in rows})[-3:]  # the months already published
+    if len(last) < 3:
+        raise ValueError(f'Comex Stat: only {last}')
+    year, m = last[-1]
+    date = (dt.date(year + m // 12, m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+    out = {}
+    for key, (ncm, china, per, factor) in COMEX.items():
+        some = [x for x in rows if x['coNcm'] == ncm and (int(x['year']), int(x['monthNumber'])) in last and (x['country'] == 'China' or not china)]
+        kg, cif = (sum(float(x[f]) for x in some) for f in ('metricKG', 'metricCIF'))
+        if kg < 5000:
+            raise ValueError(f'Comex Stat: {key}, {kg} kg in three months')
+        out[key] = dict(kg=cif / kg * per * factor * dollar, value=cif / kg, cur='US$', unit='kg', level='importacao', date=date)
+    for key, (price, per, when) in CHINA.items():
+        out[key] = dict(kg=price * per * CHINA_FACTOR * yuan, value=price, cur='¥', unit='kg', level='china', date=when)
+    return {'dollar': round(dollar, 2), 'fx': fx['date']}, out
+
+
 def check(key, new, old, today):
     lo, hi = LIMITS[key]
     if not lo <= new['kg'] <= hi:
@@ -157,7 +213,8 @@ def check(key, new, old, today):
 
 def main():
     today = dt.date.today()
-    before = json.loads(OUT.read_text('utf-8'))['states'] if OUT.exists() else {}
+    file = json.loads(OUT.read_text('utf-8')) if OUT.exists() else {}
+    before, abroad = file.get('states', {}), file.get('imported', {})
     real = lambda uf: {k: p for k, p in before.get(uf, {}).get('prices', {}).items() if p['level'] != 'estimativa'}
     states, problems = {}, []
     for uf, (read, source, url) in STATES.items():
@@ -181,10 +238,22 @@ def main():
     except Exception as e:
         problems.append(f'estimates: {type(e).__name__}: {e}; kept the previous ones')
         states = {**{uf: s for uf, s in before.items() if s.get('estimate')}, **states}
+    try:
+        rates, news = imported(today)
+        prices = dict(abroad.get('prices', {}))
+        for key, new in news.items():
+            if key in LIMITS and (why := check(key, new, prices.get(key), today)):
+                problems.append(f'imported {key}: {why}; kept the previous one')
+                continue
+            prices[key] = {**new, 'kg': round(new['kg'], 2 if new['kg'] < 10 else 1 if new['kg'] < 100 else 0), 'value': round(new['value'], 2)}
+        abroad = {'source': 'Comex Stat/MDIC, chinafeed.com.cn, boyar.cn, Mysteel, kekuang.cn', 'url': 'https://comexstat.mdic.gov.br/', **rates, 'prices': prices}
+    except Exception as e:
+        problems.append(f'imported: {type(e).__name__}: {e}; kept the previous prices')
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps({'checked': today.isoformat(), 'states': states}, ensure_ascii=False, indent=1) + '\n', 'utf-8')
+    OUT.write_text(json.dumps({'checked': today.isoformat(), 'states': states, 'imported': abroad}, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     for uf, s in states.items():
         print(uf, '(estimate)' if s.get('estimate') else '', ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in s['prices'].items()))
+    print('imported', ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in abroad.get('prices', {}).items()))
     for p in problems:
         print(f'::error::{p}')
     return 1 if problems else 0

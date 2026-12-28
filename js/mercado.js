@@ -1,9 +1,11 @@
 // The "Preços de mercado" window: market prices by state, quoted or estimated (dados/mercado.json, written every week by tools/mercado.py), over the
-// user's own list. Nothing here changes a price by itself: the user sees the old and the new one and confirms.
-import { PRICE_KEYS } from './precos.js?v=20261228d';
+// user's own list. The supplements have one international reference instead of the states (`imported` in the same file).
+// Nothing here changes a price by itself: the user sees the old and the new one and confirms.
+import { PRICE_KEYS } from './precos.js?v=20261228e';
 
 const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja']; // the ingredients some state quotes
-export const OLD_DAYS = 30; // an older quotation is shown with a warning
+export const oldDays = (q) => (q.level === 'importacao' ? 100 : q.level === 'china' ? 60 : 30); // an older quotation is shown with a warning; customs data come a month later
+export const ABROAD = ['mineral', 'vitaminico', 'minvit']; // priced by the international reference
 // The price an animal's page sells at, if some state quotes it: live broiler, milk.
 export const SELLS = { lucro: 'frangoVivo', leitelucro: 'leite' };
 export const STATES = {
@@ -11,7 +13,7 @@ export const STATES = {
   MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte',
   RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins',
 };
-export const hasMarket = (sp) => Object.values(PRICE_KEYS[sp] ?? {}).some((k) => KEYS.includes(k));
+export const hasMarket = (sp) => ABROAD.includes(sp) || Object.values(PRICE_KEYS[sp] ?? {}).some((k) => KEYS.includes(k));
 
 let data;
 export async function loadMarket() { // no version in the address: always the latest one (sw.js leaves it alone)
@@ -25,7 +27,7 @@ export async function loadMarket() { // no version in the address: always the la
 export function compare(sp, list, state, freight = 0, from = (i) => i) {
   const quoted = [], rest = [];
   list.forEach((x, i) => {
-    const k = PRICE_KEYS[sp]?.[from(x.index)], q = KEYS.includes(k) ? state.prices[k] : null;
+    const k = PRICE_KEYS[sp]?.[from(x.index)], q = KEYS.includes(k) || ABROAD.includes(sp) ? state.prices[k] : null;
     if (q) quoted.push({ i, now: x.cost, next: +(q.kg + freight / 1000).toFixed(2), q }); else rest.push(i);
   });
   return { quoted, rest, sell: state.prices[SELLS[sp]] ?? null };
