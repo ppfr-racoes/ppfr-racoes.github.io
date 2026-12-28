@@ -1,0 +1,25 @@
+// The market prices window: the published file, and what it would change in each animal's list.
+import fs from 'node:fs'; import assert from 'node:assert/strict';
+import { compare, hasMarket, SELLS } from '../js/mercado.js';
+import { PRICE_KEYS } from '../js/precos.js';
+import { T } from '../js/i18n.js';
+import { SPECIES } from '../js/species.js';
+const { states, checked } = JSON.parse(fs.readFileSync(new URL('../dados/mercado.json', import.meta.url)));
+assert.match(checked, /^\d{4}-\d\d-\d\d$/); assert.ok(Object.keys(states).length);
+for (const [uf, s] of Object.entries(states)) {
+  assert.ok(s.prices.milho && s.prices.fareloSoja && s.source && s.url.startsWith('https://'), uf);
+  for (const [k, p] of Object.entries(s.prices)) {
+    const kg = { '60 kg': 60, t: 1000, kg: 1, litro: 1.03 }[p.unit];
+    assert.ok(Math.abs(p.value / kg - p.kg) <= 0.0051, `${uf} ${k}`); assert.match(p.date, /^\d{4}-\d\d-\d\d$/);
+    for (const L of Object.values(T)) assert.ok(L.mkStates[uf] && L.mkUnits[p.unit] && L.mkLevels[p.level], `${uf} ${k}: text`);
+  }
+}
+const q = (kg) => ({ kg, value: kg, unit: 'kg', level: 'atacado', date: '2026-12-17' }), st = { prices: { milho: q(1.06), fareloSoja: q(2.25), frangoVivo: q(4.97) } };
+const list = [{ index: 56, cost: 1.1 }, { index: 999, cost: 2.1 }, { index: 146, cost: 0.45 }, { index: 81, cost: null }];
+const c = compare('lucro', list, st, 50, (i) => (i === 999 ? 81 : i)); // 999: the user's Z-score of soybean meal
+assert.deepEqual(c.quoted.map((r) => [r.i, r.now, r.next]), [[0, 1.1, 1.11], [1, 2.1, 2.3], [3, null, 2.3]]);
+assert.deepEqual(c.rest, [2]); assert.equal(c.sell.kg, 4.97);
+assert.equal(compare('suinos', [], st).sell, null);
+assert.deepEqual(Object.keys(SPECIES).filter((id) => !hasMarket(id)), ['mineral', 'vitaminico', 'minvit']);
+for (const id of Object.keys(SELLS)) assert.ok(PRICE_KEYS[id]);
+console.log('market ok', Object.entries(states).map(([uf, s]) => `${uf} ${Object.keys(s.prices).length}`).join(', '));

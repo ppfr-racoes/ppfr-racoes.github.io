@@ -40,7 +40,7 @@ const mineral = {
 };
 // Broilers: the two Z-score feeds cost what corn and soybean meal do.
 const frango = { 56: 'milho', 299: 'milho', 81: 'fareloSoja', 301: 'fareloSoja', 67: 'oleoSoja', 91: 'sorgo', 129: 'bicalcico', 277: 'metionina', 275: 'lisina', 278: 'treonina', 146: 'calcario', 156: 'sal', 157: 'bicarbNa', 298: 'bht' };
-const MAPS = {
+export const PRICE_KEYS = {
   frango, lucro: frango,
   suinos: { 14: 'quirera', 56: 'milho', 62: 'gluten', 67: 'oleoSoja', 81: 'fareloSoja', 92: 'fareloTrigo', 146: 'calcario', 156: 'sal', 278: 'metionina', 268: 'triptofano', 257: 'lisina', 48: 'levedura', 279: 'treonina', 129: 'bicalcico', 255: 'colina70', 262: 'bicarbNa' },
   poedeiras: { 56: 'milho', 62: 'gluten', 67: 'oleoSoja', 81: 'fareloSoja', 129: 'bicalcico', 156: 'sal', 25: 'carneOssos', 256: 'lisina', 91: 'sorgo', 266: 'metionina', 280: 'valina', 278: 'treonina', 146: 'calcario', 71: 'peixe', 267: 'triptofano', 254: 'colina70', 157: 'bicarbNa' },
@@ -57,6 +57,6 @@ const MAPS = {
   vitaminico: { 3: 'vitA650', 8: 'vitD1000', 12: 'vitE50', 14: 'k3', 19: 'b12', 27: 'biotina', 34: 'pantotenato', 39: 'colina50', 42: 'folico', 44: 'b6', 49: 'b2', 51: 'b1', 54: 'vitC', 58: 'bht', 47: 'niacina' },
   minvit: { ...mineral, 121: 'k3', 126: 'b12', 134: 'biotina', 141: 'pantotenato', 146: 'colina50', 149: 'folico', 151: 'b6', 155: 'b2', 157: 'b1', 160: 'vitC' },
 };
-export const EXAMPLE_PRICES = Object.fromEntries(Object.entries(MAPS).map(([id, m]) => [id, Object.fromEntries(Object.entries(m).map(([i, k]) => [i, P[k]]))]));
+export const EXAMPLE_PRICES = Object.fromEntries(Object.entries(PRICE_KEYS).map(([id, m]) => [id, Object.fromEntries(Object.entries(m).map(([i, k]) => [i, P[k]]))]));
 // Milk paid to the producer, R$/kg: Cepea, Brazil, 2.6227 per litre (October, the latest one) at 1.03 kg per litre.
 export const MILK_PRICE = 2.55;

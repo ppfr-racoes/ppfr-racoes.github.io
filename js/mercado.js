@@ -1,0 +1,28 @@
+// The "Preços de mercado" window: market prices by state (dados/mercado.json, written every week by tools/mercado.py) over the
+// user's own list. Nothing here changes a price by itself: the user sees the old and the new one and confirms.
+import { PRICE_KEYS } from './precos.js?v=20261227g';
+
+const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja']; // the ingredients some state quotes
+export const OLD_DAYS = 30; // an older quotation is shown with a warning
+// The price an animal's page sells at, if some state quotes it: live broiler, milk.
+export const SELLS = { lucro: 'frangoVivo', leitelucro: 'leite' };
+export const hasMarket = (sp) => Object.values(PRICE_KEYS[sp] ?? {}).some((k) => KEYS.includes(k));
+
+let data;
+export async function loadMarket() { // no version in the address: always the latest one (sw.js leaves it alone)
+  if (data) return data;
+  const r = await fetch('dados/mercado.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`dados/mercado.json: ${r.status}`);
+  return (data = await r.json());
+}
+// sp: the animal; list: its ingredients; from(index): the ingredient a Z-score one was made from, or itself; freight: R$ per tonne.
+// quoted: [{ i, now, next, q }] in the list's order; rest: the places in the list without a quotation in this state.
+export function compare(sp, list, state, freight = 0, from = (i) => i) {
+  const quoted = [], rest = [];
+  list.forEach((x, i) => {
+    const k = PRICE_KEYS[sp]?.[from(x.index)], q = KEYS.includes(k) ? state.prices[k] : null;
+    if (q) quoted.push({ i, now: x.cost, next: +(q.kg + freight / 1000).toFixed(2), q }); else rest.push(i);
+  });
+  return { quoted, rest, sell: state.prices[SELLS[sp]] ?? null };
+}
+export const days = (date, today = new Date()) => Math.floor((today - new Date(date + 'T12:00:00')) / 864e5);

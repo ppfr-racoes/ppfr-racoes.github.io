@@ -1,12 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261227f';
-import { applyToBook } from './sheet.js?v=20261227f';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261227f';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261227f';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261227f';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261227f';
-import * as MINE from './mine.js?v=20261227f';
-import { withProfit } from '../engine/lucro.js?v=20261227f';
-import { normsinv } from '../engine/xl.js?v=20261227f';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261227g';
+import { applyToBook } from './sheet.js?v=20261227g';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261227g';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261227g';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261227g';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261227g';
+import * as MINE from './mine.js?v=20261227g';
+import { loadMarket, hasMarket, compare, days, OLD_DAYS } from './mercado.js?v=20261227g';
+import { withProfit } from '../engine/lucro.js?v=20261227g';
+import { normsinv } from '../engine/xl.js?v=20261227g';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -350,6 +351,66 @@ function pick(index) {
   const rows = document.querySelectorAll('#ing-body tr'); rows[rows.length - 1]?.querySelector('input')?.focus();
 }
 
+// ---------- market prices by state (js/mercado.js) ----------
+const MARKET = 'ppfr-mercado'; // the state and the freight last used, for every animal
+let market = null, before = null; // the quotations; the prices replaced, for "undo"
+function marketPick() {
+  let p = {}; try { p = JSON.parse(localStorage.getItem(MARKET)) ?? {}; } catch {}
+  return { uf: market.states[p.uf] ? p.uf : Object.keys(market.states)[0], freight: okNum(p.freight, 0, 5000) ? p.freight : 0 };
+}
+async function openMarket() {
+  const L = t();
+  try { market = await loadMarket(); if (!Object.keys(market.states).length) throw new Error('no state'); } catch (e) { console.error(e); toast(L.mkFail); return; }
+  const p = marketPick();
+  ed().innerHTML = `<form class="ed" data-kind="market" novalidate>
+    <header class="ed-head"><h2 id="ed-title">${esc(L.mkTitle)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <div class="ed-body">
+      <div class="grid mk-in"><div class="field"><label class="label" for="mk-uf">${esc(L.mkState)}</label><select id="mk-uf">${Object.keys(market.states).map((k) => `<option value="${k}"${k === p.uf ? ' selected' : ''}>${esc(L.mkStates[k] ?? k)}</option>`).join('')}</select></div>
+        ${numField('mk-freight', L.mkFreight, p.freight, [0, 5000], L.mkPerTon)}</div>
+      <p class="note">${esc(L.mkOther)}</p>
+      <div id="mk-list" aria-live="polite"></div>
+    </div>
+    <footer class="ed-foot"><span class="grow"></span><button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary" id="mk-go">${esc(L.mkApply)}</button></footer></form>`;
+  marketList();
+  ed().showModal(); $('#mk-uf').focus();
+}
+function marketRows() { // what would change: the ingredients' prices and, on the profit pages, the price of what is sold
+  const s = market.states[$('#mk-uf').value], freight = parseNum($('#mk-freight').value) ?? 0;
+  const c = compare(SP.id, state.ingredients, s, freight >= 0 ? freight : 0, (i) => mineIng(i)?.z?.from ?? i);
+  const live = c.sell && !(SP.id === 'lucro' && state.profit.weight !== 1); // carcass and cuts have no quotation
+  return { ...c, s, sell: live ? c.sell : null };
+}
+function marketList() {
+  const L = t(), { quoted, rest, sell, s } = marketRows(), date = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc());
+  const row = (name, now, next, q) => `<tr${now === next ? ' class="same"' : ''}><th scope="row">${esc(name)}<small>${esc(`R$ ${fmt(q.value, 2)}/${L.mkUnits[q.unit] ?? q.unit} · ${L.mkLevels[q.level]} · ${date(q.date)}`)}${days(q.date) > OLD_DAYS ? ` <span class="chip">${esc(L.mkOld)}</span>` : ''}</small></th>
+    <td class="n fig">${now == null || Number.isNaN(now) ? '–' : esc(+now.toFixed(2) === now ? fmt(now, 2) : plain(now))}</td><td class="n fig"><strong>${esc(fmt(next, 2))}</strong></td></tr>`;
+  $('#mk-list').innerHTML = `${quoted.length || sell ? `<table class="data mk"><thead><tr><th scope="col">${esc(L.mkPerKg)}</th><th scope="col" class="n">${esc(L.mkNow)}</th><th scope="col" class="n">${esc(L.mkNew)}</th></tr></thead><tbody>
+      ${quoted.map((r) => row(ingName(state.ingredients[r.i].index), r.now, r.next, r.q)).join('')}
+      ${sell ? row(SP.id === 'lucro' ? L.birdPrice : L.milkPrice, state.profit.price, sell.kg, sell) : ''}</tbody></table>` : `<p class="note">${esc(L.mkNone)}</p>`}
+    ${rest.length ? `<p class="note"><strong>${esc(L.mkRest)}</strong> ${esc(rest.map((i) => ingName(state.ingredients[i].index)).join('; '))}.</p>` : ''}
+    <p class="note">${esc(L.mkSource)} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>. ${esc(L.mkNote)}</p>`;
+  $('#mk-go').disabled = !(quoted.length || sell);
+}
+function applyMarket() {
+  if (rangeError($('#mk-freight'), 0, 5000)) { $('#mk-freight').focus(); return; }
+  const uf = $('#mk-uf').value, { quoted, sell } = marketRows();
+  try { localStorage.setItem(MARKET, JSON.stringify({ uf, freight: parseNum($('#mk-freight').value) })); } catch {}
+  before = { uf, costs: quoted.map((r) => [state.ingredients[r.i].index, r.now, r.next]), price: sell ? [state.profit.price, sell.kg] : null };
+  for (const r of quoted) state.ingredients[r.i].cost = r.next;
+  if (sell) { state.profit.price = sell.kg; renderAnimal(); }
+  ed().close(); renderIngredients(); touch(); renderMarket(); toast(t().mkDone);
+}
+function undoMarket() { // only the prices still as they came: what the user has typed since stays
+  for (const [index, old, came] of before.costs) { const x = state.ingredients.find((y) => y.index === index); if (x && x.cost === came) x.cost = old; }
+  if (before.price && state.profit.price === before.price[1]) { state.profit.price = before.price[0]; renderAnimal(); }
+  before = null; renderIngredients(); touch(); renderMarket(); $('#market').focus();
+}
+function renderMarket() {
+  const L = t();
+  $('#market').hidden = !hasMarket(SP.id);
+  $('#market-note').innerHTML = before ? `${esc(fill(L.mkUsed, { x: L.mkStates[before.uf] ?? before.uf }))} <button type="button" class="link" id="market-undo">${esc(L.mkUndo)}</button>` : '';
+}
+
 // ---------- what the user adds: new ingredients and nutrients (js/mine.js) ----------
 const hasMilk = () => state?.ingredients.some((x) => x.index === SP.milk);
 const maxIngs = () => (SP.maxIngs ?? 30) - (SP.milk && state && !hasMilk() ? 1 : 0); // beef: the 25th place is the calf's milk
@@ -531,6 +592,7 @@ function saveZ(form) {
 // Reads a number field: undefined when empty, NaN (and marked) when not a number.
 function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-invalid', Number.isNaN(v)); return v === null ? undefined : v; }
 function saveEditor(form) {
+  if (form.dataset.kind === 'market') { applyMarket(); return; }
   if (form.dataset.kind === 'z') { saveZ(form); return; }
   const L = t(), name = $('#ed-name').value.trim();
   $('#ed-name').setAttribute('aria-invalid', !name); $('#ed-name-r').dataset.err = name ? '' : L.needName;
@@ -943,7 +1005,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261227f" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261227g" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -958,10 +1020,10 @@ function setBusy(on) {
   b.disabled = !ready || working;
   b.querySelector('span').textContent = !ready ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
-function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
+function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261227f'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261227g'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1040,9 +1102,11 @@ function bind() {
     const di = e.target.closest('[data-del-ing]'); if (di) { if (delIng(+di.dataset.delIng)) { if (ed().open) ed().close(); commitMine(); } return; }
     const dn = e.target.closest('[data-del-nut]'); if (dn) { if (delNut(+dn.dataset.delNut)) { if (ed().open) ed().close(); commitMine(); } return; }
     if (e.target.closest('#editor [data-close]')) { ed().close(); return; }
+    if (e.target.closest('#market')) { openMarket(); return; }
+    if (e.target.closest('#market-undo')) { undoMarket(); return; }
     if (e.target.closest('#mine-export')) { exportMine(); return; }
     if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
-    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); renderIngredients(); touch(); return; }
+    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
@@ -1061,6 +1125,7 @@ function bind() {
     }
     if (el.id === 'pr-strain') { state.profit.strain = el.value; $('#pr-strain-h').textContent = strainHint(el.value); touch(); return; }
     if (el.dataset.calc && (el.type === 'radio' || el.tagName === 'SELECT')) { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
+    if (el.id === 'mk-uf') { marketList(); return; }
     if (el.id === 'ed-from') { needFrom(); zTable(); return; }
     if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
     if (el.id === 'mine-file') { if (el.files[0]) importMine(el.files[0]); el.value = ''; return; }
@@ -1096,6 +1161,7 @@ function bind() {
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
     if (el.dataset.zprob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { mineIng(+el.dataset.zprob).z.p = v; saveMine(); renderIngredients(); touch(); } return; }
+    if (el.id === 'mk-freight') { if (!rangeError(el, 0, 5000)) marketList(); return; }
     if (el.id === 'ed-p') { rangeError(el, 1, 99); zUpdate(); return; }
     if (el.dataset.sd) { readNum(el); $('#ed-sd-r').dataset.err = ''; zUpdate(); return; }
     if (el.id === 'batch') { if (v > 0) { state.batch = v; save(); const p = $('#panel-mix'); if (p && last) { const keep = el.selectionStart; p.innerHTML = mixTable(last); const b = $('#batch'); b.focus(); b.setSelectionRange(keep, keep); } } return; }
@@ -1140,6 +1206,7 @@ function openSaved(id) {
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); renderMine(); }
   st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
   Object.assign(state, SP.upgrade?.(st) ?? st, { species: SP.id });
+  before = null; renderMarket();
   save(); renderAnimal(); renderIngredients(); touch();
   if (ready) $('#setup').requestSubmit();
 }
@@ -1155,7 +1222,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261227f', 'vendor/highs.mjs?v=20261227f', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261227g', 'vendor/highs.mjs?v=20261227g', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1180,7 +1247,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261227f')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261227g')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -1200,6 +1267,7 @@ async function start() {
     if (st === null) return;
     toast(st ? t().fromLink : t().linkBad);
     if (!st) return;
+    before = null; renderMarket();
     Object.assign(state, st); save(); renderAnimal(); renderIngredients(); touch();
     if (ready) $('#setup').requestSubmit();
   });
