@@ -2,8 +2,9 @@
 import fs from 'node:fs'; import assert from 'node:assert/strict';
 import { compare, hasMarket, ABROAD, REGIONS, SELLS, STATES } from '../js/mercado.js';
 import { PRICE_KEYS } from '../js/precos.js';
-import { T } from '../js/i18n.js';
+import { T, load } from '../js/i18n.js';
 import { SPECIES } from '../js/species.js';
+await Promise.all(['pt', 'en', 'es'].map(load));
 const { states, checked, imported, world } = JSON.parse(fs.readFileSync(new URL('../dados/mercado.json', import.meta.url)));
 assert.match(checked, /^\d{4}-\d\d-\d\d$/); assert.deepEqual(Object.keys(states).sort(), Object.keys(STATES).sort());
 assert.ok(['PR', 'MT', 'RS'].every((uf) => !states[uf].estimate && ['milho', 'fareloSoja'].every((k) => states[uf].prices[k].level !== 'estimativa')));

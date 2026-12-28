@@ -4,8 +4,10 @@
 //   node tools/paginas.mjs          (--check: prints each table beside the app's own name for it)
 import fs from 'node:fs';
 import { SPECIES } from '../js/species.js';
-import { tr } from '../js/i18n.js';
+import { tr, load } from '../js/i18n.js';
+import { write } from './planilhas.mjs';
 const root = new URL('..', import.meta.url), read = (f) => fs.readFileSync(new URL(f, root), 'utf8'), CHECK = process.argv.includes('--check');
+await Promise.all(['pt', 'en', 'es'].map(load)); if (!CHECK) write();
 const V = /const V = '(\w+)'/.exec(read('sw.js'))[1], SITE = 'https://ppfr-racoes.github.io/', TODAY = new Date().toLocaleDateString('sv');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

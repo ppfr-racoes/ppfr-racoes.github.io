@@ -1,7 +1,7 @@
 // The 65 requirement buttons of the workbook's Nutrientes sheet (Macro1..Macro65 copy column G..BS into column C), and before them
 // the tables of Rostagno et al., 2024 (columns EA..HJ, written by tools/rostagno-2024.mjs, not in the workbook).
 // Weights, ages and litter data are read from the column headers (Nutrientes rows 2..4); only the grouping is written here.
-import { colNum, colStr } from '../engine/xl.js?v=20261228i';
+import { colNum, colStr } from '../engine/xl.js?v=20261228j';
 
 const span = (a, b) => Array.from({ length: colNum(b) - colNum(a) + 1 }, (_, i) => colStr(colNum(a) + i));
 const GROW = ['ini', 'cre1', 'cre2', 'ter1', 'ter2'];
@@ -92,11 +92,12 @@ export function swappedP(col) { return ['leitoes24', 'mc_rm24', 'f_ms24', 'f_rm2
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const nums = (s) => (clean(s).match(/-?\d+(?:[.,]\d+)?/g) || []);
 
+const formats = {}; // building a number format is slow: one for each language
 // One-line label of a set in the chosen language, from the header text in the workbook.
 export function setLabel(col, get, t, locale) {
   const g = groupOf(col), i = g.cols.indexOf(col);
   const title = clean(get(col + 2)), w = clean(get(col + 3)), age = clean(get(col + 4));
-  const num = (x) => Number(String(x).replace(',', '.')).toLocaleString(locale);
+  const num = (x) => (formats[locale] ??= new Intl.NumberFormat(locale)).format(Number(String(x).replace(',', '.')));
   const kg = (s) => { const n = nums(s); return n.length >= 2 ? `${num(n[0])}–${num(n[1])} kg` : n.length ? `${num(n[0])} kg` : ''; };
   const days = (s) => { const n = nums(s); return n.length >= 2 ? `${n[0]}–${n[1]} ${t.days}` : ''; };
   if (g.id === 'calc') return t.calcNames[col];

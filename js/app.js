@@ -1,13 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228i';
-import { applyToBook } from './sheet.js?v=20261228i';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261228i';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261228i';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228i';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228i';
-import * as MINE from './mine.js?v=20261228i';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228i';
-import { withProfit } from '../engine/lucro.js?v=20261228i';
-import { normsinv } from '../engine/xl.js?v=20261228i';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228j';
+import { applyToBook } from './sheet.js?v=20261228j';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228j';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228j';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228j';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228j';
+import * as MINE from './mine.js?v=20261228j';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228j';
+import { withProfit } from '../engine/lucro.js?v=20261228j';
+import { normsinv } from '../engine/xl.js?v=20261228j';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -107,6 +107,13 @@ function loadLang() { // one language for the whole site; older visits kept it i
   let l = null;
   try { l = localStorage.getItem(LANG) || JSON.parse(localStorage.getItem(SPECIES.suinos.store))?.lang; } catch {}
   return LANGS[l] ? l : 'pt'; // not the browser's language: search engines ask in English and would index the site in English
+}
+let wanted; // the last language asked for: its text may still be on the way
+async function setLang(l) {
+  wanted = l;
+  try { await loadText(l); } catch (e) { console.error(e); return; }
+  if (wanted !== l) return;
+  lang = l; try { localStorage.setItem(LANG, lang); } catch {} renderAll();
 }
 const save = () => { try { localStorage.setItem(SP.store, JSON.stringify(state)); } catch {} };
 function touch() { edits++; save(); if (!stale) { stale = true; markStale(); } }
@@ -1050,7 +1057,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228i" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228j" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1068,7 +1075,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228i'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261228j'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1120,7 +1127,7 @@ function bindGuide() {
 function bind() {
   document.addEventListener('click', (e) => {
     const lg = e.target.closest('[data-lang]');
-    if (lg) { lang = lg.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} renderAll(); return; }
+    if (lg) { setLang(lg.dataset.lang); return; }
     const rm = e.target.closest('[data-remove]');
     if (rm) { state.ingredients.splice(+rm.dataset.remove, 1); renderIngredients(); touch(); $('#add').focus(); return; }
     const opt = e.target.closest('#add-list [data-index]');
@@ -1264,19 +1271,19 @@ function openSaved(id) {
 // On the choice screen: the solver (the largest file) downloads while the user chooses. Not on a data-saving connection.
 function prefetchSolver() {
   if (navigator.connection?.saveData) return;
-  const go = () => setTimeout(() => { fetch('vendor/highs.wasm?v=1', { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {}); }, 300);
+  const go = () => setTimeout(() => { fetch('vendor/highs-lite.wasm?v=1', { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {}); }, 300);
   if (document.readyState === 'complete') go(); else addEventListener('load', go);
 }
 // Keeps the site's files on the device (sw.js), so the next visits do not download them again.
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261228i', 'vendor/highs.mjs?v=20261228i', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228j`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228j', 'vendor/highs.mjs?v=20261228j', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
 async function start() {
-  lang = loadLang();
+  lang = loadLang(); await loadText(lang);
   const link = readHash(), id = hashSpecies(link) ?? new URLSearchParams(location.search).get('a');
   if (!SPECIES[id]) { // no animal chosen yet: the choice screen
     if (link === false) history.replaceState(null, '', location.pathname);
@@ -1286,7 +1293,7 @@ async function start() {
     prefetchSolver();
     document.addEventListener('click', (e) => {
       const lg = e.target.closest('[data-lang]');
-      if (lg) { lang = lg.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} renderAll(); }
+      if (lg) setLang(lg.dataset.lang);
     });
     return;
   }
@@ -1296,8 +1303,8 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228i')).json();
-  const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
+  const getJSON = async (u) => (await fetch(u + '?v=20261228j')).json();
+  const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
   COMP = MINE.compCols(json, SP);

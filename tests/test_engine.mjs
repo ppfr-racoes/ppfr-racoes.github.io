@@ -31,6 +31,9 @@ import { Frango } from '../engine/frango.js';
 import { Poedeiras } from '../engine/poedeiras.js';
 import { SPECIES, Z_FEEDS } from '../js/species.js';
 import * as MINE from '../js/mine.js';
+import { load as loadText } from '../js/i18n.js';
+
+await Promise.all(['pt', 'en', 'es'].map(loadText));
 
 const read = (p) => readFileSync(new URL(p, import.meta.url));
 const fresh = () => JSON.parse(read('../engine/book.json'));
