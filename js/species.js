@@ -2,30 +2,31 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261227c';
-import { Frango } from '../engine/frango.js?v=20261227c';
-import { Lucro } from '../engine/lucro.js?v=20261227c';
-import { STRAINS } from '../engine/cortes.js?v=20261227c';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261227c';
-import { Leite, nextCol } from '../engine/leite.js?v=20261227c';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227c';
-import { feedName, BANNED } from './names-leite.js?v=20261227c';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227c';
-import * as BEEF from './names-corte.js?v=20261227c';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227c';
-import * as PET from './names-pet.js?v=20261227c';
-import { Equinos, split } from '../engine/equinos.js?v=20261227c';
-import * as HORSE from './names-equinos.js?v=20261227c';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227c';
-import * as FISH from './names-peixes.js?v=20261227c';
-import * as RABBIT from './names-coelhos.js?v=20261227c';
-import * as BIRD from './names-aves.js?v=20261227c';
-import * as SUPP from './names-suplementos.js?v=20261227c';
-import { colNum, colStr } from '../engine/xl.js?v=20261227c';
-import * as SW from './sets.js?v=20261227c';
-import * as SHEET_SW from './sheet.js?v=20261227c';
-import * as SHEET_FR from './sheet-frango.js?v=20261227c';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261227c';
+import { PPFR } from '../engine/ppfr.js?v=20261227d';
+import { Frango } from '../engine/frango.js?v=20261227d';
+import { Lucro } from '../engine/lucro.js?v=20261227d';
+import { STRAINS } from '../engine/cortes.js?v=20261227d';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261227d';
+import { Leite, nextCol } from '../engine/leite.js?v=20261227d';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227d';
+import { feedName, BANNED } from './names-leite.js?v=20261227d';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227d';
+import * as BEEF from './names-corte.js?v=20261227d';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227d';
+import * as PET from './names-pet.js?v=20261227d';
+import { Equinos, split } from '../engine/equinos.js?v=20261227d';
+import * as HORSE from './names-equinos.js?v=20261227d';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227d';
+import * as FISH from './names-peixes.js?v=20261227d';
+import * as RABBIT from './names-coelhos.js?v=20261227d';
+import * as BIRD from './names-aves.js?v=20261227d';
+import * as SUPP from './names-suplementos.js?v=20261227d';
+import { colNum, colStr } from '../engine/xl.js?v=20261227d';
+import * as SW from './sets.js?v=20261227d';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261227d';
+import * as SHEET_SW from './sheet.js?v=20261227d';
+import * as SHEET_FR from './sheet-frango.js?v=20261227d';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261227d';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
@@ -113,15 +114,7 @@ const FR_CALCS = {
 };
 const frGroupOf = (col) => FR_GROUPS.find((g) => g.cols.includes(col));
 const nums = (s) => trim(s).match(/\d+(?:[.,]\d+)*/g) || [];
-// The example's prices, R$/kg, wholesale in Brazil, December 2026, in place of the workbook's older ones (the workbook is untouched).
-// Corn: ESALQ/B3 indicator, 65.92 per 60 kg (Dec 23). Soybean meal: Rio Verde 2,060, Rondonópolis 2,000 and RS 2,240 per t (Dec).
-// Soybean oil: Cepea, São Paulo, 7,291 per t (November mean). Sorghum: corn's price × the sorghum/corn ratio in Goiás (about 0.82).
-// Dicalcium phosphate: offers of 4,700 to 5,500 per t. DL-methionine: US$ 2.70-2.75 per kg at 5.65. The two Z-score feeds cost
-// what corn and soybean meal do. Lysine and threonine stay at the workbook's 10, still in line with the market; for the rest
-// (salt, limestone, premix, phytase...) no reliable quotation was found and the workbook's price stays.
-const FR_PRICES = { 56: 1.1, 299: 1.1, 81: 2.1, 301: 2.1, 67: 7.3, 91: 0.9, 129: 5, 277: 15.5 };
 const frango = {
-  examplePrices: FR_PRICES,
   id: 'frango', Engine: Frango, book: 'engine/frango.json', sheet: SHEET_FR, hash: 'f', // share links: #f={a:'f',…}
   store: 'ppfr-frango-v1', saved: 'ppfr-frango-saved',
   GROUPS: FR_GROUPS, CALCS: FR_CALCS, DEFAULT_SET: 'L', // the column the saved workbook was formulated with
@@ -452,7 +445,8 @@ const leitelucro = {
     [L.dmIntake, fmt(num(cell('Formular', 'J8')), 2), L.kgDay], [L.fedIntake, fmt(num(cell('Formular', 'E48')), 2), L.kgDay], [L.costTon, fmt(num(cell('Formular', 'C3')), 2), ''],
   ],
   milkOf: (json, col) => json.sheets.Nutrientes[col + '3'][0], // the table's most milk, written by its button
-  defaults: (get) => ({ ...leite.defaults(get), profit: { price: get('Ingredientes', 'A44') / 100, milk: get('Nutrientes', 'C3') } }),
+  defaults: (get) => ({ ...leite.defaults(get), profit: { price: MILK_PRICE, milk: get('Nutrientes', 'C3') } }),
+  resetPrices(st) { st.profit.price = MILK_PRICE; }, oldPrices: (st) => st.profit.price === 0.7, // 0.7: the workbook's (A44), the example's until 2026-12-27
   configure(p, st) { leite.configure(p, st); p.useMilk(st.profit); },
   encode: (st) => ({ ...leite.encode(st), l: st.profit }),
   decode(d) { const b = leite.decode(d); return b && okMilk(d.l) ? { ...b, profit: { price: d.l.price, milk: d.l.milk } } : false; },
@@ -917,5 +911,5 @@ const withZ = (S) => {
     },
   };
 };
-export const SPECIES = Object.fromEntries(Object.entries({ suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico, minvit }).map(([id, S]) => [id, withZ(S)]));
+export const SPECIES = Object.fromEntries(Object.entries({ suinos, frango, lucro, poedeiras, leite, leitelucro, corte, caes, gatos, equinos, peixes, coelhos, avestruz, exoticas, mineral, vitaminico, minvit }).map(([id, S]) => [id, { ...withZ(S), examplePrices: EXAMPLE_PRICES[id] }]));
 export { okNum, okCalc, okProfit };

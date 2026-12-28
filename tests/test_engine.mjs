@@ -444,7 +444,7 @@ if (part(17)) {
   report('dairy profit: formulas', nb === 0, `${n} formulas, ${nb} mismatches`);
   const ings = [];
   for (let r = 5; r <= 29; r++) { const i = get('Ingredientes', 'B' + r); if (LL.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
-  const base = { species: 'leitelucro', set: 'AH', calc: {}, ingredients: ings, ...LL.defaults(get), batch: 130 };
+  const base = { species: 'leitelucro', set: 'AH', calc: {}, ingredients: ings, ...LL.defaults(get), profit: { price: get('Ingredientes', 'A44') / 100, milk: get('Nutrientes', 'C3') }, batch: 130 };
   const { p, s } = run(lj, highs, base), diff = Math.max(...s.E.map((e, i) => Math.abs(e - (get(F, 'E' + (8 + i)) || 0))));
   let paste = 0; for (let r = 2; r <= 38; r++) for (const c of ['C', 'D']) if (!same(p.book.get('Nutrientes', c + r), get('Nutrientes', c + r))) paste++;
   report('dairy profit: saved Solver case', !paste && !s.check.length && Math.abs(s.profit.value / get(F, 'K1') - 1) < 1e-9 && diff < 1e-6 && Math.abs(s.profit.milk - get(F, 'E33')) < 1e-6,
@@ -1143,5 +1143,24 @@ if (part(23)) { // the NRC's 2007 horse tables, written by tools/nrc-equinos-200
   for (const t of Object.values(T)) { for (const k of KEY.slice(1)) for (const [a, c] of [['light', 'moderate'], ['moderate', 'heavy'], ['heavy', 'veryHeavy'], ['maintenance', 'light'], ['grow18', 'train18'], ['grow24', 'train24']]) if (t[a][k] > t[c][k]) bad.push(`${k}: ${a} ${t[a][k]} above ${c} ${t[c][k]}`); for (const [c, v] of Object.entries(t)) if (KEY.some((k, i) => !(v[k] >= 0) || !(v[k] * 1.3 < v.max[i]))) bad.push(`${c} maximum`); }
   for (const l of ['pt', 'en', 'es']) { const L = tr(l, 'equinos'); if (L.cats07.length !== 18 || S.GROUPS.filter((g) => /n$/.test(g.id)).some((g) => !/\(2007\)/.test(L.g[g.id]) || g.cols.some((c) => !S.setNote(c, L).startsWith(L.note07) || !S.notInExcel(c) || S.source(null, c) !== 'NRC, 2007'))) bad.push('texts ' + l); if (Object.keys(L.approx07).some((k) => !S.GROUPS.some((g) => g.cols.some((c) => S.setNote(c, L).endsWith(L.approx07[k]))))) bad.push('notes ' + l); }
   report("horses: the NRC's 2007 tables", !bad.length && fixed === 7, `${n} figures, ${fixed} misprints corrected${bad.length ? '; ' + bad.slice(0, 40).join(', ') : ''}`);
+}
+// 31. The prices the examples open with (js/precos.js): each a number of an ingredient that is in the example, and every example still formulates with them.
+if (part(31)) {
+  const highs = await loadHighs(), bad = [], out = [];
+  for (const [id, S] of Object.entries(SPECIES)) {
+    if (id === 'frango' || id === 'lucro') continue; // part 14
+    const j = JSON.parse(read('../' + S.book)), b = new S.Engine(j, null).book, c = (s, a) => b.get(s, a), k = S.limitScale ?? 1, ings = [];
+    for (let r = 5; r < 5 + (S.maxIngs ?? 30); r++) {
+      const v = c('Ingredientes', 'B' + r), index = v > 1 ? S.listIndex?.(r, v) ?? v : v;
+      if (S.isFeed ? S.isFeed(index) : index > 1) ings.push({ index, cost: S.examplePrices[index] ?? c('Ingredientes', 'C' + r), min: (c('Ingredientes', 'D' + r) ?? 0) * k, max: (c('Ingredientes', 'E' + r) ?? S.defMax / k) * k });
+    }
+    for (const [i, x] of Object.entries(S.examplePrices)) if (!(x > 0) || !ings.some((y) => y.index === +i)) bad.push(`${id} ${i}: ${x}`);
+    const calc = Object.fromEntries(Object.entries(S.CALCS ?? {}).map(([col, q]) => [col, Object.fromEntries(q.fields.map((f) => [f.id, f.def ?? c(f.sheet ?? q.sheet, f.cell) ?? 0]))]));
+    const st = { v: 1, species: id, set: S.DEFAULT_SET, calc, ingredients: ings, ...S.defaults(c), batch: 1000 }, { s } = run(j, highs, st);
+    if (s.status !== 'Optimal' || s.check.length || (s.profit && !(s.profit.value > 0))) bad.push(`${id}: ${s.status} ${s.check?.length}`);
+    out.push(id);
+    if (S.oldPrices) { const old = { profit: { ...st.profit, price: 0.7 } }; if (!S.oldPrices(old) || S.oldPrices(st)) bad.push(`${id}: old price`); S.resetPrices(old); if (old.profit.price !== st.profit.price) bad.push(`${id}: reset`); }
+  }
+  report('example prices of the other animals', !bad.length && out.length === 15, `${out.length} examples formulated${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;
