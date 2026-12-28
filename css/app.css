@@ -173,6 +173,21 @@ details.settings[open] summary { margin-bottom: 14px; }
 .sw-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(22,23,26,.18), inset 0 -4px 6px rgba(120,60,10,.12); }
 .sw-dot.sm { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
 
+/* yolk colour fan, 0 to 14 (js/app.js yolkFan): 15 blades of 12 degrees around the yolk */
+.fan { position: relative; width: 100%; max-width: 380px; margin: 4px auto 0; aspect-ratio: 2 / 1.2; border-radius: var(--r); }
+.fan:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.blade { position: absolute; left: 45.5%; bottom: 13%; width: 9%; height: 76%; cursor: pointer; transform-origin: 50% 100%;
+  transform: rotate(calc(-84deg + var(--i) * 12deg)); clip-path: polygon(50% 100%, 1.5% 3%, 14% 0, 50% 11%, 86% 0, 98.5% 3%); background: var(--b); transition: transform .18s var(--ease); }
+.blade input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.blade span { position: absolute; left: 0; right: 0; top: 15%; text-align: center; font-size: 13px; font-weight: 600; line-height: 1; color: var(--ink); pointer-events: none; }
+.blade:hover { transform: rotate(calc(-84deg + var(--i) * 12deg)) translateY(-2%); }
+.blade:has(input:checked) { transform: rotate(calc(-84deg + var(--i) * 12deg)) translateY(-7%); }
+.blade:has(input:checked) span { font-size: 17px; font-weight: 800; }
+.yolk-hub { position: absolute; left: 50%; bottom: 0; width: 26%; aspect-ratio: 1; transform: translateX(-50%); display: grid; place-items: center; border-radius: 50%;
+  background: var(--c); border: 5px solid var(--paper); box-shadow: 0 0 0 1px #BFC4BD; font-size: 28px; font-weight: 800; color: var(--ink); pointer-events: none; }
+.fan-now { margin: 8px 0 6px; text-align: center; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .blade { transition: none; } }
+
 /* ingredient search */
 .combo { position: relative; margin-bottom: 12px; }
 .combo .search { position: absolute; left: 12px; top: 13px; width: 16px; height: 16px; fill: none; stroke: var(--ink-2); stroke-width: 1.6; }

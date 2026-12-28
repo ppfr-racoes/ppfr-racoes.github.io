@@ -222,6 +222,25 @@ function skinSwatch(k) {
   return `rgb(${mix(mix(pale, gold, 0.25 + 0.75 * t), orange, 0.45 * (p.red / reds))})`;
 }
 
+// The yolk colour fan, 0 to 14: blades 2 to 14 are the colours of the fan pictured in the workbook's CorGema sheet; its blade 1
+// is hidden, so 1 follows the sequence, and 0 (no minimum) is a pale yolk. In between (the formula's colour), a mix of the two.
+const FAN = ['F8E9B8', 'F7D65C', 'F6CF44', 'F6CB2F', 'F5C620', 'F4C00A', 'F5B900', 'F3B401', 'F4AE00', 'F3A900', 'F19F00', 'ED9800', 'EA8D00', 'E77F02', 'E47305'];
+function yolkColor(v) {
+  const x = Math.min(Math.max(v, 0), 14), i = Math.floor(x), rgb = (h) => [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const a = rgb(FAN[i]), b = rgb(FAN[Math.min(i + 1, 14)]);
+  return `rgb(${a.map((c, k) => Math.round(c + (b[k] - c) * (x - i)))})`;
+}
+const yolkText = (v) => v ? fill(t().yolkMin, { v }) : t().yolkOff;
+function yolkFan() {
+  const L = t();
+  return `<div class="field wide" id="yolk"><span class="label" id="yolk-l">${esc(L.yolk)}</span>
+      <div class="fan" role="radiogroup" aria-labelledby="yolk-l" style="--c:${yolkColor(state.yolk)}">${FAN.map((_, v) =>
+    `<label class="blade" style="--i:${v};--b:${yolkColor(v)}"><input type="radio" name="yolk" value="${v}" aria-label="${esc(v ? v : `0, ${L.yolkOff}`)}"${v === state.yolk ? ' checked' : ''}><span aria-hidden="true">${v}</span></label>`).join('')}
+        <span class="yolk-hub" aria-hidden="true">${state.yolk}</span></div>
+      <p class="fan-now" aria-hidden="true">${esc(yolkText(state.yolk))}</p>
+      <p class="meta">${esc(L.yolkNote)} ${esc(L.yolkFanNote)}</p></div>`;
+}
+
 // ---------- rendering: setup column ----------
 const segs = (name, opts, cur, attrs = '') => opts.map(([v, txt]) => `<label><input type="radio" name="${name}" value="${v}"${cur === v ? ' checked' : ''}${attrs}><span>${esc(txt)}</span></label>`).join('');
 function numField(id, label, v, [min, max], unit, attrs = '') {
@@ -288,7 +307,7 @@ function renderAnimal() {
         `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
       <p class="meta">${esc(L.skinNote)} ${esc(L.skinSwatchNote)}</p></div>` : ''}
     ${daily && !SP.noIntake ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
-    ${SP.yolkRange && SP.hasYolk(state.set) ? `<div class="grid">${numField('yolk', L.yolk, state.yolk, SP.yolkRange, L.yolkUnit)}</div><p class="meta">${esc(L.yolkNote)}</p>` : ''}
+    ${SP.yolkRange && SP.hasYolk(state.set) ? yolkFan() : ''}
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   wholeText($('#animal')); checkFields();
 }
@@ -747,7 +766,7 @@ function renderResult(r) {
       daily ? `<div><dt>${esc(L.intake)}</dt><dd class="fig">${fmt(J8, 0)} <small>${esc(L.intakeDay)}</small></dd></div>
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${label(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
-      ${SP.yolkRange && SP.hasYolk(r.st.set) && r.st.yolk > 0 ? `<div><dt>${esc(L.yolk)}</dt><dd class="fig">${fmt(num(cell('Formular', 'J94')), 1)} <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small></dd></div>` : ''}
+      ${SP.yolkRange && SP.hasYolk(r.st.set) ? ((v) => `<div><dt>${esc(L.yolk)}</dt><dd class="fig"><span class="sw-dot sm" style="--c:${yolkColor(v)}" aria-hidden="true"></span>${fmt(v, 1)}${r.st.yolk > 0 ? ` <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small>` : ''}</dd></div>`)(num(cell('Formular', 'J94'))) : ''}
       ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:${skinSwatch(s.skin.color)}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
     </dl>` : '';
   let body = '';
@@ -1142,6 +1161,10 @@ function bind() {
     if (el.id === 'set') { const before = state.set; if (SP.keepCalc === true || SP.keepCalc?.(before, el.value)) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
+    if (el.name === 'yolk') {
+      state.yolk = +el.value; $('.fan').style.setProperty('--c', yolkColor(state.yolk));
+      $('.yolk-hub').textContent = state.yolk; $('.fan-now').textContent = yolkText(state.yolk); touch(); return;
+    }
     if (el.name === 'energy') { state.energy = el.value; touch(); return; }
     if (el.dataset.mineral) { state.minerals[+el.dataset.mineral] = +el.value; touch(); return; }
     if (el.dataset.pr && el.type === 'radio') {
@@ -1184,7 +1207,6 @@ function bind() {
       return;
     }
     if (el.id === 'maxIntake') { if (!rangeError(el, ...(SP.intakeRange ?? [200, 20000]))) { state.maxIntake = v; touch(); } return; }
-    if (el.id === 'yolk') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.yolk = Math.round(v); touch(); } return; }
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
     if (el.dataset.zprob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { mineIng(+el.dataset.zprob).z.p = v; saveMine(); renderIngredients(); touch(); } return; }

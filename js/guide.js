@@ -87,7 +87,7 @@ const pt = {
         do: ['Selecione Não pigmentar se o seu mercado não exige pele amarelada.', 'Caso exija, selecione a intensidade desejada: Baixa, Média ou Alta.'],
         why: 'A cor da pele depende dos pigmentos da ração (carotenoides). Ao selecionar uma cor, o programa passa a exigir quantidades mínimas de carotenoides amarelo e vermelho; por isso, a lista deve conter suplementos desses pigmentos.' },
       { title: 'Defina a cor da gema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
-        do: ['Opção disponível somente nas tabelas de poedeiras leves e semipesadas.', 'Mantenha 0 se o seu mercado não exige uma cor de gema específica.', 'Caso exija, informe a cor mínima, de 1 a 14, na escala de cor de gema.'],
+        do: ['Opção disponível somente nas tabelas de poedeiras leves e semipesadas.', 'Mantenha 0 se o seu mercado não exige uma cor de gema específica.', 'Caso exija, selecione no leque a cor mínima, de 1 a 14.'],
         why: 'A cor da gema depende dos carotenoides da ração: os amarelos dos ingredientes (como o milho) e dos suplementos, e o vermelho do suplemento. O programa utiliza a equação da aba CorGema da planilha; para cores mais intensas, a lista deve conter suplementos de carotenoides.' },
       { title: { z: 'Variação dos ingredientes (Z-score)', suinos: 'Energia, microminerais e Z-score', poedeiras: 'Energia, microminerais, fitase e Z-score', frango: 'Microminerais, fitase e Z-score', all: 'Configurações adicionais' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
@@ -255,7 +255,7 @@ const en = {
         do: ['Select No pigmentation if your market does not require yellow skin.', 'If it does, select the desired intensity: Low, Medium or High.'],
         why: 'Skin colour depends on the pigments in the feed (carotenoids). When a colour is selected, the program requires minimum amounts of yellow and red carotenoids, so the list must contain supplements of those pigments.' },
       { title: 'Select the yolk colour', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
-        do: ['Available only for the light and semi-heavy laying hen tables.', 'Keep 0 if your market does not require a specific yolk colour.', 'If it does, enter the minimum colour, from 1 to 14, on the yolk colour scale.'],
+        do: ['Available only for the light and semi-heavy laying hen tables.', 'Keep 0 if your market does not require a specific yolk colour.', 'If it does, select the minimum colour, from 1 to 14, on the colour fan.'],
         why: 'Yolk colour depends on the carotenoids in the feed: the yellow ones from the ingredients (such as corn) and the supplements, and the red one from the supplement. The program uses the equation from the workbook’s CorGema sheet; for stronger colours, the list must contain carotenoid supplements.' },
       { title: { z: 'Ingredient variability (Z-score)', suinos: 'Energy, trace minerals and Z-score', poedeiras: 'Energy, trace minerals, phytase and Z-score', frango: 'Trace minerals, phytase and Z-score', all: 'Additional settings' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
@@ -423,7 +423,7 @@ const es = {
         do: ['Seleccione Sin pigmentar si su mercado no exige piel amarilla.', 'Si la exige, seleccione la intensidad deseada: Baja, Media o Alta.'],
         why: 'El color de la piel depende de los pigmentos de la ración (carotenoides). Al seleccionar un color, el programa exige cantidades mínimas de carotenoides amarillo y rojo; por eso, la lista debe contener suplementos de esos pigmentos.' },
       { title: 'Seleccione el color de la yema', only: 'poedeiras', optional: true, go: ['#yolk', '#set'],
-        do: ['Opción disponible solo en las tablas de ponedoras livianas y semipesadas.', 'Mantenga 0 si su mercado no exige un color de yema específico.', 'Si lo exige, indique el color mínimo, de 1 a 14, en la escala de color de yema.'],
+        do: ['Opción disponible solo en las tablas de ponedoras livianas y semipesadas.', 'Mantenga 0 si su mercado no exige un color de yema específico.', 'Si lo exige, seleccione en el abanico el color mínimo, de 1 a 14.'],
         why: 'El color de la yema depende de los carotenoides de la ración: los amarillos de los ingredientes (como el maíz) y de los suplementos, y el rojo del suplemento. El programa utiliza la ecuación de la hoja CorGema de la planilla; para colores más intensos, la lista debe contener suplementos de carotenoides.' },
       { title: { z: 'Variación de los ingredientes (Z-score)', suinos: 'Energía, microminerales y Z-score', poedeiras: 'Energía, microminerales, fitasa y Z-score', frango: 'Microminerales, fitasa y Z-score', all: 'Configuraciones adicionales' }, optional: true, go: ['details.settings'], not: 'supl',
         do: [
