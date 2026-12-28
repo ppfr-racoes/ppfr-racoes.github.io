@@ -1456,6 +1456,50 @@
       "level": "regioes",
       "date": "2026-12-18"
      }
+    },
+    "sales": {
+     "frangoVivo": {
+      "cur": "US¢",
+      "value": 118.64,
+      "kg": 8.97,
+      "unit": "lb",
+      "level": "nacional",
+      "of": "carcass",
+      "date": "2026-12-25"
+     },
+     "boiGordo": {
+      "cur": "US$",
+      "value": 346.21,
+      "kg": 43.12,
+      "unit": "cwt",
+      "level": "nacional",
+      "date": "2026-12-20"
+     },
+     "ovo": {
+      "cur": "US$",
+      "value": 0.89,
+      "kg": 7.39,
+      "unit": "dz",
+      "level": "produtor",
+      "date": "2026-12-18"
+     },
+     "suino": {
+      "cur": "US$",
+      "value": 58.79,
+      "kg": 5.49,
+      "unit": "cwt",
+      "level": "nacional",
+      "of": "carcass",
+      "date": "2026-12-23"
+     },
+     "leite": {
+      "cur": "US$",
+      "value": 17.75,
+      "kg": 2.21,
+      "unit": "cwt",
+      "level": "minimo",
+      "date": "2026-11-30"
+     }
     }
    },
    "CN": {
@@ -1489,6 +1533,49 @@
       "unit": "kg",
       "level": "provincias",
       "date": "2026-12-17"
+     }
+    },
+    "sales": {
+     "suino": {
+      "value": 10.25,
+      "kg": 8.67,
+      "cur": "¥",
+      "unit": "kg",
+      "level": "nacional",
+      "date": "2026-12-17"
+     },
+     "ovo": {
+      "value": 8.78,
+      "kg": 7.43,
+      "cur": "¥",
+      "unit": "kg",
+      "level": "provincias",
+      "date": "2026-12-17"
+     },
+     "boiGordo": {
+      "value": 32.37,
+      "kg": 50.7,
+      "cur": "¥",
+      "unit": "kg",
+      "level": "provincias",
+      "date": "2026-12-17",
+      "of": "live"
+     },
+     "leite": {
+      "value": 3.15,
+      "kg": 2.66,
+      "cur": "¥",
+      "unit": "kg",
+      "level": "provincias",
+      "date": "2026-12-17"
+     },
+     "frangoVivo": {
+      "value": 6.56,
+      "kg": 5.55,
+      "cur": "¥",
+      "unit": "kg",
+      "level": "nacional",
+      "date": "2026-12-02"
      }
     }
    },
@@ -1798,6 +1885,42 @@
       "level": "uniao",
       "date": "2026-11-30"
      }
+    },
+    "sales": {
+     "frangoVivo": {
+      "value": 287.41,
+      "kg": 6.6,
+      "cur": "€",
+      "unit": "100 kg",
+      "level": "uniao",
+      "date": "2026-12-20",
+      "of": "carcass"
+     },
+     "suino": {
+      "value": 141.7,
+      "kg": 6.59,
+      "cur": "€",
+      "unit": "100 kg",
+      "level": "uniao",
+      "date": "2026-12-20",
+      "of": "carcass"
+     },
+     "boiGordo": {
+      "value": 649.83,
+      "kg": 39.26,
+      "cur": "€",
+      "unit": "100 kg",
+      "level": "uniao",
+      "date": "2026-12-20"
+     },
+     "ovo": {
+      "value": 255.86,
+      "kg": 15.46,
+      "cur": "€",
+      "unit": "100 kg",
+      "level": "uniao",
+      "date": "2026-12-20"
+     }
     }
    },
    "AS": {
@@ -1893,6 +2016,97 @@
        },
        "PH": {
         "kg": 24.65,
+        "cur": "PHP",
+        "date": "2026-11-02"
+       }
+      }
+     }
+    },
+    "sales": {
+     "suino": {
+      "kg": 10.74,
+      "value": 1900.78,
+      "cur": "US$",
+      "unit": "t",
+      "level": "paises",
+      "start": "2026-11-30",
+      "date": "2026-12-17",
+      "parts": {
+       "CN": {
+        "kg": 10.25,
+        "cur": "CNY",
+        "date": "2026-12-17"
+       },
+       "JP": {
+        "kg": 367.1296,
+        "cur": "JPY",
+        "date": "2026-11-30"
+       }
+      }
+     },
+     "ovo": {
+      "kg": 9.9,
+      "value": 1752.45,
+      "cur": "US$",
+      "unit": "t",
+      "level": "paises",
+      "start": "2026-11-02",
+      "date": "2026-12-17",
+      "parts": {
+       "CN": {
+        "kg": 8.78,
+        "cur": "CNY",
+        "date": "2026-12-17"
+       },
+       "JP": {
+        "kg": 320.0,
+        "cur": "JPY",
+        "date": "2026-11-30"
+       },
+       "PH": {
+        "kg": 126.087,
+        "cur": "PHP",
+        "date": "2026-11-02"
+       }
+      }
+     },
+     "boiGordo": {
+      "kg": 46.02,
+      "value": 8146.57,
+      "cur": "US$",
+      "unit": "t",
+      "level": "paises",
+      "start": "2026-11-30",
+      "date": "2026-12-17",
+      "parts": {
+       "CN": {
+        "kg": 59.9444,
+        "cur": "CNY",
+        "date": "2026-12-17"
+       },
+       "JP": {
+        "kg": 1185.1852,
+        "cur": "JPY",
+        "date": "2026-11-30"
+       }
+      }
+     },
+     "frangoVivo": {
+      "kg": 7.16,
+      "value": 1267.15,
+      "cur": "US$",
+      "unit": "t",
+      "level": "paises",
+      "start": "2026-11-02",
+      "date": "2026-12-02",
+      "parts": {
+       "CN": {
+        "kg": 6.56,
+        "cur": "CNY",
+        "date": "2026-12-02"
+       },
+       "PH": {
+        "kg": 99.5,
         "cur": "PHP",
         "date": "2026-11-02"
        }
