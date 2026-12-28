@@ -1161,6 +1161,19 @@ if (part(31)) {
     out.push(id);
     if (S.oldPrices) { const old = { profit: { ...st.profit, price: 0.7 } }; if (!S.oldPrices(old) || S.oldPrices(st)) bad.push(`${id}: old price`); S.resetPrices(old); if (old.profit.price !== st.profit.price) bad.push(`${id}: reset`); }
   }
+  // the same ingredient, by its name, costs the same on every page (premixes are different products under one name)
+  const seen = {};
+  for (const [id, S] of Object.entries(SPECIES)) {
+    const b = new S.Engine(JSON.parse(read('../' + S.book)), null).book, c = (s, a) => b.get(s, a);
+    for (let r = 5; r < 5 + (S.maxIngs ?? 30); r++) {
+      const v = c('Ingredientes', 'B' + r), index = v > 1 ? S.listIndex?.(r, v) ?? v : v;
+      if (!(S.isFeed ? S.isFeed(index) : index > 1)) continue;
+      const name = S.ingName(c, index, 'pt').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      if (/premix/.test(name)) continue;
+      const cost = S.examplePrices[index] ?? c('Ingredientes', 'C' + r), first = (seen[name] ??= { id, cost });
+      if (first.cost !== cost) bad.push(`${name}: ${first.cost} in ${first.id}, ${cost} in ${id}`);
+    }
+  }
   report('example prices of the other animals', !bad.length && out.length === 15, `${out.length} examples formulated${bad.length ? '; ' + bad.join(', ') : ''}`);
 }
 process.exitCode = failed ? 1 : 0;

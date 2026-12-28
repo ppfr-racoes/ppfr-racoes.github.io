@@ -2,31 +2,31 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261227d';
-import { Frango } from '../engine/frango.js?v=20261227d';
-import { Lucro } from '../engine/lucro.js?v=20261227d';
-import { STRAINS } from '../engine/cortes.js?v=20261227d';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261227d';
-import { Leite, nextCol } from '../engine/leite.js?v=20261227d';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227d';
-import { feedName, BANNED } from './names-leite.js?v=20261227d';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227d';
-import * as BEEF from './names-corte.js?v=20261227d';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227d';
-import * as PET from './names-pet.js?v=20261227d';
-import { Equinos, split } from '../engine/equinos.js?v=20261227d';
-import * as HORSE from './names-equinos.js?v=20261227d';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227d';
-import * as FISH from './names-peixes.js?v=20261227d';
-import * as RABBIT from './names-coelhos.js?v=20261227d';
-import * as BIRD from './names-aves.js?v=20261227d';
-import * as SUPP from './names-suplementos.js?v=20261227d';
-import { colNum, colStr } from '../engine/xl.js?v=20261227d';
-import * as SW from './sets.js?v=20261227d';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261227d';
-import * as SHEET_SW from './sheet.js?v=20261227d';
-import * as SHEET_FR from './sheet-frango.js?v=20261227d';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261227d';
+import { PPFR } from '../engine/ppfr.js?v=20261227e';
+import { Frango } from '../engine/frango.js?v=20261227e';
+import { Lucro } from '../engine/lucro.js?v=20261227e';
+import { STRAINS } from '../engine/cortes.js?v=20261227e';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261227e';
+import { Leite, nextCol } from '../engine/leite.js?v=20261227e';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261227e';
+import { feedName, BANNED } from './names-leite.js?v=20261227e';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261227e';
+import * as BEEF from './names-corte.js?v=20261227e';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261227e';
+import * as PET from './names-pet.js?v=20261227e';
+import { Equinos, split } from '../engine/equinos.js?v=20261227e';
+import * as HORSE from './names-equinos.js?v=20261227e';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261227e';
+import * as FISH from './names-peixes.js?v=20261227e';
+import * as RABBIT from './names-coelhos.js?v=20261227e';
+import * as BIRD from './names-aves.js?v=20261227e';
+import * as SUPP from './names-suplementos.js?v=20261227e';
+import { colNum, colStr } from '../engine/xl.js?v=20261227e';
+import * as SW from './sets.js?v=20261227e';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261227e';
+import * as SHEET_SW from './sheet.js?v=20261227e';
+import * as SHEET_FR from './sheet-frango.js?v=20261227e';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261227e';
 
 const trim = (v) => String(v ?? '').trim();
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
