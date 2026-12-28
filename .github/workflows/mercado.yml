@@ -1,0 +1,35 @@
+# Every Saturday: reads the market prices (tools/mercado.py) and publishes dados/mercado.json.
+name: Preços de mercado
+on:
+  schedule:
+    - cron: '17 9 * * 6'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: mercado
+jobs:
+  precos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/mercado-requirements.txt
+      - id: read
+        continue-on-error: true
+        run: '"$RUNNER_TEMP/v/bin/python" tools/mercado.py'
+      - name: Publish what was read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add dados/mercado.json
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Preços de mercado: atualização semanal'
+          git pull --rebase --quiet
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent # a push by this job does not start the site's build by itself
+      - name: A source failed or a price looked wrong (see the step that reads them)
+        if: steps.read.outcome == 'failure'
+        run: exit 1
