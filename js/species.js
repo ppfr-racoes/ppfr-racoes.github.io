@@ -2,31 +2,31 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261228j';
-import { Frango } from '../engine/frango.js?v=20261228j';
-import { Lucro } from '../engine/lucro.js?v=20261228j';
-import { STRAINS } from '../engine/cortes.js?v=20261228j';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261228j';
-import { Leite, nextCol } from '../engine/leite.js?v=20261228j';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261228j';
-import { feedName, BANNED } from './names-leite.js?v=20261228j';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261228j';
-import * as BEEF from './names-corte.js?v=20261228j';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261228j';
-import * as PET from './names-pet.js?v=20261228j';
-import { Equinos, split } from '../engine/equinos.js?v=20261228j';
-import * as HORSE from './names-equinos.js?v=20261228j';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261228j';
-import * as FISH from './names-peixes.js?v=20261228j';
-import * as RABBIT from './names-coelhos.js?v=20261228j';
-import * as BIRD from './names-aves.js?v=20261228j';
-import * as SUPP from './names-suplementos.js?v=20261228j';
-import { colNum, colStr } from '../engine/xl.js?v=20261228j';
-import * as SW from './sets.js?v=20261228j';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261228j';
-import * as SHEET_SW from './sheet.js?v=20261228j';
-import * as SHEET_FR from './sheet-frango.js?v=20261228j';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261228j';
+import { PPFR } from '../engine/ppfr.js?v=20261228k';
+import { Frango } from '../engine/frango.js?v=20261228k';
+import { Lucro } from '../engine/lucro.js?v=20261228k';
+import { STRAINS } from '../engine/cortes.js?v=20261228k';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261228k';
+import { Leite, nextCol } from '../engine/leite.js?v=20261228k';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261228k';
+import { feedName, BANNED } from './names-leite.js?v=20261228k';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261228k';
+import * as BEEF from './names-corte.js?v=20261228k';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261228k';
+import * as PET from './names-pet.js?v=20261228k';
+import { Equinos, split } from '../engine/equinos.js?v=20261228k';
+import * as HORSE from './names-equinos.js?v=20261228k';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261228k';
+import * as FISH from './names-peixes.js?v=20261228k';
+import * as RABBIT from './names-coelhos.js?v=20261228k';
+import * as BIRD from './names-aves.js?v=20261228k';
+import * as SUPP from './names-suplementos.js?v=20261228k';
+import { colNum, colStr } from '../engine/xl.js?v=20261228k';
+import * as SW from './sets.js?v=20261228k';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261228k';
+import * as SHEET_SW from './sheet.js?v=20261228k';
+import * as SHEET_FR from './sheet-frango.js?v=20261228k';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261228k';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -184,12 +184,6 @@ const frango = {
     p.skin = st.skin || null;
   },
   skins: ['Low1', 'Low2', 'Medium1', 'Medium2', 'High1', 'High2'], // CorPele Q10 drop-down: A11:A16
-  // A colour's supplementation in CorPele's table (row 3 yellow, row 4 red ppm), at the lowest feed-pigment band:
-  // the band every formula gets, since no library ingredient has feed carotenoids. Drives the illustrative swatches only.
-  skinPigment(get, k) {
-    for (let c = 1; c <= 24; c++) if (get('CorPele', colStr(c) + 1) === k && get('CorPele', colStr(c) + 2) === '0.0-3.1') return { yellow: num(get('CorPele', colStr(c) + 3)), red: num(get('CorPele', colStr(c) + 4)) };
-    return { yellow: 0, red: 0 };
-  },
   // Carotenoid supplements on the list: yellow (Ingredientes CU) and red (CV) pigment, rows 44 + index.
   skinMissing: (get, ings) => ['CU', 'CV'].filter((c) => !ings.some((x) => num(get('Ingredientes', c + (44 + x.index))) > 0)),
   phytaseRange: [1, 100000], probRange: [1, 99],

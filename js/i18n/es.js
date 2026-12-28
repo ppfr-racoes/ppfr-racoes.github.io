@@ -209,7 +209,7 @@ export default {
     tagShort: { m: 'MACHOS', f: 'HEMBRAS', a: 'SEXOS MIXTOS', nrc: 'NRC' },
     avgWeight: 'peso medio {v} kg', c_day: 'Edad',
     skin: 'Color de la piel', skinOff: 'Sin pigmentar',
-    skinSwatchNote: 'Los colores son solo ilustrativos: se intensifican según la suplementación de carotenoides de la tabla.',
+    skinWheelNote: 'Los colores del círculo siguen las fotos de la hoja CorPele; son ilustrativos y pueden variar según la pantalla.',
     skinNames: { Low1: 'Baja 1', Low2: 'Baja 2', Medium1: 'Media 1', Medium2: 'Media 2', High1: 'Alta 1', High2: 'Alta 2' },
     skinNote: 'Según la hoja CorPele de la planilla (adaptada de Carotech), la suplementación de carotenoides amarillo y rojo se define a partir de los pigmentos que ya aportan los ingredientes y se adopta como límite mínimo de la fórmula.',
     skinSupp: 'amarillo ≥ {y} ppm · rojo ≥ {r} ppm · pigmento de los ingredientes {f} ppm',

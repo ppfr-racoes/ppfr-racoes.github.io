@@ -208,7 +208,7 @@ export default {
     tagShort: { m: 'MALES', f: 'FEMALES', a: 'AS HATCHED', nrc: 'NRC' },
     avgWeight: 'average weight {v} kg', c_day: 'Age',
     skin: 'Skin colour', skinOff: 'No pigmentation',
-    skinSwatchNote: 'The colours are only illustrative: they deepen with the carotenoid supplementation in the table.',
+    skinWheelNote: 'The colours of the wheel follow the photos in the CorPele sheet; they are illustrative and may vary with the screen.',
     skinNames: { Low1: 'Low 1', Low2: 'Low 2', Medium1: 'Medium 1', Medium2: 'Medium 2', High1: 'High 1', High2: 'High 2' },
     skinNote: 'Following the workbook’s CorPele sheet (adapted from Carotech), the yellow and red carotenoid supplementation is defined from the pigments already supplied by the ingredients and adopted as the formula’s minimum.',
     skinSupp: 'yellow ≥ {y} ppm · red ≥ {r} ppm · pigment from ingredients {f} ppm',

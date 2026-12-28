@@ -1,13 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228j';
-import { applyToBook } from './sheet.js?v=20261228j';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228j';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228j';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228j';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228j';
-import * as MINE from './mine.js?v=20261228j';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228j';
-import { withProfit } from '../engine/lucro.js?v=20261228j';
-import { normsinv } from '../engine/xl.js?v=20261228j';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228k';
+import { applyToBook } from './sheet.js?v=20261228k';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228k';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228k';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228k';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228k';
+import * as MINE from './mine.js?v=20261228k';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228k';
+import { withProfit } from '../engine/lucro.js?v=20261228k';
+import { normsinv } from '../engine/xl.js?v=20261228k';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -217,16 +217,22 @@ function renderSaved() {
       <span class="saved-act"><button type="button" class="link" data-open>${esc(L.open)}</button><button type="button" class="link" data-del>${esc(L.del)}</button></span></li>`).join('');
 }
 
-// Skin colour swatches, illustrative only: from unpigmented skin towards golden yellow as CorPele's total carotenoid
-// supplementation grows (up to its largest, High 2), and towards orange with the red share.
-function skinSwatch(k) {
-  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
-  const pale = [242, 226, 210], gold = [240, 178, 52], orange = [226, 120, 38];
-  if (!k) return `rgb(${pale})`;
-  const top = Math.max(...SP.skins.map((s) => { const p = SP.skinPigment(baseCell, s); return p.yellow + p.red; }));
-  const reds = Math.max(...SP.skins.map((s) => SP.skinPigment(baseCell, s).red));
-  const p = SP.skinPigment(baseCell, k), t = (p.yellow + p.red) / top;
-  return `rgb(${mix(mix(pale, gold, 0.25 + 0.75 * t), orange, 0.45 * (p.red / reds))})`;
+// The skin colour wheel: the no-pigmentation band at the bottom, then Low 1 to High 2 clockwise. The colours are those of the six
+// carcass photos in the workbook's CorPele sheet (hue and saturation of the skin's median pixel, at the brightness of lit skin).
+const SKIN = { '': 'F2E2D2', Low1: 'F2D3A3', Low2: 'F2CC94', Medium1: 'F2C785', Medium2: 'F2C078', High1: 'F2BA66', High2: 'F2B555' };
+const skinName = (k) => k ? t().skinNames[k] : t().skinOff;
+function skinWheel() {
+  const L = t(), keys = ['', ...SP.skins], step = 360 / keys.length;
+  const at = (r, deg) => [50 + r * Math.sin(deg * Math.PI / 180), 50 - r * Math.cos(deg * Math.PI / 180)].map((x) => x.toFixed(2) + '%');
+  const bands = keys.map((k, i) => {
+    const mid = 180 + i * step, arc = (r, gap) => Array.from({ length: 13 }, (_, n) => at(r, mid - step / 2 + gap + (step - 2 * gap) * n / 12).join(' '));
+    const [x, y] = at(36.5, mid), [dx, dy] = at(2, mid).map((v) => (parseFloat(v) - 50).toFixed(2) + '%');
+    return `<label class="band" style="--b:#${SKIN[k]};--x:${x};--y:${y};--dx:${dx};--dy:${dy};clip-path:polygon(${[...arc(47.5, 0.7), ...arc(23.5, 1.4).reverse()].join(',')})"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span>${esc(skinName(k))}</span></label>`;
+  });
+  return `<div class="field wide" id="skin"><span class="label" id="skin-l">${esc(L.skin)}</span>
+      <div class="wheel" role="radiogroup" aria-labelledby="skin-l" style="--c:#${SKIN[state.skin || '']}">${bands.join('')}
+        <span class="skin-hub" aria-hidden="true">${esc(skinName(state.skin))}</span></div>
+      <p class="meta">${esc(L.skinNote)} ${esc(L.skinWheelNote)}</p></div>`;
 }
 
 // The yolk colour fan, 0 to 14: blades 2 to 14 are the colours of the fan pictured in the workbook's CorGema sheet; its blade 1
@@ -309,10 +315,7 @@ function renderAnimal() {
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(SP.calcTitle?.(state.set, L) ?? L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
     ${(SP.setNote?.(state.set, L, cell, lang) || '').split('\n').filter(Boolean).map((x) => `<p class="note">${esc(x)}</p>`).join('')}
-    ${SP.skins ? `<div class="field wide"><span class="label" id="skin-l">${esc(L.skin)}</span>
-      <div class="swatches" role="radiogroup" aria-labelledby="skin-l">${[['', L.skinOff], ...SP.skins.map((k) => [k, L.skinNames[k]])].map(([k, n]) =>
-        `<label class="sw"><input type="radio" name="skin" value="${k}"${(state.skin || '') === k ? ' checked' : ''}><span class="sw-dot" style="--c:${skinSwatch(k)}" aria-hidden="true"></span><span class="sw-n">${esc(n)}</span></label>`).join('')}</div>
-      <p class="meta">${esc(L.skinNote)} ${esc(L.skinSwatchNote)}</p></div>` : ''}
+    ${SP.skins ? skinWheel() : ''}
     ${daily && !SP.noIntake ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
     ${SP.yolkRange && SP.hasYolk(state.set) ? yolkFan() : ''}
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
@@ -774,7 +777,7 @@ function renderResult(r) {
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${label(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
       ${SP.yolkRange && SP.hasYolk(r.st.set) ? ((v) => `<div><dt>${esc(L.yolk)}</dt><dd class="fig"><span class="sw-dot sm" style="--c:${yolkColor(v)}" aria-hidden="true"></span>${fmt(v, 1)}${r.st.yolk > 0 ? ` <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small>` : ''}</dd></div>`)(num(cell('Formular', 'J94'))) : ''}
-      ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:${skinSwatch(s.skin.color)}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
+      ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:#${SKIN[s.skin.color]}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
     </dl>` : '';
   let body = '';
   if (!optimal) body = diagnosis(r);
@@ -1057,7 +1060,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228j" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228k" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1075,7 +1078,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228j'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261228k'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1167,7 +1170,10 @@ function bind() {
     if (el.closest('.sel')) wholeText(el.closest('.sel'));
     if (el.id === 'set') { const before = state.set; if (SP.keepCalc === true || SP.keepCalc?.(before, el.value)) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
-    if (el.name === 'skin') { state.skin = el.value || null; touch(); return; }
+    if (el.name === 'skin') {
+      state.skin = el.value || null; $('.wheel').style.setProperty('--c', '#' + SKIN[el.value]); $('.skin-hub').textContent = skinName(state.skin);
+      touch(); return;
+    }
     if (el.name === 'yolk') {
       state.yolk = +el.value; $('.fan').style.setProperty('--c', yolkColor(state.yolk));
       $('.yolk-hub').textContent = state.yolk; $('.fan-now').textContent = yolkText(state.yolk); touch(); return;
@@ -1278,7 +1284,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228j`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228j', 'vendor/highs.mjs?v=20261228j', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228k`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228k', 'vendor/highs.mjs?v=20261228k', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1303,7 +1309,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228j')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261228k')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
