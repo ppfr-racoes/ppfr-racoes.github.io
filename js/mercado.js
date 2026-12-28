@@ -1,10 +1,11 @@
-// The "Preços de mercado" window: market prices by state, quoted or estimated (dados/mercado.json, written every week by tools/mercado.py), over the
-// user's own list. The supplements have one international reference instead of the states (`imported` in the same file).
+// The "Preços de mercado" window: market prices by Brazilian state, quoted or estimated, and in the United States, China, Europe and Asia (dados/mercado.json,
+// written every week by tools/mercado.py), over the user's own list. The supplements have one international reference instead of the states (`imported` in the same file).
 // Nothing here changes a price by itself: the user sees the old and the new one and confirms.
-import { PRICE_KEYS } from './precos.js?v=20261228e';
+import { PRICE_KEYS } from './precos.js?v=20261228g';
 
-const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja']; // the ingredients some state quotes
-export const oldDays = (q) => (q.level === 'importacao' ? 100 : q.level === 'china' ? 60 : 30); // an older quotation is shown with a warning; customs data come a month later
+const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja', 'gluten', 'caroco', 'fareloAlgodao', 'sorgo']; // the ingredients some state or region quotes
+export const REGIONS = ['US', 'CN', 'EU', 'AS']; // besides Brazil; the last two are the means of their countries
+export const oldDays = (q) => (q.level === 'importacao' ? 100 : q.level === 'paises' ? 120 : q.level === 'uniao' ? 75 : q.level === 'china' ? 60 : 30); // an older quotation is shown with a warning; customs data come a month later
 export const ABROAD = ['mineral', 'vitaminico', 'minvit']; // priced by the international reference
 // The price an animal's page sells at, if some state quotes it: live broiler, milk.
 export const SELLS = { lucro: 'frangoVivo', leitelucro: 'leite' };

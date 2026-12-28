@@ -2,15 +2,17 @@
 """Market prices by state for the "Preços de mercado" window: reads the public sources and writes dados/mercado.json.
 
 The PPO site (ppo-otimizacao.github.io) reads the same file: suino, boiGordo and ovo are there for it. Keep the names and the units.
-Run every week by .github/workflows/mercado.yml; by hand: python3 tools/mercado.py (needs xlrd, see tools/mercado-requirements.txt; on a Mac, SSL_CERT_FILE=/etc/ssl/cert.pem).
+Run every week by .github/workflows/mercado.yml; by hand: python3 tools/mercado.py (needs tools/mercado-requirements.txt; on a Mac, SSL_CERT_FILE=/etc/ssl/cert.pem).
 The states with both corn and soybean meal from an open source are read; the others are estimated from them (see estimate). A source that fails, or a price that looks wrong,
 keeps what the file already had (with its own date) and the program ends with an error, so that the run is reported as failed.
 """
-import datetime as dt, html, json, pathlib, re, sys, urllib.request
+import datetime as dt, html, io, json, pathlib, re, sys, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'dados' / 'mercado.json'
 LIMITS = {  # R$/kg: anything outside is a reading error, not a price
     'milho': (0.3, 3), 'milhoProdutor': (0.3, 3), 'fareloSoja': (0.8, 6), 'oleoSoja': (2, 18), 'sojaGrao': (0.8, 6), 'trigo': (0.4, 4), 'cascaSoja': (0.3, 4),
+    'gluten': (1, 10), 'caroco': (0.4, 6), 'fareloAlgodao': (0.4, 6), 'sorgo': (0.3, 3),
     'frangoVivo': (2, 15), 'leite': (0.8, 8), 'suino': (2, 15), 'boiGordo': (10, 50), 'ovo': (2, 20),
 }
 # Imported minerals, vitamins and additives, R$/kg of the ingredient as the supplements' pages have it (see imported)
@@ -170,12 +172,18 @@ CHINA = {  # key: yuan per kg, kg of it per kg of the ingredient, date
 CHINA_FACTOR = 1.5
 
 
-def imported(today):
-    """International references for the three supplements' pages. Estimates: the price abroad in R$, plus COMEX's or CHINA's factor."""
-    fx = json.loads(get('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL,CNY'))  # the European Central Bank's reference rates
-    dollar, yuan = fx['rates']['BRL'], fx['rates']['BRL'] / fx['rates']['CNY']
-    if not (3 < dollar < 10 and 0.4 < yuan < 1.6):
+def exchange():
+    """R$ per US$, yuan, euro..., the European Central Bank's reference rates."""
+    fx = json.loads(get('https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL,CNY,EUR,JPY,PHP,THB'))
+    brl = {'USD': fx['rates']['BRL'], **{c: fx['rates']['BRL'] / r for c, r in fx['rates'].items() if c != 'BRL'}}
+    if not (3 < brl['USD'] < 10 and 0.4 < brl['CNY'] < 1.6 and 3 < brl['EUR'] < 12):
         raise ValueError(f'exchange rates: {fx}')
+    return brl, fx['date']
+
+
+def imported(today, brl, fx_date):
+    """International references for the three supplements' pages. Estimates: the price abroad in R$, plus COMEX's or CHINA's factor."""
+    dollar, yuan = brl['USD'], brl['CNY']
     month = lambda n: (lambda m: f'{m // 12}-{m % 12 + 1:02d}')(today.year * 12 + today.month - 1 - n)
     body = {'flow': 'import', 'monthDetail': True, 'period': {'from': month(5), 'to': month(0)}, 'details': ['ncm', 'country'], 'metrics': ['metricCIF', 'metricKG'],
             'filters': [{'filter': 'ncm', 'values': [x[0] for x in COMEX.values()]}]}
@@ -194,7 +202,177 @@ def imported(today):
         out[key] = dict(kg=cif / kg * per * factor * dollar, value=cif / kg, cur='US$', unit='kg', level='importacao', date=date)
     for key, (price, per, when) in CHINA.items():
         out[key] = dict(kg=price * per * CHINA_FACTOR * yuan, value=price, cur='¥', unit='kg', level='china', date=when)
-    return {'dollar': round(dollar, 2), 'fx': fx['date']}, out
+    return {'dollar': round(dollar, 2), 'fx': fx_date}, out
+
+
+# ---------- other countries: the price there, in the local currency, turned into R$ (no freight or duty to Brazil) ----------
+BUSHEL = {'milho': 25.4012, 'sojaGrao': 27.2155}
+TON, LB = 907.185, 0.453592  # the American ton and pound, in kg
+month_end = lambda y, m: (dt.date(y + m // 12, m % 12 + 1, 1) - dt.timedelta(days=1)).isoformat()
+
+
+def pdf(url):
+    import pypdf
+    return '\n'.join(p.extract_text(extraction_mode='layout') for p in pypdf.PdfReader(io.BytesIO(get(url))).pages)
+
+
+def usa():
+    """USDA, Agricultural Marketing Service: the weekly national reports of grain co-products (3618) and of feedstuffs (3511). Means of the regions they quote."""
+    base = 'https://www.ams.usda.gov/mnreports/ams_'
+    week = lambda t: dt.datetime.strptime(re.search(r'Report for [\d/]+ - (\d+/\d+/\d{4})', t)[1], '%m/%d/%Y').date().isoformat()
+    mean = lambda v: sum(v) / len(v)
+    t = pdf(base + '3618.pdf')
+    out = {k: dict(value=(v := float(re.search(name + r'\S*\s+(\d+\.\d\d)', t)[1])), kg=v / BUSHEL[k], unit='bushel', level='nacional', date=week(t))
+           for k, name in (('milho', r'Corn \(Ethanol Plant\)'), ('sojaGrao', r'Soybeans \(Mills and Processors\)'))}
+
+    def rows(text, title, column):  # the lines under a title, up to the next title: one region each
+        found = []
+        for line in re.split(r'\n\s*' + title + r'\s*\n', text, maxsplit=1)[1].split('\n')[1:]:
+            cells = re.split(r'\s{2,}', line.strip())
+            if len(cells) > column and re.fullmatch(r'\d+\.\d\d', cells[column]):
+                found.append(float(cells[column]))
+            elif found and not line.strip() or len(cells) == 1 and cells[0] and cells[0] not in REGIONS:
+                break
+        if not found:
+            raise ValueError(f'USDA: nothing under {title}')
+        return found
+    for k, title, unit, kg in (('fareloSoja', 'Soybean Meal', 'ton', TON), ('oleoSoja', 'Soybean Oil', 'lb', LB), ('cascaSoja', 'Soybean Hulls', 'ton', TON)):
+        v = mean(rows(t, title, 1))
+        out[k] = dict(value=v, kg=v / kg / (100 if unit == 'lb' else 1), unit=unit, level='regioes', date=week(t), **({'cur': 'US¢'} if unit == 'lb' else {}))
+    t = pdf(base + '3511.pdf')
+    for k, title in (('gluten', 'Corn Gluten Meal 60%'), ('caroco', r'Cottonseed \(Whole\) Fuzzy'), ('fareloAlgodao', 'Cottonseed Meal 41%')):
+        v = mean(rows(t, title, 4))
+        out[k] = dict(value=v, kg=v / TON, unit='ton', level='regioes', date=week(t))
+    return {k: {'cur': 'US$', **p} for k, p in out.items()}
+
+
+REGIONS = ('Illinois', 'Indiana-Ohio', 'Iowa', 'KC Region', 'Memphis, TN', 'Minnesota')  # in 3618, a region without a price is alone in its line
+
+
+def china():
+    """China's Ministry of Agriculture: weekly survey of 500 counties. Yuan per kg."""
+    base = 'https://xmsyj.moa.gov.cn/jcyj/'
+    link = re.search(r'href="([^"]+)"[^>]*title=[\'"][^\'"]*畜产品和饲料集贸市场价格情况', get(base).decode('utf-8'))[1]
+    text = re.sub(r'<[^>]+>|\s+', '', get(urllib.parse.urljoin(base, link)).decode('utf-8'))
+    y, m = map(int, re.search(r't(\d{4})(\d\d)\d\d_', link).groups())
+    mo, d = map(int, re.search(r'采集日为(\d+)月(\d+)日', text).groups())
+    date = dt.date(y - (mo > m), mo, d).isoformat()
+    return {k: dict(value=(v := float(re.search(name + r'平均价格([\d.]+)元/公斤', text)[1])), kg=v, cur='¥', unit='kg', level=level, date=date)
+            for k, name, level in (('milho', '全国玉米', 'nacional'), ('fareloSoja', '全国豆粕', 'nacional'), ('leite', '主产省份生鲜乳', 'provincias'))}
+
+
+def europe(today):
+    """European Commission, agri-food data portal: each country's latest week of the last five, the mean of its markets. {ingredient: {country: euro per kg}}; and the milk."""
+    api, day_ = 'https://www.ec.europa.eu/agrifood/api/', lambda d: d.strftime('%d/%m/%Y')
+    when = f'beginDate={day_(today - dt.timedelta(days=35))}&endDate={day_(today)}'
+    out = {}
+    for path, name, names in ((f'cereal/prices?{when}&productCodes=MAI,BLTFOUR', 'productName', {'Feed maize': 'milho', 'Feed wheat': 'trigo'}),
+                              (f'oilseeds/prices?{when}', 'product', {'Soya meal': 'fareloSoja', 'Soya beans': 'sojaGrao', 'Crude soya bean oil': 'oleoSoja'})):
+        weeks = {}
+        for x in json.loads(get(api + path)):
+            if x[name] in names and len(x['memberStateCode']) == 2 and x['memberStateCode'] != 'EU' and str(x['price']).startswith('€'):
+                weeks.setdefault(names[x[name]], {}).setdefault(x['memberStateCode'], {}).setdefault(day(x['endDate']), []).append(float(x['price'][1:].replace(',', '.')))
+        for k, countries in weeks.items():
+            out[k] = {{'EL': 'GR'}.get(c, c): dict(kg=sum(v := w[last]) / len(v) / 1000, cur='EUR', date=last) for c, w in countries.items() for last in [max(w)]}
+    if {'milho', 'fareloSoja'} - out.keys():
+        raise ValueError(f'European Commission: only {list(out)}')
+    milk = [x for x in json.loads(get(f'{api}rawMilk/prices?years={today.year - 1},{today.year}&memberStateCodes=EU')) if x['product'] == 'Raw milk' and x['memberStateCode'] in ('EU', 'EU-UK')]
+    x = max(milk, key=lambda x: day(x['endDate']))
+    v = float(x['price'][1:].replace(',', '.'))
+    return out, dict(value=v, kg=v / 100, cur='€', unit='100 kg', level='uniao', date=min(day(x['endDate']), today.isoformat()))
+
+
+def japan():
+    """ALIC, from Japan's customs: mean import price (CIF) of the month, yen per tonne."""
+    import openpyxl
+    sheet = [list(r) for r in openpyxl.load_workbook(io.BytesIO(get('https://lin.alic.go.jp/alic/statis/dome/data2/j_excel/7011b.xlsx')), data_only=True).worksheets[0].iter_rows(values_only=True)]
+    head = next(r for r in sheet if 'トウモロコシ' in r)
+    year, last = None, None
+    for r in sheet:
+        if isinstance(r[4], int) and 1 <= r[4] <= 12:
+            year = r[1] if isinstance(r[1], int) else year
+            if isinstance(r[head.index('トウモロコシ')], float):
+                last = (year, r[4], r)
+    y, m, r = last
+    return {k: dict(kg=r[head.index(name)] / 1000, cur='JPY', date=month_end(y, m)) for k, name in (('milho', 'トウモロコシ'), ('fareloSoja', '大豆油かす'), ('trigo', '小麦'), ('sorgo', 'こうりゃん'))}
+
+
+def philippines():
+    """Bureau of Animal Industry: weekly wholesale prices, pesos per kg."""
+    base = 'https://www.bai.gov.ph/Reports/'
+    x = max(json.loads(get(base + 'GetSpecific?id=19'))['data'], key=lambda x: int(x['ReportId']))
+    date = dt.datetime.strptime(re.search(r'as of (\w+ \d+, \d{4})', x['Title'])[1], '%B %d, %Y').date().isoformat()
+    text = pdf(f"{base}DownloadFile?Id={x['ReportId']}")  # this week's price is in the line above the ingredient's name
+    return {k: dict(kg=float(re.search(r'\n\s*(\d+\.\d\d)[^\n]*\n\s*' + name, text)[1]), cur='PHP', date=date) for k, name in (('milho', 'Yellow Corn'), ('fareloSoja', r'SBM \(US\)'), ('trigo', r'Feedwheat\s'))}
+
+
+def thailand():
+    """Department of Internal Trade, feed maize in Bangkok, wholesale, monthly, from FAO's FPMA (CC BY 4.0). Baht per tonne."""
+    rows = json.loads(get('https://fpma.fao.org/giews/v4/price_module/api/v1/FpmaSeriePrice/101782d1-d55c-4fa6-bf13-88b0aee075f3/'))['datapoints']
+    x = max((x for x in rows if x['periodicity'] == 'monthly' and x['price_value']), key=lambda x: x['date'])
+    return {'milho': dict(kg=x['price_value'] / 1000, cur='THB', date=month_end(*map(int, x['date'].split('-')[:2])))}
+
+
+REGION = {
+    'US': [('USDA', 'https://mymarketnews.ams.usda.gov/viewReport/3618')],
+    'CN': [('Ministério da Agricultura da China', 'https://xmsyj.moa.gov.cn/jcyj/')],
+    'EU': [('Comissão Europeia', 'https://agridata.ec.europa.eu/extensions/DataPortal/home.html')],
+    'AS': [('Ministério da Agricultura da China', 'https://xmsyj.moa.gov.cn/jcyj/'), ('ALIC (Japão)', 'https://www.alic.go.jp/joho-c/joho05_000073.html'),
+           ('Bureau of Animal Industry (Filipinas)', 'https://www.bai.gov.ph/Report/Livestock_Poultry'), ('FAO (Tailândia)', 'https://fpma.fao.org/')],
+}
+KEEP = {'EU': 40, 'AS': 120}  # days: a country's older price leaves the mean
+
+
+def regions(before, brl, today, problems):
+    """The United States, China, and the means of Europe and Asia: every country counts the same, whatever the number of its markets."""
+    out, done = {}, {}
+    with ThreadPoolExecutor() as pool:  # some of these sites are slow
+        jobs = {name: pool.submit(f, *a) for name, f, *a in (('US', usa), ('CN', china), ('EU', europe, today), ('JP', japan), ('PH', philippines), ('TH', thailand))}
+    for name, job in jobs.items():
+        try:
+            done[name] = job.result()
+        except Exception as e:
+            problems.append(f'{name}: {type(e).__name__}: {e}; kept the previous prices')
+    sign = {'US$': 'USD', 'US¢': 'USD', '¥': 'CNY', '€': 'EUR'}
+
+    def one(region, news):  # prices of one source: checked against the previous ones, which stay when a new one is refused
+        prices = {k: p for k, p in before.get(region, {}).get('prices', {}).items() if 'parts' not in p}
+        for k, p in news.items():
+            new = {**p, 'kg': p['kg'] * brl[sign[p['cur']]]}
+            if why := check(k, new, prices.get(k), today):
+                problems.append(f'{region} {k}: {why}; kept the previous one')
+                continue
+            prices[k] = {**new, 'kg': round(new['kg'], 2), 'value': round(new['value'], 2)}
+        return prices
+
+    def average(region, news):  # news: {ingredient: {country: price}}
+        prices = {}
+        old = {k: p['parts'] for k, p in before.get(region, {}).get('prices', {}).items() if 'parts' in p}
+        for k in {**old, **news}:
+            parts = dict(old.get(k, {}))
+            for c, p in news.get(k, {}).items():
+                reais = lambda x: {**x, 'kg': x['kg'] * brl[x['cur']]}
+                if why := check(k, reais(p), parts.get(c) and reais(parts[c]), today):
+                    problems.append(f'{region} {c} {k}: {why}; kept the previous one')
+                    continue
+                parts[c] = {**p, 'kg': round(p['kg'], 4)}
+            parts = {c: parts[c] for c in sorted(parts) if (today - dt.date.fromisoformat(parts[c]['date'])).days <= KEEP[region]}
+            if len(parts) < 2:
+                continue
+            kg = sum(p['kg'] * brl[p['cur']] for p in parts.values()) / len(parts)
+            cur, code = ('€', 'EUR') if region == 'EU' else ('US$', 'USD')
+            prices[k] = dict(kg=round(kg, 2), value=round(kg / brl[code] * 1000, 2), cur=cur, unit='t', level='paises', start=min(p['date'] for p in parts.values()), date=max(p['date'] for p in parts.values()), parts=parts)
+        return prices
+
+    out['US'], out['CN'] = one('US', done.get('US', {})), one('CN', done.get('CN', {}))
+    europe_, milk = done.get('EU', ({}, None))
+    out['EU'] = {**average('EU', europe_), **one('EU', {'leite': milk} if milk else {})}
+    asia = {}
+    for c, news in (('CN', {k: dict(kg=p['kg'], cur='CNY', date=p['date']) for k, p in done.get('CN', {}).items() if k != 'leite'}), ('JP', done.get('JP', {})), ('PH', done.get('PH', {})), ('TH', done.get('TH', {}))):
+        for k, p in news.items():
+            asia.setdefault(k, {})[c] = p
+    out['AS'] = average('AS', asia)
+    return {r: {'sources': [dict(name=n, url=u) for n, u in REGION[r]], 'prices': p} for r, p in out.items() if {'milho', 'fareloSoja'} <= p.keys()}
 
 
 def check(key, new, old, today):
@@ -214,7 +392,7 @@ def check(key, new, old, today):
 def main():
     today = dt.date.today()
     file = json.loads(OUT.read_text('utf-8')) if OUT.exists() else {}
-    before, abroad = file.get('states', {}), file.get('imported', {})
+    before, abroad, world = file.get('states', {}), file.get('imported', {}), file.get('world', {})
     real = lambda uf: {k: p for k, p in before.get(uf, {}).get('prices', {}).items() if p['level'] != 'estimativa'}
     states, problems = {}, []
     for uf, (read, source, url) in STATES.items():
@@ -239,7 +417,15 @@ def main():
         problems.append(f'estimates: {type(e).__name__}: {e}; kept the previous ones')
         states = {**{uf: s for uf, s in before.items() if s.get('estimate')}, **states}
     try:
-        rates, news = imported(today)
+        brl, fx_date = exchange()
+        world = {'dollar': round(brl['USD'], 2), 'fx': fx_date, 'regions': regions(world.get('regions', {}), brl, today, problems)}
+    except Exception as e:
+        brl = None
+        problems.append(f'other countries: {type(e).__name__}: {e}; kept the previous prices')
+    try:
+        if not brl:
+            raise ValueError('no exchange rates')
+        rates, news = imported(today, brl, fx_date)
         prices = dict(abroad.get('prices', {}))
         for key, new in news.items():
             if key in LIMITS and (why := check(key, new, prices.get(key), today)):
@@ -250,10 +436,12 @@ def main():
     except Exception as e:
         problems.append(f'imported: {type(e).__name__}: {e}; kept the previous prices')
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps({'checked': today.isoformat(), 'states': states, 'imported': abroad}, ensure_ascii=False, indent=1) + '\n', 'utf-8')
+    OUT.write_text(json.dumps({'checked': today.isoformat(), 'states': states, 'imported': abroad, 'world': world}, ensure_ascii=False, indent=1) + '\n', 'utf-8')
     for uf, s in states.items():
         print(uf, '(estimate)' if s.get('estimate') else '', ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in s['prices'].items()))
     print('imported', ', '.join(f"{k} {p['kg']} ({p['date']})" for k, p in abroad.get('prices', {}).items()))
+    for r, x in world.get('regions', {}).items():
+        print(r, ', '.join(f"{k} {p['kg']} ({p['date']}{', ' + ' '.join(p['parts']) if 'parts' in p else ''})" for k, p in x['prices'].items()))
     for p in problems:
         print(f'::error::{p}')
     return 1 if problems else 0

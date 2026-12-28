@@ -1,13 +1,13 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228e';
-import { applyToBook } from './sheet.js?v=20261228e';
-import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261228e';
-import { SPECIES, okNum, okCalc } from './species.js?v=20261228e';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228e';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228e';
-import * as MINE from './mine.js?v=20261228e';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, STATES } from './mercado.js?v=20261228e';
-import { withProfit } from '../engine/lucro.js?v=20261228e';
-import { normsinv } from '../engine/xl.js?v=20261228e';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228g';
+import { applyToBook } from './sheet.js?v=20261228g';
+import { tr, LANGS, LOCALE, fill } from './i18n.js?v=20261228g';
+import { SPECIES, okNum, okCalc } from './species.js?v=20261228g';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228g';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228g';
+import * as MINE from './mine.js?v=20261228g';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228g';
+import { withProfit } from '../engine/lucro.js?v=20261228g';
+import { normsinv } from '../engine/xl.js?v=20261228g';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -351,13 +351,15 @@ function pick(index) {
   const rows = document.querySelectorAll('#ing-body tr'); rows[rows.length - 1]?.querySelector('input')?.focus();
 }
 
-// ---------- market prices by state (js/mercado.js) ----------
-const MARKET = 'ppfr-mercado'; // the state and the freight last used, for every animal
+// ---------- market prices by state, and in other countries (js/mercado.js) ----------
+const MARKET = 'ppfr-mercado'; // the region, the state and the freight last used, for every animal
 let market = null, before = null; // the quotations; the prices replaced, for "undo"
 function marketPick() {
   let p = {}; try { p = JSON.parse(localStorage.getItem(MARKET)) ?? {}; } catch {}
-  return { uf: market.states[p.uf] ? p.uf : '', freight: okNum(p.freight, 0, 5000) ? p.freight : 0 };
+  return { region: regionOf(p.region) ? p.region : 'BR', uf: market.states[p.uf] ? p.uf : '', freight: okNum(p.freight, 0, 5000) ? p.freight : 0 };
 }
+const regionOf = (id) => (REGIONS.includes(id) ? market.world?.regions?.[id] : null);
+const regionNow = () => (abroad() ? null : regionOf($('#mk-region input:checked')?.value)); // null: Brazil, by state
 const abroad = () => ABROAD.includes(SP.id); // the supplements: one international reference, no state to choose
 async function openMarket() {
   const L = t();
@@ -369,41 +371,46 @@ async function openMarket() {
   ed().innerHTML = `<form class="ed" data-kind="market" novalidate>
     <header class="ed-head"><h2 id="ed-title">${esc(L.mkTitle)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
     <div class="ed-body">
-      <div class="grid mk-in">${abroad() ? '' : `<div class="field"><label class="label" for="mk-uf">${esc(L.mkState)}</label><select id="mk-uf"><option value="" disabled${p.uf ? '' : ' selected'}>${esc(L.mkPick)}</option>${group(L.mkQuoted, (s) => !s.estimate)}${group(L.mkEstimated, (s) => s.estimate)}</select></div>`}
+      ${abroad() ? '' : `<fieldset class="mk-region"><legend class="label">${esc(L.mkRegion)}</legend><div class="seg" id="mk-region">${['BR', ...REGIONS.filter(regionOf)].map((r) => `<label><input type="radio" name="mk-region" value="${r}"${r === p.region ? ' checked' : ''}><span>${esc(L.mkRegions[r])}</span></label>`).join('')}</div></fieldset>`}
+      <div class="grid mk-in">${abroad() ? '' : `<div class="field" id="mk-state"><label class="label" for="mk-uf">${esc(L.mkState)}</label><select id="mk-uf"><option value="" disabled${p.uf ? '' : ' selected'}>${esc(L.mkPick)}</option>${group(L.mkQuoted, (s) => !s.estimate)}${group(L.mkEstimated, (s) => s.estimate)}</select></div>`}
         ${numField('mk-freight', L.mkFreight, p.freight, [0, 5000], L.mkPerTon)}</div>
       <p class="note">${esc(L.mkOther)}</p>
       <div id="mk-list" aria-live="polite"></div>
     </div>
     <footer class="ed-foot"><span class="grow"></span><button type="button" class="act" data-close>${esc(L.cancel)}</button><button type="submit" class="act primary" id="mk-go">${esc(L.mkApply)}</button></footer></form>`;
   marketList();
-  wholeText(ed()); ed().showModal(); $(abroad() ? '#mk-freight' : '#mk-uf').focus();
+  wholeText(ed()); ed().showModal(); $(abroad() ? '#mk-freight' : regionNow() ? '#mk-region input:checked' : '#mk-uf').focus();
 }
 function marketRows() { // what would change: the ingredients' prices and, on the profit pages, the price of what is sold
-  const s = abroad() ? market.imported : market.states[$('#mk-uf').value], freight = parseNum($('#mk-freight').value) ?? 0;
+  const s = abroad() ? market.imported : regionNow() ?? market.states[$('#mk-uf').value], freight = parseNum($('#mk-freight').value) ?? 0;
   const c = compare(SP.id, state.ingredients, s, freight >= 0 ? freight : 0, (i) => mineIng(i)?.z?.from ?? i);
   const live = c.sell && !(SP.id === 'lucro' && state.profit.weight !== 1); // carcass and cuts have no quotation
   return { ...c, s, sell: live ? c.sell : null };
 }
 function marketList() {
-  const L = t(), picked = abroad() || !!$('#mk-uf').value;
+  const L = t(), region = regionNow(), picked = abroad() || !!region || !!$('#mk-uf').value;
+  if (!abroad()) $('#mk-state').hidden = !!region;
   $('#mk-go').disabled = !picked;
   if (!picked) { $('#mk-list').innerHTML = ''; return; }
   const { quoted, rest, sell, s } = marketRows(), date = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc());
-  const row = (name, now, next, q) => `<tr${now === next ? ' class="same"' : ''}><th scope="row">${esc(name)}<small>${esc(`${q.cur ?? 'R$'} ${fmt(q.value, 2)}/${L.mkUnits[q.unit] ?? q.unit} · ${L.mkLevels[q.level]} · ${date(q.date)}`)}${days(q.date) > oldDays(q) ? ` <span class="chip">${esc(L.mkOld)}</span>` : ''}</small></th>
+  const land = new Intl.DisplayNames([loc()], { type: 'region' }), when = (q) => (q.parts && q.start < q.date ? `${date(q.start)} – ${date(q.date)}` : date(q.date));
+  const level = (q) => { const c = Object.keys(q.parts ?? {}); return fill(L.mkLevels[q.level], { n: c.length }) + (c.length && c.length <= 5 ? ` (${c.map((x) => land.of(x)).join(', ')})` : ''); };
+  const row = (name, now, next, q) => `<tr${now === next ? ' class="same"' : ''}><th scope="row">${esc(name)}<small>${esc(`${q.cur ?? 'R$'} ${fmt(q.value, 2)}/${L.mkUnits[q.unit] ?? q.unit} · ${level(q)} · ${when(q)}`)}${days(q.date) > oldDays(q) ? ` <span class="chip">${esc(L.mkOld)}</span>` : ''}</small></th>
     <td class="n fig">${now == null || Number.isNaN(now) ? '–' : esc(+now.toFixed(2) === now ? fmt(now, 2) : plain(now))}</td><td class="n fig"><strong>${esc(fmt(next, 2))}</strong></td></tr>`;
   $('#mk-list').innerHTML = `${quoted.length || sell ? `<table class="data mk"><thead><tr><th scope="col">${esc(L.mkPerKg)}</th><th scope="col" class="n">${esc(L.mkNow)}</th><th scope="col" class="n">${esc(L.mkNew)}</th></tr></thead><tbody>
       ${quoted.map((r) => row(ingName(state.ingredients[r.i].index), r.now, r.next, r.q)).join('')}
-      ${sell ? row(SP.id === 'lucro' ? L.birdPrice : L.milkPrice, state.profit.price, sell.kg, sell) : ''}</tbody></table>` : `<p class="note">${esc(abroad() ? L.mkNoneAbroad : L.mkNone)}</p>`}
-    ${rest.length ? `<p class="note"><strong>${esc(abroad() ? L.mkRestAbroad : L.mkRest)}</strong> ${esc(rest.map((i) => ingName(state.ingredients[i].index)).join('; '))}.</p>` : ''}
+      ${sell ? row(SP.id === 'lucro' ? L.birdPrice : L.milkPrice, state.profit.price, sell.kg, sell) : ''}</tbody></table>` : `<p class="note">${esc(abroad() ? L.mkNoneAbroad : region ? L.mkNoneRegion : L.mkNone)}</p>`}
+    ${rest.length ? `<p class="note"><strong>${esc(abroad() ? L.mkRestAbroad : region ? L.mkRestRegion : L.mkRest)}</strong> ${esc(rest.map((i) => ingName(state.ingredients[i].index)).join('; '))}.</p>` : ''}
     ${s.estimate || abroad() ? `<p class="note"><strong>${esc(L.mkEstTitle)}</strong> ${esc(abroad() ? fill(L.mkAbroadNote, { d: fmt(s.dollar, 2), x: date(s.fx) }) : L.mkEstNote)}</p>` : ''}
-    <p class="note">${esc(L.mkSource)} <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>. ${s.estimate || abroad() ? '' : esc(L.mkNote) + ' '}${esc(L.mkCheck)}</p>`;
+    ${region ? `<p class="note">${esc(fill(L.mkRegionNote, { d: fmt(market.world.dollar, 2), x: date(market.world.fx) }))}${Object.values(s.prices).some((q) => q.parts) ? ` ${esc(L.mkMeanNote)}` : ''}</p>` : ''}
+    <p class="note">${esc(L.mkSource)} ${(s.sources ?? [{ name: s.source, url: s.url }]).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(L.mkSources[x.name] ?? x.name)}</a>`).join(', ')}. ${s.estimate || abroad() || region ? '' : esc(L.mkNote) + ' '}${esc(L.mkCheck)}</p>`;
   $('#mk-go').disabled = !(quoted.length || sell);
 }
 function applyMarket() {
   if (rangeError($('#mk-freight'), 0, 5000)) { $('#mk-freight').focus(); return; }
-  const uf = abroad() ? marketPick().uf : $('#mk-uf').value, { quoted, sell } = marketRows();
-  try { localStorage.setItem(MARKET, JSON.stringify({ uf, freight: parseNum($('#mk-freight').value) })); } catch {}
-  before = { uf: abroad() ? null : uf, costs: quoted.map((r) => [state.ingredients[r.i].index, r.now, r.next]), price: sell ? [state.profit.price, sell.kg] : null };
+  const uf = abroad() ? marketPick().uf : $('#mk-uf').value, region = abroad() ? marketPick().region : regionNow() ? $('#mk-region input:checked').value : 'BR', { quoted, sell } = marketRows();
+  try { localStorage.setItem(MARKET, JSON.stringify({ region, uf, freight: parseNum($('#mk-freight').value) })); } catch {}
+  before = { place: abroad() ? null : region === 'BR' ? uf : region, costs: quoted.map((r) => [state.ingredients[r.i].index, r.now, r.next]), price: sell ? [state.profit.price, sell.kg] : null };
   for (const r of quoted) state.ingredients[r.i].cost = r.next;
   if (sell) { state.profit.price = sell.kg; renderAnimal(); }
   ed().close(); renderIngredients(); touch(); renderMarket(); toast(t().mkDone);
@@ -416,7 +423,7 @@ function undoMarket() { // only the prices still as they came: what the user has
 function renderMarket() {
   const L = t();
   $('#market').hidden = !hasMarket(SP.id);
-  $('#market-note').innerHTML = before ? `${esc(fill(L.mkUsed, { x: !before.uf ? L.mkAbroad : STATES[before.uf] + (market.states[before.uf].estimate ? ` (${L.mkLevels.estimativa})` : '') }))} <button type="button" class="link" id="market-undo">${esc(L.mkUndo)}</button>` : '';
+  $('#market-note').innerHTML = before ? `${esc(fill(L.mkUsed, { x: !before.place ? L.mkAbroad : L.mkRegions[before.place] ?? STATES[before.place] + (market.states[before.place].estimate ? ` (${L.mkLevels.estimativa})` : '') }))} <button type="button" class="link" id="market-undo">${esc(L.mkUndo)}</button>` : '';
 }
 
 // ---------- what the user adds: new ingredients and nutrients (js/mine.js) ----------
@@ -1024,7 +1031,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228e" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228g" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1042,7 +1049,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228e'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261228g'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1145,7 +1152,7 @@ function bind() {
     }
     if (el.id === 'pr-strain') { state.profit.strain = el.value; $('#pr-strain-h').textContent = strainHint(el.value); touch(); return; }
     if (el.dataset.calc && (el.type === 'radio' || el.tagName === 'SELECT')) { state.calc[state.set][el.dataset.calc] = +el.value; touch(); return; }
-    if (el.id === 'mk-uf') { marketList(); return; }
+    if (el.id === 'mk-uf' || el.name === 'mk-region') { marketList(); return; }
     if (el.id === 'ed-from') { needFrom(); zTable(); return; }
     if (el.id === 'ed-copy') { if (el.value) copyInto(+el.value); return; }
     if (el.id === 'mine-file') { if (el.files[0]) importMine(el.files[0]); el.value = ''; return; }
@@ -1242,7 +1249,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const own = SP ? ['js/solver-worker.js?v=20261228e', 'vendor/highs.mjs?v=20261228e', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
+    const own = SP ? ['js/solver-worker.js?v=20261228g', 'vendor/highs.mjs?v=20261228g', 'vendor/highs.wasm?v=1'].map((u) => new URL(u, document.baseURI).href) : [];
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1267,7 +1274,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228e')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261228g')).json();
   const [b, patch] = await Promise.all([getJSON(SP.book), SP.patch && getJSON(SP.patch)]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

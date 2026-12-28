@@ -1,10 +1,10 @@
 // The market prices window: the published file, and what it would change in each animal's list.
 import fs from 'node:fs'; import assert from 'node:assert/strict';
-import { compare, hasMarket, ABROAD, SELLS, STATES } from '../js/mercado.js';
+import { compare, hasMarket, ABROAD, REGIONS, SELLS, STATES } from '../js/mercado.js';
 import { PRICE_KEYS } from '../js/precos.js';
 import { T } from '../js/i18n.js';
 import { SPECIES } from '../js/species.js';
-const { states, checked, imported } = JSON.parse(fs.readFileSync(new URL('../dados/mercado.json', import.meta.url)));
+const { states, checked, imported, world } = JSON.parse(fs.readFileSync(new URL('../dados/mercado.json', import.meta.url)));
 assert.match(checked, /^\d{4}-\d\d-\d\d$/); assert.deepEqual(Object.keys(states).sort(), Object.keys(STATES).sort());
 assert.ok(['PR', 'MT', 'RS'].every((uf) => !states[uf].estimate && ['milho', 'fareloSoja'].every((k) => states[uf].prices[k].level !== 'estimativa')));
 assert.ok(Object.values(states).filter((s) => s.estimate).every((s) => Object.values(s.prices).every((p) => p.level === 'estimativa')));
@@ -35,5 +35,21 @@ for (const [k, p] of Object.entries(imported.prices)) {
 for (const L of Object.values(T)) assert.ok(L.mkAbroad && L.mkRestAbroad && L.mkNoneAbroad && L.mkAbroadNote.includes('{d}') && L.mkAbroadNote.includes('{x}'));
 const m = compare('mineral', [{ index: 106, cost: 8 }, { index: 3, cost: 0.45 }], imported, 100);
 assert.equal(m.quoted[0].next, +(imported.prices.borico.kg + 0.1).toFixed(2)); assert.deepEqual(m.rest, [1]); assert.equal(m.sell, null);
+// the United States, China, Europe and Asia: local prices in reais; the means of Europe and Asia are those of their countries, all with the same weight
+assert.deepEqual(Object.keys(world.regions).sort(), [...REGIONS].sort()); assert.ok(world.dollar > 3 && /^\d{4}-\d\d-\d\d$/.test(world.fx));
+assert.ok(REGIONS.every((r) => !STATES[r])); // the note under the button tells a region from a state by its code
+for (const [r, { sources, prices }] of Object.entries(world.regions)) {
+  assert.ok(prices.milho && prices.fareloSoja && sources.length && sources.every((s) => s.name && s.url.startsWith('https://')), r);
+  for (const [k, p] of Object.entries(prices)) {
+    const kg = { bushel: { milho: 25.4012, sojaGrao: 27.2155 }[k], ton: 907.185, lb: 0.453592, kg: 1, '100 kg': 100, t: 1000 }[p.unit], cent = p.cur === 'US¢' ? 100 : 1;
+    if (p.cur.startsWith('US')) assert.ok(Math.abs((p.value / kg / cent) * world.dollar - p.kg) < 0.011, `${r} ${k}: ${p.kg}`);
+    assert.match(p.date, /^\d{4}-\d\d-\d\d$/); assert.equal(p.level === 'paises', !!p.parts, `${r} ${k}`);
+    if (p.parts) assert.ok(Object.keys(p.parts).length >= 2 && Object.values(p.parts).every((x) => x.date >= p.start && x.date <= p.date));
+    if (r === 'EU' && p.parts) { const v = Object.values(p.parts).map((x) => x.kg); assert.ok(Math.abs((v.reduce((a, b) => a + b) / v.length) * 1000 - p.value) < 0.1, k); }
+    for (const L of Object.values(T)) assert.ok(L.mkUnits[p.unit] && L.mkLevels[p.level], `${r} ${k}: text`);
+  }
+}
+for (const L of Object.values(T)) assert.ok(L.mkRegion && ['BR', ...REGIONS].every((r) => L.mkRegions[r]) && L.mkRestRegion && L.mkNoneRegion && L.mkMeanNote && L.mkSources && L.mkLevels.paises.includes('{n}') && ['{d}', '{x}'].every((x) => L.mkRegionNote.includes(x)));
+assert.equal(compare('leitelucro', [], world.regions.CN).sell.unit, 'kg'); assert.equal(compare('lucro', [], world.regions.US).sell, null);
 for (const id of Object.keys(SELLS)) assert.ok(PRICE_KEYS[id]);
 console.log('market ok', Object.keys(states).length, 'states');
