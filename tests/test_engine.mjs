@@ -980,6 +980,13 @@ if (part(28)) { // minerals and vitamins in one product (minvit.json, from tools
   if (new Set([...S.nutList]).size !== 33 || new Set(S.chartLists.flat()).size !== 31) bad.push('nutrients missing from the table or the charts');
   report('mineral + vitamin: all 16 tables, names', !bad.length, `${JSON.stringify(how)}${bad.length ? '; ' + [...new Set(bad)].slice(0, 12).join(', ') : ''}`);
 }
+if (part(34)) { // Formular's limits stand nutOff rows below the Nutrientes ones: the Costs tab and the nutrients a user adds write there
+  for (const [id, S] of Object.entries(SPECIES)) {
+    const f = JSON.parse(read('../' + S.book)).sheets.Formular, bad = []; let n = 0;
+    for (let r = S.nutRows[0]; r <= S.nutRows[1]; r++) for (const [a, c] of [['I', 'C'], ['K', 'D']]) { const m = new RegExp(`Nutrientes!\\$?${c}\\$?(\\d+)`).exec(String(f[a + r]?.[0] ?? '')); if (!m) continue; n++; if (r - m[1] !== (S.nutOff ?? 2)) bad.push(a + r); }
+    report(`${id}: rows of the limits`, n > 20 && !bad.length, `${n} limits, ${bad.length} elsewhere ${bad.slice(0, 5)}`);
+  }
+}
 if (part(29)) { // Z-score corn, soybean meal and gluten in the other animals' libraries, against the broiler workbook's own rows 343, 345 and 347
   const { COLS } = await import('../tools/zscore.mjs'), FROM = { me: 'G', cp: 'H', ca: 'I', k: 'L', na: 'M', cl: 'N', dm: 'AQ', ee: 'AR', st: 'AV', cf: 'AW', ndf: 'AX', adf: 'AY', ash: 'BD', p: 'BE', mg: 'BH', s: 'BI', ge: 'CI', phy: 'CX' };
   const fr = new Book(JSON.parse(read('../engine/frango.json'))), highs = await loadHighs(), I = 'Ingredientes', n = (b, a) => Number(b.get(I, a)) || 0;

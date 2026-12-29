@@ -280,7 +280,7 @@ const poedeiras = {
   groupOf: poGroupOf, familyOf: (col) => poGroupOf(col).fam, isDaily: poDaily, setLabel: poLabel,
   famTag: { fl: 'green', fs: 'green', mr: 'green', la: 'yellow', lp: 'yellow', lt: 'yellow', sa: 'orange', sp: 'orange', st: 'orange', mp: 'purple', mt: 'purple', cj: 'pink', cp: 'pink', ce: 'pink', ga: 'blue' },
   source: () => 'Rostagno et al., 2024',
-  unit: 'g', defMax: 1000, priceScale: 1000, // amounts in g (per bird per day, or per 100 g); LP cost per g (Formular X = C / 1000)
+  unit: 'g', defMax: 1000, priceScale: 1000, nutOff: 1, // amounts in g (per bird per day, or per 100 g); LP cost per g (Formular X = C / 1000)
   lib(get) { // drop-down $B$45:$B$546 (index 1 = row 45): the named rows
     const out = [];
     for (let i = 2; i <= 502; i++) if (trim(get('Ingredientes', 'B' + (44 + i)))) out.push(i);
