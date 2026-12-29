@@ -1,14 +1,14 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261229b';
-import { applyToBook } from './sheet.js?v=20261229b';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261229b';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261229b';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261229b';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261229b';
-import * as MINE from './mine.js?v=20261229b';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261229b';
-import { withProfit } from '../engine/lucro.js?v=20261229b';
-import { normsinv } from '../engine/xl.js?v=20261229b';
-import { RISK_RANGE, RISK_P, bookSd } from './zscore.js?v=20261229b';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261229c';
+import { applyToBook } from './sheet.js?v=20261229c';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261229c';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261229c';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261229c';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261229c';
+import * as MINE from './mine.js?v=20261229c';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261229c';
+import { withProfit } from '../engine/lucro.js?v=20261229c';
+import { normsinv } from '../engine/xl.js?v=20261229c';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd } from './zscore.js?v=20261229c';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -303,8 +303,8 @@ function renderAnimal() {
       <div class="field"><span class="label" id="phy-l">${esc(L.phytase)}</span><div class="seg" role="radiogroup" aria-labelledby="phy-l">
         ${segs('po-phy', SP.phytases.map((v) => [v, `${fmt(v, 0)} FTU/g`]), state.phytase)}</div></div>`
     : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>`;
-  const names = L.probNames.slice(0, state.prob?.length); // Z-score: in every animal's library but the supplements'
-  const probs = state.prob && !riskOn() ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
+  const names = L.probNames.slice(0, state.prob?.length); // Z-score: in every animal's library but the supplements', which have only the user's own
+  const probs = !state.prob && !riskOn() && mine.ings.some((x) => x.z) ? `<fieldset class="calc">${ownZ()}</fieldset>` : state.prob && !riskOn() ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
       <p class="note">${esc(fill(L.probNote, { x: new Intl.ListFormat(loc(), { type: 'conjunction' }).format(names.map((n) => n.toLowerCase())) }))}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p>${ownZ()}</fieldset>` : '';
   const goals = progOf(SP.id).goals; // least cost (?a=frango, ?a=leite) or maximum profit (?a=lucro, ?a=leitelucro), each its own workbook; or dogs | cats, one workbook
   const pets = goals?.includes('caes');
@@ -334,14 +334,20 @@ function riskField() {
       <div id="risk-with">${riskWith()}</div>${ownZ()}` : ''}</fieldset>`;
 }
 function riskWith() { // which ingredients of the list have standard deviations, and for which nutrients
-  const L = t(), and = (xs) => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(xs), p = new SP.Engine(json, null); configure(p, structuredClone({ ...state, custom: mine }));
+  const L = t(), and = (xs) => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(xs), p = new SP.Engine(json, null); configure(p, structuredClone({ ...state, custom: mine, ...atMean() }));
   const asked = (fr) => { const a = 'C' + (fr - nutOff(SP)); return num(p.book.get('Nutrientes', a)) > 0 || String(p.book.raw('Nutrientes', a)?.[0])[0] === '='; }; // the chosen table's minimums; a formula may follow the diet
   const cols = new Map([...p.marginCols()].filter(([fr]) => asked(fr)).map(([fr, c]) => [c.col, fr]));
   const list = state.ingredients.map((x) => ({ name: ingName(mineIng(x.index)?.z?.from ?? x.index), sd: mineIng(x.index)?.z?.sd ?? bookSd(base, SP, SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? x.index) })).filter((x) => x.sd);
+  if (SP.cvs) { // supplements: the published coefficients of variation, and one for all the other sources
+    const has = [...new Set(state.ingredients.filter((x) => SP.cvs[x.index]).map((x) => ingName(x.index)))];
+    return `${has.length ? `<p class="note"><strong>${esc(L.riskPub)}</strong> ${esc(and(has))}. ${esc(L.riskPubFrom)}</p>` : ''}
+      ${numField('risk-cv', has.length ? L.riskCv : L.riskCvAll, state.risk.cv, CV_RANGE, '%')}<p class="note">${esc(L.riskCvNote)}</p>`;
+  }
   if (!list.length) return `<p class="note"><strong>${esc(fill(L.riskNo, { x: sdFeeds() }))}</strong></p>`;
   const nuts = [...new Set(list.flatMap((x) => Object.keys(x.sd)))].map((c) => cols.get(c) ?? cols.get(SP.alsoIn?.[c])).filter(Boolean).sort((a, b) => a - b).map((fr) => trim(nutName(fr)).replace(/\s*,?\s*%$/, ''));
   return `<p class="note"><strong>${esc(L.riskHas)}</strong> ${esc(and(list.map((x) => x.name)))}. ${nuts.length ? esc(fill(L.riskNuts, { x: and(nuts) })) : ''}</p><p class="note">${esc(L.riskRest)}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p>`;
 }
+const atMean = () => (SP.cvs ? { risk: { ...state.risk, mode: 'none' } } : {}); // supplements: with the Z-score of the ingredients the library itself is lowered
 const sdFeeds = () => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(SP.zFeeds.map(([i]) => ingName(i))); // the library's feeds with standard deviations
 const isZFeed = (index) => SP.zFeeds?.some(([, z]) => z === index);
 function plainFeeds() { // the Z-score is applied by itself: the workbook's Z-score feeds give their place to the plain ones
@@ -391,6 +397,7 @@ function renderIngredients() {
       <td><input inputmode="decimal" data-k="max" value="${esc(plain(x.max))}" aria-label="${esc(`${L.max} ${limitUnit()}: ${name}`)}"></td>
       <td><button class="icon" data-remove="${i}" aria-label="${esc(fill(L.remove, { x: name }))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`;
   }).join('');
+  if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); // what of the list has a deviation
   const add = $('#add');
   add.disabled = n >= maxIngs(); add.placeholder = n >= maxIngs() ? fill(L.full, { m: maxIngs() }) : fill(L.searchPh, { n: LIB.length });
 }
@@ -609,7 +616,7 @@ const zSources = () => [...SP.lib(baseCell).filter((i) => i !== SP.milk && !/z.?
 let zBook; // the workbook with the user's settings: the means shown are the ones the formulation uses
 function editZ(index) {
   const L = t(), x = index == null ? null : mineIng(index);
-  const p = new SP.Engine(json, null), st = structuredClone(state); st.custom = structuredClone(mine); configure(p, st); zBook = p.book;
+  const p = new SP.Engine(json, null), st = structuredClone(state); st.custom = structuredClone(mine); configure(p, Object.assign(st, atMean())); zBook = p.book;
   const byName = (a, b) => a[1].localeCompare(b[1], loc()), all = zSources(), inList = new Set(state.ingredients.map((y) => y.index));
   const opts = (list) => list.map((i) => [i, ingName(i)]).sort(byName).map(([i, n]) => `<option value="${i}"${x?.z.from === i ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const used = all.filter((i) => inList.has(i)), rest = all.filter((i) => !inList.has(i));
@@ -630,7 +637,7 @@ function editZ(index) {
   zTable(x?.z.sd);
   wholeText(ed()); ed().showModal(); $(x ? '#ed-p' : '#ed-from').focus();
 }
-function zTable(sd = (SP.zFeeds && bookSd(base, SP, +$('#ed-from').value)) ?? {}) { // to begin with, the workbook's own deviations // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
+function zTable(sd = (SP.zFeeds && +$('#ed-from').value && bookSd(SP.cvs ? zBook : base, SP, +$('#ed-from').value, state.risk.cv)) ?? {}) { // to begin with, the workbook's own deviations // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
   const L = t(), from = +$('#ed-from').value, inList = state.ingredients.some((y) => y.index === from), room = state.ingredients.length < maxIngs();
   $('#ed-use-l span').textContent = from && inList ? fill(L.zReplace, { x: ingName(from) }) : L.zUse;
   $('#ed-use').disabled = !inList && !room;
@@ -1083,7 +1090,7 @@ function diagnosis({ diag, s, st }) {
   else if (diag?.total != null) items = `<p>${esc(fill(diag.total < 100 ? L.totalLow : L.totalHigh, { v: auto(diag.total) }))}</p>`;
   else if (diag?.rows) {
     // with a Z-score, or broilers: rows without a limit of their own (the phytase dose, the phytic phosphorus it can release) are not nutrients that lack or exceed
-    const all = diag.rows.filter((fr) => { if (!SP.zFeeds || (SP.zEnergy && diag.margins?.[fr] == null)) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
+    const all = diag.rows.filter((fr) => { if (!SP.zFeeds || (SP.cvs && !(st?.risk?.mode !== 'none')) || (SP.zEnergy && diag.margins?.[fr] == null)) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
       const [I, mean, K] = shown(fr), J = mean > K ? mean : mean - (diag.margins?.[fr] ?? 0), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const low = J < I, rel = low ? (I - J) / Math.max(Math.abs(I), 1e-9) : (J - K) / Math.max(Math.abs(K), 1e-9);
       const txt = low ? fill(L.needs, { a: `${auto(I)} ${u}`, b: `${auto(J)} ${u}` }) : fill(L.exceeds, { a: `${auto(K)} ${u}`, b: `${auto(J)} ${u}` });
@@ -1124,7 +1131,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261229b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261229c" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1142,7 +1149,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261229b'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261229c'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1289,6 +1296,7 @@ function bind() {
     if (el.id === 'maxIntake') { if (!rangeError(el, ...(SP.intakeRange ?? [200, 20000]))) { state.maxIntake = v; touch(); } return; }
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
     if (el.id === 'risk-p') { if (!rangeError(el, ...RISK_RANGE)) { state.risk.p = v; document.querySelectorAll('input[name="risk-q"]').forEach((q) => { q.checked = +q.value === v; }); touch(); } return; }
+    if (el.id === 'risk-cv') { if (!rangeError(el, ...CV_RANGE)) { state.risk.cv = v; touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
     if (el.dataset.zprob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { mineIng(+el.dataset.zprob).z.p = v; saveMine(); renderIngredients(); touch(); } return; }
     if (el.id === 'mk-freight') { if (!rangeError(el, 0, 5000)) marketList(); return; }
@@ -1353,7 +1361,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261229b`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261229b', 'vendor/highs.mjs?v=20261229b', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261229c`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261229c', 'vendor/highs.mjs?v=20261229c', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1378,7 +1386,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261229b')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261229c')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

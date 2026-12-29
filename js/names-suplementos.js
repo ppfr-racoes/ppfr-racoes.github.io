@@ -5,6 +5,16 @@ export const LEFT_OUT = { mineral: new Set([23, 39, 40, 56]), vitaminico: new Se
 // Sources whose second element the workbook does not give: it counts as zero. (The elements: rows of NUTRIENTS.)
 export const GAPS = { 20: 4, 29: 7, 36: 3, 37: 3, 38: 3, 47: 9, 83: 6, 86: 3, 87: 3 };
 
+// Published variation of the sources' content, coefficient of variation in % (standard deviation / mean, as fed) by library column (I calcium, J phosphorus,
+// K sodium, L chlorine): INRAE-CIRAD-AFZ feed tables, feedtables.com, read on 2026-12-29. Samples, calcium/phosphorus: calcium carbonate 2458;
+// dicalcium phosphate, dihydrate 599/660; monodicalcium phosphate 109/117 (the workbook's "calcium phosphate", 17% Ca); defluorinated phosphate 151/151;
+// tricalcium phosphate 43/41; salt, sodium 176, chlorine 235. The tables give no deviation for the trace mineral sources nor for the vitamins.
+const cv = (sd, mean) => (100 * sd) / mean, each = (a, b, v) => Object.fromEntries(Array.from({ length: b - a + 1 }, (_, k) => [a + k, v]));
+export const CVS = {
+  ...each(3, 3, { I: cv(11.3, 387) }), ...each(5, 5, { I: cv(11.3, 387) }), 18: { K: cv(15.32, 380), L: cv(60.8, 585) }, 25: { I: cv(13.5, 239), J: cv(7.2, 170) },
+  ...each(26, 28, { I: cv(15.7, 173), J: cv(13.3, 222) }), ...each(30, 35, { I: cv(8.5, 306), J: cv(4.2, 182) }), ...each(41, 44, { I: cv(29.4, 367), J: cv(22.7, 173) }),
+};
+
 // first index | Portuguese | English | Spanish | the grades of a series ({}), one index each
 const table = (s) => Object.fromEntries(s.trim().split('\n').flatMap((l) => {
   const [i, pt, en, es, grades] = l.split('|');

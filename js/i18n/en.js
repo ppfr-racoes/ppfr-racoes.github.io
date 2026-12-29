@@ -375,6 +375,17 @@ export default {
     tagShort: { peru: 'TURKEYS', japonesa: 'QUAIL', bobwhite: 'BOBWHITE', marreco: 'PEKIN DUCKS', pato: 'DUCKS', angola: 'GUINEA FOWL', ganso: 'GEESE', faisao: 'PHEASANTS' },
   },
   supl: { // mineral and vitamin supplements (levels per kg of product), on top of pct
+    // the ways of formulating
+    risk: { none: 'Conventional', ing: 'Z-score per ingredient', feed: 'Z-score for the whole supplement' },
+    riskShort: { none: 'Conventional', ing: 'Per ingredient', feed: 'Whole supplement' },
+    riskText: { none: 'Uses the average content of the sources, with no safety margin.', ing: 'Deducts the safety margin of each source before formulating.', feed: 'Combines the variation of the sources and deducts a single margin, from the final supplement.' },
+    riskPub: 'With published variation:', riskPubFrom: 'Data from the INRAE-CIRAD-AFZ tables.',
+    riskCv: 'Coefficient of variation of the other sources', riskCvAll: 'Coefficient of variation of the sources',
+    riskCvNote: 'The tables consulted do not give the variation of trace minerals and vitamins. The initial value, 5%, is based on the published variation of limestone, phosphates and salt. Replace it with the value obtained from your suppliers’ certificates of analysis.',
+    riskOwnNote: 'Select a source and enter the standard deviation of each nutrient, from the supplier’s certificates of analysis or laboratory analyses. It replaces the values above.',
+    riskLegend: { ing: 'Provided: content with the margin of each source already deducted, at {p}% probability.', feed: 'Provided: average content of the supplement. With margin: content reached with at least {p}% probability, which must cover the requirement.' },
+    riskCompareNote: 'Same ingredients, prices and requirements. Probability used in the Z-score options: {p}%. When each nutrient comes from a single source, the two Z-score options give the same result.',
+    riskLowNote: 'Lowest probability: the chance that a batch meets the level of the nutrient closest to its limit. It assumes that the sources vary independently and follow the normal distribution, and it holds for each nutrient separately. It does not include vitamin losses during storage.',
     animal: 'Supplement', basisDiet: 'Levels per kg of supplement', costPer100: '$ per tonne of supplement', costFeed: '$ per tonne of feed', amountUnitDiet: 'per kg',
     nutBasis: 'As in the original workbook, the minimum and maximum apply to every table and are compared with the content per kg of supplement, in the same unit as the content per kg of ingredient.',
     legend: '* below 99% of the requirement · ** below 98% · *** below 95%. Grey values are for information only: they are not part of the optimization.',

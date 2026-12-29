@@ -1,13 +1,15 @@
-// The three ways of formulating, every animal with Z-score feeds (S.zFeeds; not the supplements). `risk` = { mode, p }:
+// The three ways of formulating, in every animal and in the supplements. `risk` = { mode, p }, and cv in the supplements (S.cvs, below):
 //   none: the mean composition of the table (the workbook's own way). Z-score feeds the user puts on the list keep their own probability.
 //   ing:  the Z-score of each ingredient. Every feed with standard deviations enters with its mean less z deviations: the workbook's own
 //         Z-score feeds (broilers: Ingredientes 343, 345 and 347; the others: tools/zscore.mjs) and those of the user (js/mine.js), all at the probability p.
 //   feed: the Z-score of the whole feed. The feeds enter at their mean, and the margin is taken once, from the deviation of the mixture (engine/ppfr.js).
 //   mean: only for the comparison: every feed at its mean, whatever is on the list.
-import { normsinv } from '../engine/xl.js?v=20261229b';
+import { normsinv, colStr } from '../engine/xl.js?v=20261229c';
 
 export const RISK = { mode: 'none', p: 75 }, RISK_RANGE = [50, 99], RISK_P = [75, 84, 95];
-export const okRisk = (r) => !!r && ['none', 'ing', 'feed'].includes(r.mode) && typeof r.p === 'number' && r.p >= RISK_RANGE[0] && r.p <= RISK_RANGE[1];
+export const RISK_CV = 5, CV_RANGE = [0, 30];
+export const okRisk = (r) => !!r && ['none', 'ing', 'feed'].includes(r.mode) && typeof r.p === 'number' && r.p >= RISK_RANGE[0] && r.p <= RISK_RANGE[1]
+  && (r.cv === undefined || (typeof r.cv === 'number' && r.cv >= CV_RANGE[0] && r.cv <= CV_RANGE[1]));
 export const zOfP = (p) => (p === 50 ? 0 : normsinv(p / 100));
 
 const ownZ = (st, index) => st.custom?.ings.find((x) => x.z && x.index === index);
@@ -51,9 +53,24 @@ export function adjust(p, S) {
   }
 }
 
+// The supplements: their workbooks have no deviations and no Z-score feeds. S.cvs has the coefficients of variation, in %, that are published
+// (js/names-suplementos.js), { index: { column: cv } }; every other source, and what the user adds, takes the one the user sets, risk.cv.
+const cvSd = (book, S, index, cv = RISK_CV) => Object.fromEntries(S.sdRows.flatMap((fr) => {
+  const c = colStr(fr - 1), mean = Number(book.get('Ingredientes', c + S.rowOf(index))) || 0, d = +((mean * (S.cvs[index]?.[c] ?? cv)) / 100).toPrecision(6);
+  return d > 0 ? [[c, d]] : [];
+}));
+// Their Z-score of the ingredients: the sources of the list, lowered in the formulation's own copy of the library. p.meanAgain() puts the means back.
+export function lower(p, st, S) {
+  const I = 'Ingredientes', z = zOfP(st.risk.p), cells = [...new Set(arrange(st, S).ingredients.map((x) => x.index))].filter((i) => !ownZ(st, i))
+    .flatMap((i) => Object.entries(cvSd(p.book, S, i, st.risk.cv)).map(([c, d]) => { const a = c + S.rowOf(i); return [a, Number(p.book.get(I, a)), d, p.book.inputs[`${I}!${a}`]]; }));
+  for (const [a, mean, d] of cells) p.set(I, a, Math.max(0, mean - z * d));
+  p.meanAgain = () => { for (const [a, , , was] of cells) if (was === undefined) p.book.unset(I, a); else p.set(I, a, was); };
+}
+
 // The workbook's standard deviations of a library feed, { column: deviation }, or null. The other animals' stand in the formulas of its Z-score
 // feed, =MAX(0,I103+'Z-score'!$C$2*9.4) (C = -z); the broilers', in the row under it. Fat has a negative one: the workbook adds it.
-export function bookSd(book, S, index) {
+export function bookSd(book, S, index, cv) {
+  if (S.cvs) return cvSd(book, S, index, cv);
   const z = S.zFeeds?.find((x) => x[0] === index)?.[1]; if (!z) return null;
   const r = S.rowOf(z) + 1, out = {};
   for (const a of rowCells(book.sheets.Ingredientes, r - 1)) { const m = /([+-])'Z-score'!\$C\$\d+\*([\d.e-]+)\)$/.exec(String(book.sheets.Ingredientes[a][0])); if (m) out[a.replace(/\d+/, '')] = m[1] === '-' ? -m[2] : +m[2]; }
@@ -70,7 +87,7 @@ function rowCells(sheet, r) {
 }
 // The places of the list whose ingredient has standard deviations, for engine/ppfr.js.
 export const sdsOf = (book, st, S) => st.ingredients.flatMap((x, i) => {
-  const own = ownZ(st, x.index), key = meanOf(st, S, x.index), sd = own ? fit(own.z.sd, S) : bookSd(book, S, key);
+  const own = ownZ(st, x.index), key = meanOf(st, S, x.index), sd = own ? fit(own.z.sd, S) : bookSd(book, S, key, st.risk?.cv);
   if (!sd || !Object.keys(sd).length) return [];
   const twins = Object.fromEntries(Object.entries(S.alsoIn ?? {}).flatMap(([c, d]) => (sd[c] ? [[d, sd[c]]] : []))); // a figure written in two columns
   return [{ i, key, sd: { ...sd, ...twins, ...workedOut(book, S, S.rowOf(key), sd) } }];

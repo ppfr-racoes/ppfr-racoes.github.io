@@ -375,6 +375,17 @@ export default {
     tagShort: { peru: 'PERUS', japonesa: 'CODORNAS', bobwhite: 'BOBWHITE', marreco: 'MARRECOS', pato: 'PATOS', angola: 'ANGOLAS', ganso: 'GANSOS', faisao: 'FAISÕES' },
   },
   supl: { // mineral and vitamin supplements (levels per kg of product), on top of pct
+    // the ways of formulating
+    risk: { none: 'Convencional', ing: 'Z-score nos ingredientes', feed: 'Z-score no suplemento todo' },
+    riskShort: { none: 'Convencional', ing: 'Nos ingredientes', feed: 'No suplemento todo' },
+    riskText: { none: 'Utiliza o teor médio das fontes, sem margem de segurança.', ing: 'Desconta a margem de segurança de cada fonte antes de formular.', feed: 'Combina a variação das fontes e desconta uma só margem, no suplemento final.' },
+    riskPub: 'Com variação publicada:', riskPubFrom: 'Dados das tabelas INRAE-CIRAD-AFZ.',
+    riskCv: 'Coeficiente de variação das demais fontes', riskCvAll: 'Coeficiente de variação das fontes',
+    riskCvNote: 'As tabelas consultadas não informam a variação dos microminerais e das vitaminas. O valor inicial, 5%, tem como referência a variação publicada de calcário, fosfatos e sal. Substitua-o pelo valor obtido nos laudos dos fornecedores.',
+    riskOwnNote: 'Selecione uma fonte e informe o desvio padrão de cada nutriente, a partir dos laudos do fornecedor ou de análises de laboratório. Ele substitui os valores acima.',
+    riskLegend: { ing: 'Fornecido: teor com a margem de cada fonte já descontada, a {p}% de probabilidade.', feed: 'Fornecido: teor médio do suplemento. Com a margem: teor atingido com pelo menos {p}% de probabilidade, que deve cobrir a exigência.' },
+    riskCompareNote: 'Mesmos ingredientes, preços e exigências. Probabilidade utilizada nas opções com Z-score: {p}%. Quando cada nutriente vem de uma só fonte, as duas opções com Z-score dão o mesmo resultado.',
+    riskLowNote: 'Menor probabilidade: a chance de uma batida atender ao nível do nutriente mais próximo do limite. Considera que as fontes variam de forma independente e segundo a distribuição normal, e vale para cada nutriente separadamente. Não inclui as perdas de vitaminas durante o armazenamento.',
     animal: 'Suplemento', basisDiet: 'Níveis por kg de suplemento', costPer100: '$ por tonelada de suplemento', costFeed: '$ por tonelada de ração', amountUnitDiet: 'por kg',
     nutBasis: 'Assim como na planilha original, o mínimo e o máximo se aplicam a todas as tabelas e são comparados com o teor por kg de suplemento, na mesma unidade do teor por kg de ingrediente.',
     legend: '* abaixo de 99% da exigência · ** abaixo de 98% · *** abaixo de 95%. Valores em cinza são apenas informativos e não participam da otimização.',

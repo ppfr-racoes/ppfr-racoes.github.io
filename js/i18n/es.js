@@ -376,6 +376,17 @@ export default {
     tagShort: { peru: 'PAVOS', japonesa: 'CODORNICES', bobwhite: 'BOBWHITE', marreco: 'PATOS PEKÍN', pato: 'PATOS', angola: 'PINTADAS', ganso: 'GANSOS', faisao: 'FAISANES' },
   },
   supl: { // mineral and vitamin supplements (levels per kg of product), on top of pct
+    // the ways of formulating
+    risk: { none: 'Convencional', ing: 'Z-score en los ingredientes', feed: 'Z-score en todo el suplemento' },
+    riskShort: { none: 'Convencional', ing: 'En los ingredientes', feed: 'En todo el suplemento' },
+    riskText: { none: 'Utiliza el contenido medio de las fuentes, sin margen de seguridad.', ing: 'Descuenta el margen de seguridad de cada fuente antes de formular.', feed: 'Combina la variación de las fuentes y descuenta un solo margen, en el suplemento final.' },
+    riskPub: 'Con variación publicada:', riskPubFrom: 'Datos de las tablas INRAE-CIRAD-AFZ.',
+    riskCv: 'Coeficiente de variación de las demás fuentes', riskCvAll: 'Coeficiente de variación de las fuentes',
+    riskCvNote: 'Las tablas consultadas no informan la variación de los microminerales y las vitaminas. El valor inicial, 5%, tiene como referencia la variación publicada de caliza, fosfatos y sal. Sustitúyalo por el valor obtenido en los certificados de análisis de los proveedores.',
+    riskOwnNote: 'Seleccione una fuente e indique la desviación estándar de cada nutriente, a partir de los certificados del proveedor o de análisis de laboratorio. Sustituye los valores anteriores.',
+    riskLegend: { ing: 'Aportado: contenido con el margen de cada fuente ya descontado, al {p}% de probabilidad.', feed: 'Aportado: contenido medio del suplemento. Con el margen: contenido alcanzado con al menos {p}% de probabilidad, que debe cubrir el requerimiento.' },
+    riskCompareNote: 'Los mismos ingredientes, precios y requerimientos. Probabilidad utilizada en las opciones con Z-score: {p}%. Cuando cada nutriente proviene de una sola fuente, las dos opciones con Z-score dan el mismo resultado.',
+    riskLowNote: 'Menor probabilidad: la posibilidad de que un lote cumpla el nivel del nutriente más cercano al límite. Considera que las fuentes varían de forma independiente y según la distribución normal, y vale para cada nutriente por separado. No incluye las pérdidas de vitaminas durante el almacenamiento.',
     animal: 'Suplemento', basisDiet: 'Niveles por kg de suplemento', costPer100: '$ por tonelada de suplemento', costFeed: '$ por tonelada de ración', amountUnitDiet: 'por kg',
     nutBasis: 'Al igual que en la planilla original, el mínimo y el máximo se aplican a cualquier tabla y se comparan con el contenido por kg de suplemento, en la misma unidad del contenido por kg de ingrediente.',
     legend: '* debajo del 99% del requerimiento · ** debajo del 98% · *** debajo del 95%. Los valores en gris son solo informativos y no participan en la optimización.',

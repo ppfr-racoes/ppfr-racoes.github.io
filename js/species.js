@@ -2,32 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261229b';
-import { Frango } from '../engine/frango.js?v=20261229b';
-import { Lucro } from '../engine/lucro.js?v=20261229b';
-import { STRAINS } from '../engine/cortes.js?v=20261229b';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261229b';
-import { Leite, nextCol } from '../engine/leite.js?v=20261229b';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229b';
-import { feedName, BANNED } from './names-leite.js?v=20261229b';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229b';
-import * as BEEF from './names-corte.js?v=20261229b';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229b';
-import * as PET from './names-pet.js?v=20261229b';
-import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229b';
-import * as HORSE from './names-equinos.js?v=20261229b';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229b';
-import * as FISH from './names-peixes.js?v=20261229b';
-import * as RABBIT from './names-coelhos.js?v=20261229b';
-import * as BIRD from './names-aves.js?v=20261229b';
-import * as SUPP from './names-suplementos.js?v=20261229b';
-import { colNum, colStr } from '../engine/xl.js?v=20261229b';
-import { RISK, okRisk } from './zscore.js?v=20261229b';
-import * as SW from './sets.js?v=20261229b';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229b';
-import * as SHEET_SW from './sheet.js?v=20261229b';
-import * as SHEET_FR from './sheet-frango.js?v=20261229b';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261229b';
+import { PPFR } from '../engine/ppfr.js?v=20261229c';
+import { Frango } from '../engine/frango.js?v=20261229c';
+import { Lucro } from '../engine/lucro.js?v=20261229c';
+import { STRAINS } from '../engine/cortes.js?v=20261229c';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261229c';
+import { Leite, nextCol } from '../engine/leite.js?v=20261229c';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229c';
+import { feedName, BANNED } from './names-leite.js?v=20261229c';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229c';
+import * as BEEF from './names-corte.js?v=20261229c';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229c';
+import * as PET from './names-pet.js?v=20261229c';
+import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229c';
+import * as HORSE from './names-equinos.js?v=20261229c';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229c';
+import * as FISH from './names-peixes.js?v=20261229c';
+import * as RABBIT from './names-coelhos.js?v=20261229c';
+import * as BIRD from './names-aves.js?v=20261229c';
+import * as SUPP from './names-suplementos.js?v=20261229c';
+import { colNum, colStr } from '../engine/xl.js?v=20261229c';
+import { RISK, RISK_CV, okRisk } from './zscore.js?v=20261229c';
+import * as SW from './sets.js?v=20261229c';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229c';
+import * as SHEET_SW from './sheet.js?v=20261229c';
+import * as SHEET_FR from './sheet-frango.js?v=20261229c';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261229c';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -94,8 +94,8 @@ const suinos = {
 
 // ---------- the three ways of formulating (js/zscore.js) ----------
 const withRisk = (st) => (okRisk(st.risk) ? st : { ...st, risk: { ...RISK } }); // what was kept before they existed is the conventional one
-const riskLink = (st) => (st.risk && st.risk.mode !== 'none' ? { r: [st.risk.mode, st.risk.p] } : {});
-const linkRisk = (d) => { const risk = d.r == null ? { ...RISK } : { mode: d.r?.[0], p: d.r?.[1] }; return okRisk(risk) && risk; }; // false if damaged
+const riskLink = (st) => (st.risk && st.risk.mode !== 'none' ? { r: [st.risk.mode, st.risk.p, ...(st.risk.cv == null ? [] : [st.risk.cv])] } : {});
+const linkRisk = (d) => { const risk = d.r == null ? { ...RISK } : { mode: d.r?.[0], p: d.r?.[1], ...(d.r?.[2] === undefined ? {} : { cv: d.r[2] }) }; return okRisk(risk) && risk; }; // false if damaged
 // ---------- broilers ----------
 const FR_MINERALS = ['CI61', 'CI62', 'CI63', 'CI64', 'CI65']; // Nutrientes: Cu, Fe, Mn, Se, Zn (1 inorganic, 2 organic)
 const FR_PROB = ['J563', 'R563', 'Z563']; // Ingredientes: probability of success of the Z-score corn, soybean meal, corn gluten
@@ -899,8 +899,19 @@ export const Z_FEEDS = {
   equinos: [208, 230, 289], peixes: [3, 4, 2], coelhos: [43, 65], avestruz: [43, 65, 47], exoticas: [43, 65, 47],
 };
 const Z_ENERGY = { poedeiras: 'sd', avestruz: 'sd', exoticas: 'sd', caes: 'calc', gatos: 'calc' }; // the deviation is of the birds' energy; the pets' is worked out from the composition; the others' stays at the mean
+// The supplements have the three ways of formulating too, with coefficients of variation instead of those feeds (js/zscore.js).
+const withCv = (S) => {
+  const cv = (st) => (st.risk.cv === undefined ? { ...st, risk: { ...st.risk, cv: RISK_CV } } : st);
+  return {
+    ...S, zFeeds: [], cvs: S.id === 'vitaminico' ? {} : SUPP.CVS, sdRows: listTo(S.nutSlots[0] - (S.id === 'vitaminico' ? 11 : 10), 10), // the named nutrients, less the dry matter and the inert carrier
+    defaults: (get) => cv({ ...S.defaults(get), risk: { ...RISK } }), upgrade: (st) => cv(withRisk(st)),
+    encode: (st) => ({ ...S.encode(st), ...riskLink(st) }),
+    decode(d) { const s = S.decode(d), risk = linkRisk(d); return s && risk && cv({ ...s, risk }); },
+  };
+};
 const withZ = (S) => {
   const feeds = Z_FEEDS[S.id];
+  if (S.Engine.prototype instanceof Suplemento || S.Engine === Suplemento) return withCv(S);
   if (!feeds) return S;
   const first = S.free[1] - feeds.length + 1, from = (i) => feeds[i - first], cell = (k) => 'B' + (2 + k), probs = (get) => feeds.map((_, k) => get('Z-score', cell(k)));
   const orBase = (f) => f && ((get, index, ...a) => f(get, from(index) ?? index, ...a));
