@@ -2,9 +2,11 @@
 //   none: the mean composition of the table (the workbook's own way). Z-score feeds the user puts on the list keep their own probability.
 //   ing:  the Z-score of each ingredient. Every feed with standard deviations enters with its mean less z deviations: the workbook's own
 //         Z-score feeds (broilers: Ingredientes 343, 345 and 347; the others: tools/zscore.mjs) and those of the user (js/mine.js), all at the probability p.
+//         The deviations of the published tables (js/desvios.js) are taken off in the formulation's own copy of the library (adjust).
 //   feed: the Z-score of the whole feed. The feeds enter at their mean, and the margin is taken once, from the deviation of the mixture (engine/ppfr.js).
 //   mean: only for the comparison: every feed at its mean, whatever is on the list.
-import { normsinv } from '../engine/xl.js?v=20261229b';
+import { normsinv } from '../engine/xl.js?v=20261229c';
+import { NUTS, CV, COLS, FEEDS } from './desvios.js?v=20261229c';
 
 export const RISK = { mode: 'none', p: 75 }, RISK_RANGE = [50, 99], RISK_P = [75, 84, 95];
 export const okRisk = (r) => !!r && ['none', 'ing', 'feed'].includes(r.mode) && typeof r.p === 'number' && r.p >= RISK_RANGE[0] && r.p <= RISK_RANGE[1];
@@ -43,22 +45,62 @@ export function arrange(st, S) {
 // the dry matter is the intake, not a nutrient (S.atMean): with less of it the feed would fit more than the largest intake, at the same energy.
 const fit = (sd, S) => (S.atMean || S.fatLeast ? Object.fromEntries(Object.entries(sd).flatMap(([c, d]) => (S.atMean?.includes(c) ? [] : [[c, S.fatLeast ? Math.abs(d) : d]]))) : sd);
 // The same in the Z-score feeds of tools/zscore.mjs, for the Z-score of the ingredients; picked by hand, they stay as they are.
-export function adjust(p, S) {
+export function adjust(p, S, st) {
   const I = 'Ingredientes', cells = p.json.sheets[I];
   for (const [from, z] of S.atMean || S.fatLeast ? S.zFeeds : []) for (const a of rowCells(cells, S.rowOf(z))) {
     const c = a.replace(/\d+/, ''), f = String(cells[a][0]);
     if (S.atMean?.includes(c)) p.set(I, a, `=${c}${S.rowOf(from)}`); else if (S.fatLeast && f.includes("-'Z-score'!")) p.set(I, a, f.replace("-'Z-score'!", "+'Z-score'!"));
   }
+  // The published tables: every other feed of the list, and what the workbook's Z-score feeds leave at the mean (the amino acids). Only what the chosen
+  // requirements have a minimum for: taking a margin off the fibre, say, would loosen its maximum. (Dogs and cats: their energy is worked out from the rest.)
+  const z = zOfP(st.risk.p), least = S.zEnergy === 'calc' ? null : leastCols(p, S), put = new Map();
+  for (const { index } of st.ingredients) {
+    if (ownZ(st, index)) continue;
+    const from = S.zFeeds.find((x) => x[1] === index)?.[0], key = from ?? index, had = from ? rowSd(p.json, S, from) : {};
+    for (const [c, d] of Object.entries(tableSd(p.book, S, key))) if (!(c in had) && (!least || least.has(c))) put.set(c + S.rowOf(index), Math.max(0, Number(p.book.get(I, c + S.rowOf(key))) - z * d));
+  }
+  // Dogs and cats: less protein or fibre gives more energy in the sheet's formula, so energy worked out from the lowered figures could come out above the
+  // mean. It is the energy of the mean composition less z times the deviation that the whole feed's margin uses.
+  if (S.zEnergy === 'calc') for (const { index } of st.ingredients) {
+    if (ownZ(st, index)) continue;
+    const key = meanOf(st, S, index), sd = bookSd(p.book, S, key); if (!sd) continue;
+    for (const [c, d] of Object.entries(workedOut(p.book, S, S.rowOf(key), sd))) put.set(c + S.rowOf(index), Math.max(0, Number(p.book.get(I, c + S.rowOf(key))) - z * Math.abs(d)));
+  }
+  for (const [a, v] of put) p.set(I, a, v);
+  p.unZ = () => { for (const a of put.keys()) p.book.unset(I, a); }; // back to the library's means
+}
+// The library columns the chosen requirements have a minimum for: Formular row fr reads Nutrientes C, nutOff rows above; a formula may follow the diet.
+export const leastCols = (p, S) => new Map([...p.marginCols()].filter(([fr]) => { const a = 'C' + (fr - (S.nutOff ?? 2)); return Number(p.book.get('Nutrientes', a)) > 0 || String(p.book.raw('Nutrientes', a)?.[0])[0] === '='; }).map(([fr, c]) => [c.col, fr]));
+
+// The deviations of the published tables for a library feed, { column: deviation }: the coefficient of variation of the feed (js/desvios.js, written by
+// tools/desvios.mjs) times the library's own mean. Broilers' energy has one too; that of the other birds is the same column of theirs.
+const parsed = new Map(), pairs = (t) => t.split(' ').map((x) => x.split(':')), KIN = { lucro: 'frango', gatos: 'caes' };
+function tableOf(S) {
+  const id = KIN[S.id] ?? S.id;
+  if (!parsed.has(id)) parsed.set(id, FEEDS[id] ? { cols: pairs(COLS[id]).map(([c, n]) => [c, NUTS.indexOf(n)]), feeds: new Map(pairs(FEEDS[id]).map(([i, k]) => [+i, k])) } : null);
+  return parsed.get(id);
+}
+export const tableCount = (S) => tableOf(S)?.feeds.size ?? 0; // how many ingredients of the library have deviations
+export function tableSd(book, S, index) {
+  const T = tableOf(S), cv = CV[T?.feeds.get(index)], out = {}; if (!cv) return out;
+  for (const [c, n] of T.cols) { const mean = Number(book.get('Ingredientes', c + S.rowOf(index))); if (cv[n] && mean > 0) out[c] = +((mean * cv[n]) / 100).toPrecision(6); }
+  return out;
 }
 
 // The workbook's standard deviations of a library feed, { column: deviation }, or null. The other animals' stand in the formulas of its Z-score
 // feed, =MAX(0,I103+'Z-score'!$C$2*9.4) (C = -z); the broilers', in the row under it. Fat has a negative one: the workbook adds it.
+// What the workbook gives no deviation for has that of the published tables.
 export function bookSd(book, S, index) {
-  const z = S.zFeeds?.find((x) => x[0] === index)?.[1]; if (!z) return null;
-  const r = S.rowOf(z) + 1, out = {};
-  for (const a of rowCells(book.sheets.Ingredientes, r - 1)) { const m = /([+-])'Z-score'!\$C\$\d+\*([\d.e-]+)\)$/.exec(String(book.sheets.Ingredientes[a][0])); if (m) out[a.replace(/\d+/, '')] = m[1] === '-' ? -m[2] : +m[2]; }
-  if (Object.keys(out).length) return fit(out, S);
-  for (const a of rowCells(book.sheets.Ingredientes, r)) { const v = book.raw('Ingredientes', a)?.[0]; if (typeof v === 'number' && v) out[a.replace(/\d+/, '')] = v; }
+  if (!S.zFeeds) return null;
+  const out = { ...tableSd(book, S, index), ...fit(rowSd(book, S, index), S) };
+  return Object.keys(out).length ? out : null;
+}
+function rowSd({ sheets }, S, index) { // the workbook's alone
+  const z = S.zFeeds.find((x) => x[0] === index)?.[1], out = {}; if (!z) return out;
+  const r = S.rowOf(z) + 1, I = sheets.Ingredientes;
+  for (const a of rowCells(I, r - 1)) { const m = /([+-])'Z-score'!\$C\$\d+\*([\d.e-]+)\)$/.exec(String(I[a][0])); if (m) out[a.replace(/\d+/, '')] = m[1] === '-' ? -m[2] : +m[2]; }
+  if (Object.keys(out).length) return out;
+  for (const a of rowCells(I, r)) { const v = I[a][0]; if (typeof v === 'number' && v) out[a.replace(/\d+/, '')] = v; }
   return out;
 }
 const NOT_NUT = new Set(['A', 'B', 'C', 'D', 'E', 'F']), rows = new WeakMap(); // the index, the name, the price and the limits

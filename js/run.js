@@ -1,8 +1,8 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261229b';
-import { apply } from './mine.js?v=20261229b';
-import { arrange, adjust, sdsOf, normsdist } from './zscore.js?v=20261229b';
+import { SPECIES } from './species.js?v=20261229c';
+import { apply } from './mine.js?v=20261229c';
+import { arrange, adjust, sdsOf, normsdist } from './zscore.js?v=20261229c';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -11,7 +11,7 @@ export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 export const configure = (p, asked) => {
   const S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
   S.configure(p, st); if (st.custom) apply(p, S, st.custom);
-  if (asked.risk?.mode === 'ing' && S.zFeeds) adjust(p, S);
+  if (asked.risk?.mode === 'ing' && S.zFeeds) adjust(p, S, st);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
 };
 // `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
@@ -78,7 +78,7 @@ export function compareModes(json, highs, st) {
     if (s.status !== 'Optimal') return { mode, status: s.status };
     const out = { mode, status: s.status, cost: costOf(r, st), profit: s.profit?.value, E: s.E };
     arrange({ ...st, risk: { ...st.risk, mode: 'mean' } }, S).ingredients.forEach((x, i) => p.book.set('Ingredientes', 'B' + (5 + i), x.index)); // back to the mean composition
-    p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
+    p.unZ?.(); p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
     for (const [fr, forms] of p.spreadForms()) {
       const sd = p.asks(fr) ? p.spread(forms, s.E).s : 0; if (!(sd > 1e-12)) continue;
       const J = Number(p.book.get(F, 'J' + fr)), I = Number(p.book.get(F, 'I' + fr)), chance = normsdist((J - I) / sd);
