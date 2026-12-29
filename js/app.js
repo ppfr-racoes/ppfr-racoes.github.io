@@ -1,14 +1,14 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261229a';
-import { applyToBook } from './sheet.js?v=20261229a';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261229a';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261229a';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261229a';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261229a';
-import * as MINE from './mine.js?v=20261229a';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261229a';
-import { withProfit } from '../engine/lucro.js?v=20261229a';
-import { normsinv } from '../engine/xl.js?v=20261229a';
-import { RISK_RANGE, RISK_P, bookSd } from './zscore.js?v=20261229a';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261229b';
+import { applyToBook } from './sheet.js?v=20261229b';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261229b';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261229b';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261229b';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261229b';
+import * as MINE from './mine.js?v=20261229b';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261229b';
+import { withProfit } from '../engine/lucro.js?v=20261229b';
+import { normsinv } from '../engine/xl.js?v=20261229b';
+import { RISK_RANGE, RISK_P, bookSd } from './zscore.js?v=20261229b';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -72,7 +72,7 @@ const label = (s) => esc(s).replace(/\bk(g|cal)\b/g, '<span class="lc">$&</span>
 const baseCell = (s, a) => base.get(s, a);
 const mineIng = (index) => mine.ings.find((x) => x.index === index);
 const point = (s, l) => (l === 'en' ? s.replace(/(\d),(?=\d{1,2}(?!\d))/g, '$1.') : s); // a few workbook names carry a decimal comma: "7,86%"
-const riskOn = () => !!state?.risk && state.risk.mode !== 'none'; // broilers: a Z-score way of formulating is chosen (js/zscore.js)
+const riskOn = () => !!state?.risk && state.risk.mode !== 'none'; // a Z-score way of formulating is chosen (js/zscore.js)
 const ingName = (index, l = lang) => (mineIng(index)?.z ? `${ingName(mineIng(index).z.from, l)} · ${riskOn() ? t().riskOwn : `Z-score ${plain(mineIng(index).z.p)}%`}` : mineIng(index)?.name) ?? point(kg(SP.ingName(cell, index, l)), l);
 const nutName = (fr) => mine.nuts.find((n) => n.fr === fr)?.name ?? kg(SP.nutName(cell, fr, lang));
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -324,7 +324,7 @@ function renderAnimal() {
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   wholeText($('#animal')); checkFields();
 }
-// Broilers: the way of formulating. With a Z-score, one probability for the whole formulation, and what has a standard deviation.
+// The way of formulating. With a Z-score, one probability for the whole formulation, and what has a standard deviation.
 function riskField() {
   const L = t(), { mode, p } = state.risk, on = mode !== 'none';
   return `<fieldset class="calc risk" id="risk"><legend>${esc(L.riskTitle)}</legend>
@@ -334,12 +334,15 @@ function riskField() {
       <div id="risk-with">${riskWith()}</div>${ownZ()}` : ''}</fieldset>`;
 }
 function riskWith() { // which ingredients of the list have standard deviations, and for which nutrients
-  const L = t(), and = (xs) => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(xs), cols = new Map(COMP.map((c) => [c.col, c.fr])), min = SP.riskRows;
+  const L = t(), and = (xs) => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(xs), p = new SP.Engine(json, null); configure(p, structuredClone({ ...state, custom: mine }));
+  const asked = (fr) => { const a = 'C' + (fr - nutOff(SP)); return num(p.book.get('Nutrientes', a)) > 0 || String(p.book.raw('Nutrientes', a)?.[0])[0] === '='; }; // the chosen table's minimums; a formula may follow the diet
+  const cols = new Map([...p.marginCols()].filter(([fr]) => asked(fr)).map(([fr, c]) => [c.col, fr]));
   const list = state.ingredients.map((x) => ({ name: ingName(mineIng(x.index)?.z?.from ?? x.index), sd: mineIng(x.index)?.z?.sd ?? bookSd(base, SP, SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? x.index) })).filter((x) => x.sd);
-  if (!list.length) return `<p class="note"><strong>${esc(L.riskNo)}</strong></p>`;
-  const nuts = [...new Set(list.flatMap((x) => Object.keys(x.sd)))].map((c) => cols.get(c)).filter((fr) => min(fr)).sort((a, b) => a - b).map((fr) => trim(nutName(fr)).replace(/\s*,?\s*%$/, ''));
-  return `<p class="note"><strong>${esc(L.riskHas)}</strong> ${esc(and(list.map((x) => x.name)))}. ${esc(fill(L.riskNuts, { x: and(nuts) }))}</p><p class="note">${esc(L.riskRest)}</p>`;
+  if (!list.length) return `<p class="note"><strong>${esc(fill(L.riskNo, { x: sdFeeds() }))}</strong></p>`;
+  const nuts = [...new Set(list.flatMap((x) => Object.keys(x.sd)))].map((c) => cols.get(c) ?? cols.get(SP.alsoIn?.[c])).filter(Boolean).sort((a, b) => a - b).map((fr) => trim(nutName(fr)).replace(/\s*,?\s*%$/, ''));
+  return `<p class="note"><strong>${esc(L.riskHas)}</strong> ${esc(and(list.map((x) => x.name)))}. ${nuts.length ? esc(fill(L.riskNuts, { x: and(nuts) })) : ''}</p><p class="note">${esc(L.riskRest)}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p>`;
 }
+const sdFeeds = () => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(SP.zFeeds.map(([i]) => ingName(i))); // the library's feeds with standard deviations
 const isZFeed = (index) => SP.zFeeds?.some(([, z]) => z === index);
 function plainFeeds() { // the Z-score is applied by itself: the workbook's Z-score feeds give their place to the plain ones
   const had = state.ingredients.some((x) => isZFeed(x.index)); if (!had) return false;
@@ -357,7 +360,7 @@ function ownZ() { // the ingredients the user gave a Z-score of their own (js/mi
   return `<h3 class="mine-h">${esc(on ? L.riskOwnTitle : L.zOwn)}</h3>
     ${list.length ? `<div class="grid">${list.map((x) => `<div class="z-own">${on ? `<span class="label">${esc(ingName(x.z.from))}</span>` : numField('zprob-' + x.index, ingName(x.z.from), x.z.p, SP.probRange ?? [1, 99], '%', ` data-zprob="${x.index}"`)}
       <div class="z-act"><button type="button" class="link" data-edit-z="${x.index}" aria-label="${esc(`${L.edit}: ${ingName(x.index)}`)}">${esc(L.edit)}</button><button type="button" class="link" data-del-ing="${x.index}" aria-label="${esc(`${L.del}: ${ingName(x.index)}`)}">${esc(L.del)}</button></div></div>`).join('')}</div>` : ''}
-    <p class="note">${esc(on ? L.riskOwnNote : L.zOwnNote)}</p>
+    <p class="note">${esc(on ? fill(L.riskOwnNote, { x: sdFeeds() }) : L.zOwnNote)}</p>
     <div class="mine-actions"><button type="button" class="act" id="new-z"${MINE.freeIndexes(SP, baseCell, mine) ? '' : ' disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(on ? L.riskOwnAdd : L.zAdd)}</span></button></div>`;
 }
 
@@ -1048,17 +1051,18 @@ const MODE_AT = { none: 'mean', ing: 'ing', feed: 'feed' };
 function riskPanel(r) {
   const L = t(), c = r.modes, { mode, p } = r.st.risk;
   if (!c) return `<p class="legend" id="risk-wait" role="status">${esc(L.riskWait)}</p>`;
+  const unit = SP.unit === '%' ? '%' : r.daily ? L.amountUnitDay : L.amountUnitDiet, dec = r.daily && !SP.noCosts ? (SP.unit === 'kg' ? 3 : 4) : 2;
   const lucro = c.some((x) => x.profit != null), val = (x) => (lucro ? x.profit : x.cost), by = Object.fromEntries(c.map((x) => [x.mode, x])), all = Object.entries(MODE_AT).map(([m, k]) => ({ m, x: by[k], ok: by[k].status === 'Optimal' })), ref = all[0];
   const same = r.st.ingredients.map((x) => SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? mineIng(x.index)?.z?.from ?? x.index), rows = [...new Set(same)].map((index) => ({ index, v: all.map(({ x, ok }) => (ok ? x.E.reduce((t, e, i) => t + (same[i] === index ? e : 0), 0) : null)) })).filter((o) => o.v.some((v) => v > 1e-9)).sort((a, b) => Math.max(...b.v) - Math.max(...a.v));
   const manual = mode === 'none' && r.st.ingredients.some((x, i) => (isZFeed(x.index) || mineIng(x.index)?.z) && r.s.E[i] > 1e-9);
   return `<h3 class="costs-h">${esc(L.riskCompare)}</h3><p class="legend lead">${esc(fill(L.riskCompareNote, { p: plain(p) }))}${manual ? ' ' + esc(L.riskManual) : ''}</p>
-    <table class="data risk-t"><thead><tr><th scope="col">${esc(L.riskTitle)}</th><th scope="col" class="n">${esc(lucro ? L.profitPer1000 : L.costPer100)}</th><th scope="col" class="n opt">${esc(L.diffCol)}</th><th scope="col" class="n">${esc(L.riskLow)}</th></tr></thead>
+    <table class="data risk-t"><thead><tr><th scope="col">${esc(L.riskTitle)}</th><th scope="col" class="n">${esc(lucro ? L.profitPer1000 : r.daily ? L.costDay : costUnit(r.set))}</th><th scope="col" class="n opt">${esc(L.diffCol)}</th><th scope="col" class="n">${esc(L.riskLow)}</th></tr></thead>
     <tbody>${all.map(({ m, x, ok }) => `<tr${m === mode ? ' class="is-now"' : ''}><th scope="row">${esc(L.risk[m])}${m === mode ? ` <span class="chip">${esc(L.riskNow)}</span>` : ` <button type="button" class="link" data-use-risk="${m}" aria-label="${esc(`${L.riskUse}: ${L.risk[m]}`)}">${esc(L.riskUse)}</button>`}</th>
-      ${ok ? `<td class="n fig prov">${fmt(val(x), 2)}</td><td class="n fig opt">${m === 'none' || !ref.ok ? '' : signed(val(x) - val(ref.x), 2)}</td><td class="n fig">${x.chance == null ? '–' : `${fmt(Math.floor(x.chance * 1000 + 1e-4) / 10, 1)}% <small>${esc(trim(nutName(x.fr)).replace(/\s*,?\s*%$/, ''))}</small>`}</td>` : `<td class="n never" colspan="3">${esc(L.noFeed)}</td>`}</tr>`).join('')}</tbody></table>
+      ${ok ? `<td class="n fig prov">${fmt(val(x), dec)}</td><td class="n fig opt">${m === 'none' || !ref.ok ? '' : signed(val(x) - val(ref.x), dec)}</td><td class="n fig">${x.chance == null ? '–' : `${fmt(Math.floor(x.chance * 1000 + 1e-4) / 10, 1)}% <small>${esc(trim(nutName(x.fr)).replace(/\s*,?\s*%$/, ''))}</small>`}</td>` : `<td class="n never" colspan="3">${esc(L.noFeed)}</td>`}</tr>`).join('')}</tbody></table>
     <p class="legend">${esc(L.riskLowNote)}</p>
     <h3 class="costs-h">${esc(L.riskFormulas)}</h3>
-    <table class="data risk-f"><thead><tr><th scope="col">${esc(L.ingredient)} <small>%</small></th>${all.map(({ m }) => `<th scope="col" class="n">${esc(L.riskShort[m])}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((o) => `<tr><th scope="row">${esc(ingName(o.index))}</th>${o.v.map((v) => `<td class="n fig">${v == null ? '–' : fmt(v, 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <table class="data risk-f"><thead><tr><th scope="col">${esc(L.ingredient)} <small>${esc(unit)}</small></th>${all.map(({ m }) => `<th scope="col" class="n">${esc(L.riskShort[m])}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((o) => `<tr><th scope="row">${esc(ingName(o.index))}</th>${o.v.map((v) => `<td class="n fig">${v == null ? '–' : SP.unit === '%' ? fmt(v, 3) : amount(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 async function computeModes(r) {
   if (r.modes || r.asking) return;
@@ -1078,8 +1082,8 @@ function diagnosis({ diag, s, st }) {
   if (diag?.bounds) items = `<p>${esc(fill(L.boundsBad, { x: diag.bounds.map((i) => ingName(last.st.ingredients[i].index)).join(', ') }))}</p>`;
   else if (diag?.total != null) items = `<p>${esc(fill(diag.total < 100 ? L.totalLow : L.totalHigh, { v: auto(diag.total) }))}</p>`;
   else if (diag?.rows) {
-    // broilers: rows without a limit of their own (the phytase dose, the phytic phosphorus it can release) are not nutrients that lack or exceed
-    const all = diag.rows.filter((fr) => { if (!SP.zFeeds) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
+    // with a Z-score, or broilers: rows without a limit of their own (the phytase dose, the phytic phosphorus it can release) are not nutrients that lack or exceed
+    const all = diag.rows.filter((fr) => { if (!SP.zFeeds || (SP.zEnergy && diag.margins?.[fr] == null)) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
       const [I, mean, K] = shown(fr), J = mean > K ? mean : mean - (diag.margins?.[fr] ?? 0), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const low = J < I, rel = low ? (I - J) / Math.max(Math.abs(I), 1e-9) : (J - K) / Math.max(Math.abs(K), 1e-9);
       const txt = low ? fill(L.needs, { a: `${auto(I)} ${u}`, b: `${auto(J)} ${u}` }) : fill(L.exceeds, { a: `${auto(K)} ${u}`, b: `${auto(J)} ${u}` });
@@ -1120,7 +1124,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261229a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261229b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1138,7 +1142,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261229a'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261229b'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1349,7 +1353,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261229a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261229a', 'vendor/highs.mjs?v=20261229a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261229b`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261229b', 'vendor/highs.mjs?v=20261229b', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1374,7 +1378,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261229a')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261229b')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

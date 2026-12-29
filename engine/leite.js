@@ -4,8 +4,8 @@
 // - the maximum of most minerals is a share of the dry matter intake (Minerais!F18:F28 = level × Formular J8): linear in the amounts;
 // - the rumen-degradable protein (PDR, row 11) of the NRC 2001 feeds follows the passage rate (sheet "Kp e PDR"), which changes
 //   with the dry matter intake (J8) and the concentrate (J40) and fibre (NDF, J12) in it. This is the only nonlinear row (see solve).
-import { PPFR } from './ppfr.js?v=20261229a';
-import { colNum, colStr } from './xl.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229b';
+import { colNum, colStr } from './xl.js?v=20261229b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const DM = 'J8', CONC = 'J40', NDF = 'J12', PDR = 11, MEQ = 30;
@@ -63,7 +63,7 @@ export class Leite extends PPFR {
       if (lr === MEQ && b) throw new Error(`J${lr}: limit grows with J8`);
       // J <= a + b·J8, and J30 = c·E / J8, so its limits become c·E - a·J8
       const coef = lr === MEQ ? c.map((x, i) => x - a * z[i]) : c.map((x, i) => x - b * z[i]);
-      rows.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef, rhs: lr === MEQ ? 0 : a });
+      rows.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef, rhs: lr === MEQ ? 0 : a, ...this.least(lc === 'I' && lr !== MEQ && (a > 0 || b > 0)) });
     }
     return { cost, lo, hi, rows, z, y, n, need: this.num(F, 'I' + PDR) };
   }

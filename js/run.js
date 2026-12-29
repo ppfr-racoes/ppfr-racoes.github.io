@@ -1,8 +1,8 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261229a';
-import { apply } from './mine.js?v=20261229a';
-import { arrange, sdsOf, normsdist } from './zscore.js?v=20261229a';
+import { SPECIES } from './species.js?v=20261229b';
+import { apply } from './mine.js?v=20261229b';
+import { arrange, adjust, sdsOf, normsdist } from './zscore.js?v=20261229b';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -11,6 +11,7 @@ export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 export const configure = (p, asked) => {
   const S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
   S.configure(p, st); if (st.custom) apply(p, S, st.custom);
+  if (asked.risk?.mode === 'ing' && S.zFeeds) adjust(p, S);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
 };
 // `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
@@ -19,7 +20,9 @@ export function run(json, highs, st, tweak, warm) {
   configure(p, st);
   tweak?.(p);
   if (warm) { warm.adopt(p.book.inputs); p.book = warm; }
-  return { p, s: p.solve() };
+  const s = p.solve();
+  if (p.risk && s.E) s.margins = p.margins(s.E); // Z-score of the whole feed: the margin of each minimum
+  return { p, s };
 }
 // The cost the Solver minimises: per day (Formular K1) on daily-basis sets, else per 100 kg of feed (Formular I1).
 export const costOf = ({ p, s }, st) => (s.status !== 'Optimal' ? null : Number(p.book.get('Formular', speciesOf(st).isDaily(st.set) ? 'K1' : 'I1')));
@@ -66,18 +69,18 @@ export function* enteringPrice(json, highs, st, i, guess, warm) {
 // (swine: the LP prices grams, price / 1000; broilers: % of the diet at the price per kg).
 export const guessPrice = (s, i, st = {}) => (s.model.cost[i] - s.rc[i]) * speciesOf(st).priceScale;
 
-// The three ways of formulating side by side (the Z-score tab): cost, or profit, the formula, and the lowest probability of meeting a requirement
+// The three ways of formulating side by side (the Z-score tab): the cost the Solver minimises (costOf), or the profit, the formula, and the lowest probability of meeting a requirement
 // among the nutrients whose variation is known. Each formula is judged the same way: its mean, by the workbook, against the deviation of the whole feed.
 export function compareModes(json, highs, st) {
   const S = speciesOf(st), F = 'Formular';
   return ['mean', 'ing', 'feed'].map((mode) => {
     const asked = { ...st, risk: { ...st.risk, mode } }, r = run(json, highs, asked), { p, s } = r;
     if (s.status !== 'Optimal') return { mode, status: s.status };
-    const out = { mode, status: s.status, cost: Number(p.book.get(F, 'I1')), profit: s.profit?.value, E: s.E };
+    const out = { mode, status: s.status, cost: costOf(r, st), profit: s.profit?.value, E: s.E };
     arrange({ ...st, risk: { ...st.risk, mode: 'mean' } }, S).ingredients.forEach((x, i) => p.book.set('Ingredientes', 'B' + (5 + i), x.index)); // back to the mean composition
     p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
     for (const [fr, forms] of p.spreadForms()) {
-      const sd = p.spread(forms, s.E).s; if (!(sd > 1e-12)) continue;
+      const sd = p.asks(fr) ? p.spread(forms, s.E).s : 0; if (!(sd > 1e-12)) continue;
       const J = Number(p.book.get(F, 'J' + fr)), I = Number(p.book.get(F, 'I' + fr)), chance = normsdist((J - I) / sd);
       if (!(chance >= out.chance)) Object.assign(out, { chance, fr });
     }

@@ -18,6 +18,7 @@
 // The Z-score feeds of tools/zscore.mjs, every animal: 29. the table's mean at 50%, the broiler workbook's own shift at other probabilities, solving, links.
 // The Z-score of an ingredient the user chooses: 30. the workbook's own corn repeated from its deviations, the library's feeds, solving, links.
 // Broilers, the three ways of formulating (js/zscore.js): 32. conventional unchanged, Z-score of the ingredients = the workbook's feeds, of the whole feed: margins, probability, all tables.
+// The other animals, the same three ways: 33. deviations, feeds, margins and probability worked out apart, tables, diagnosis, links.
 // Both: 13. what users add (js/mine.js): an ingredient in an empty row, a new nutrient, the link and file format.
 // (Against Excel itself these were checked by typing the same rows into the workbooks: 62 scenarios, identical.)
 import { readFileSync } from 'fs';
@@ -424,7 +425,7 @@ if (part(16)) {
   for (const [fr, side] of [[9, 'min'], [10, 'min'], [14, 'min'], [26, 'min'], [16, 'max'], [18, 'max'], [8, 'max']]) { const v = stricter(lj, highs, st, fr, side); if (v == null || v < c0 - 1e-9) b3.push(`stricter ${fr} ${side} ${v}`); }
   const k = st.ingredients.findIndex((x, i) => r0.s.E[i] < 1e-9 && x.cost > 0), gen = enteringPrice(lj, highs, st, k, guessPrice(r0.s, k, st)); let step; do step = gen.next(); while (!step.done);
   if (step.value != null) { const at = (c) => run(lj, highs, { ...st, ingredients: st.ingredients.map((x, i) => (i === k ? { ...x, cost: c } : x)) }).s.E[k] > 1e-8; if (at(step.value * 1.02 + 0.01) || !at(step.value * 0.98 - 0.01)) b3.push(`entering price ${step.value}`); }
-  if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake, prob: st.prob }) || LE.decode({ x: 500 })) b3.push('link');
+  if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake, risk: { mode: 'none', p: 75 }, prob: st.prob }) || LE.decode({ x: 500 })) b3.push('link');
   const { tr } = await import('../js/i18n.js');
   for (const l of ['pt', 'en', 'es']) { const seen = new Set(LE.GROUPS.flatMap((g) => g.cols).map((c) => LE.setLabel(c, (a) => book.get('Nutrientes', a), tr(l, 'leite'), 'pt-BR'))); if (seen.size !== 28 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}: ${seen.size}`); }
   const cols = MINE.compCols(lj, LE), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LE.rowOf(ings[2].index))]).filter(([, y]) => typeof y === 'number'));
@@ -474,7 +475,7 @@ if (part(17)) {
   report('dairy profit: 19 tables x 6', !bad.length, `${opt} optimal with no violations, no curve point earns more; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
   // Link, labels, names, what users add.
   const b3 = [], { tr } = await import('../js/i18n.js');
-  if (JSON.stringify(LL.decode(JSON.parse(JSON.stringify(LL.encode(base))))) !== JSON.stringify({ maxIntake: base.maxIntake, profit: base.profit, prob: base.prob }) || LL.decode({ x: 20, l: { price: 1, milk: 99 } })) b3.push('link');
+  if (JSON.stringify(LL.decode(JSON.parse(JSON.stringify(LL.encode(base))))) !== JSON.stringify({ maxIntake: base.maxIntake, profit: base.profit, risk: { mode: 'none', p: 75 }, prob: base.prob }) || LL.decode({ x: 20, l: { price: 1, milk: 99 } })) b3.push('link');
   for (const l of ['pt', 'en', 'es']) {
     const seen = new Set(LL.GROUPS.flatMap((g) => g.cols).map((c) => LL.setLabel(c, (a) => get('Nutrientes', a), tr(l, 'leitelucro'), 'pt-BR'))), names = lib.map((i) => LL.ingName(get, i, l));
     if (seen.size !== 19 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}`);
@@ -619,7 +620,7 @@ if (part(19)) { // dogs and cats
     }
     const toxic = lib.filter((i) => /alho|cebola|\buva|abacate|cacau|chocolate|carambola|tamarindo|mamona|guaraná|refogad/i.test(get('Ingredientes', 'B' + (53 + i))) && i !== 485 /* caqui chocolate: a persimmon */); if (toxic.length) b.push(`toxic: ${toxic}`);
     if (S.chartLists.flat().map((x) => x + 4).sort((x, y) => x - y).join() !== Array.from({ length: 64 }, (_, i) => 8 + i).join()) b.push('chart rows');
-    if (JSON.stringify(S.decode(S.encode(base))) !== JSON.stringify({ maxIntake: base.maxIntake, prob: base.prob }) || S.decode({ x: 1e5 }) !== false) b.push('link');
+    if (JSON.stringify(S.decode(S.encode(base))) !== JSON.stringify({ maxIntake: base.maxIntake, risk: { mode: 'none', p: 75 }, prob: base.prob }) || S.decode({ x: 1e5 }) !== false) b.push('link');
     // What users add
     const cols = MINE.compCols(pj, S), r0 = run(pj, highs, base), big = r0.s.E.indexOf(Math.max(...r0.s.E)), src = base.ingredients[big].index, p0 = new S.Engine(pj, null);
     const v = Object.fromEntries(cols.map(({ col }) => [col, p0.book.get('Ingredientes', col + S.rowOf(src))]).filter(([, y]) => typeof y === 'number' && y !== 0));
@@ -1081,7 +1082,7 @@ if (part(32)) { // broilers: the three ways of formulating (js/zscore.js), least
     const plainList = ings.filter((x) => x.index !== 299 && x.index !== 301), risk = (mode, p) => ({ risk: { mode, p } });
     // the deviations read are the workbook's rows 344, 346 and 348
     for (const [i, r] of [[56, 344], [81, 346], [62, 348]]) { const sd = bookSd(base, S, i); if (sd.H !== j.sheets[I]['H' + r][0] || sd.BQ || sd.E || !(Object.keys(sd).length >= 12)) bad.push('deviations of ' + i); }
-    { const mins = new Set(new S.Engine(j, null).pairs().filter(([a, , , b]) => a === 'I' && b === 'J').map((x) => x[1])); for (let r = 8; r <= 173; r++) if (S.riskRows(r) !== (mins.has(r) && ![12, 70, 73].includes(r))) bad.push('row ' + r); }
+    { const mins = new Set(new S.Engine(j, null).pairs().filter(([a, , , b]) => a === 'I' && b === 'J').map((x) => x[1])); const cols = new S.Engine(j, null).marginCols(); for (let r = 8; r <= 173; r++) if (cols.has(r) !== (mins.has(r) && ![12, 73].includes(r))) bad.push('row ' + r); }
     // conventional: what the site gave before; at 50% the three are the same
     const old = run(j, highs, { ...st, risk: undefined }), now = go({}); if (JSON.stringify(old.s) !== JSON.stringify(now.s)) bad.push('conventional changed');
     for (const m of ['mean', 'ing', 'feed']) if (!close(val(go({ ingredients: plainList, ...risk(m, 50) })), val(go({ ingredients: plainList })), 1e-9)) bad.push('50% ' + m);
@@ -1099,7 +1100,7 @@ if (part(32)) { // broilers: the three ways of formulating (js/zscore.js), least
       if (a[2].chance < 0.84 - 1e-7) bad.push(`${set}: ${a[2].chance}`); if (a[1].status === 'Optimal' && a[1].chance < 0.84 - 1e-7) bad.push(`${set} ingredients: ${a[1].chance}`);
       least = Math.min(least, a[2].chance); most = Math.max(most, a[2].chance); if (close(a[2].chance, 0.84, 1e-6)) tight++;
       const Z = normsinv(0.84), E = (i) => s.E[ings.findIndex((x) => x.index === i)];
-      for (const [fr, col] of [[8, 'G'], [9, 'H'], [10, 'I'], [13, 'L']]) { const m = Z * Math.hypot(E(56) * (j.sheets[I][col + 344]?.[0] ?? 0), E(81) * (j.sheets[I][col + 346]?.[0] ?? 0)) / 100; if (!close(s.margins[fr], m, 1e-9)) bad.push(`${set} margin ${fr}: ${s.margins[fr]}, ${m}`); if (P.num(F, 'J' + fr) - m < P.num(F, 'I' + fr) - 1e-6 * Math.max(1, P.num(F, 'I' + fr))) bad.push(`${set} row ${fr} below`); }
+      for (const [fr, col] of [[8, 'G'], [9, 'H'], [10, 'I'], [13, 'L']]) { const m = Z * Math.hypot(E(56) * (j.sheets[I][col + 344]?.[0] ?? 0), E(81) * (j.sheets[I][col + 346]?.[0] ?? 0)) / 100; if (P.num(F, 'I' + fr) <= 0 ? fr in s.margins : !close(s.margins[fr], m, 1e-9)) bad.push(`${set} margin ${fr}: ${s.margins[fr]}, ${m}`); /* a table without this minimum needs no margin */ if (P.num(F, 'I' + fr) > 0 && P.num(F, 'J' + fr) - m < P.num(F, 'I' + fr) - 1e-6 * Math.max(1, P.num(F, 'I' + fr))) bad.push(`${set} row ${fr} below`); }
     }
     // the optimum: no feasible formula near it is cheaper. Random mixes of the answer with other formulas that hold the margins never cost less
     if (id === 'frango') {
@@ -1112,7 +1113,7 @@ if (part(32)) { // broilers: the three ways of formulating (js/zscore.js), least
       const x = { ...st, ...risk('feed', 84) }, b0 = costOf(run(j, highs, x), x), d = stricter(j, highs, x, 9, 'min'); if (!(d >= b0 - 1e-7)) bad.push('stricter');
       const k = ings.findIndex((y) => y.index === 91), r0 = run(j, highs, x); if (r0.s.E[k] < 1e-9) { const it = enteringPrice(j, highs, x, k, guessPrice(r0.s, k, x)); let q; do q = it.next(); while (!q.done); if (q.value != null) { const at = (c) => run(j, highs, { ...x, ingredients: ings.map((y, i) => (i === k ? { ...y, cost: c } : y)) }).s.E[k] > 1e-6; if (!at(q.value * 0.98) || at(q.value * 1.02)) bad.push('entering price ' + q.value); } }
       // no formula: the diagnosis counts the margin
-      const no = { ...st, ...risk('feed', 99), ingredients: plainList.filter((y) => ![67].includes(y.index)) }, n = run(j, highs, no); if (n.s.status === 'Optimal') bad.push('meant to have no formula'); else { const dg = n.p.diagnose(n.s.model); if (!dg.rows?.includes(8) || dg.rows.includes(38) || !(n.p.num(F, 'J8') > n.p.num(F, 'I8') && n.p.num(F, 'J8') - dg.margins[8] < n.p.num(F, 'I8'))) bad.push('diagnosis ' + JSON.stringify(dg.rows)); /* the mean energy is enough, less its margin it is not; the total is never what is short */ const few = run(j, highs, { ...st, ingredients: plainList.map((y) => ({ ...y, max: 5 })) }); if (few.p.diagnose(few.s.model).total !== 5 * plainList.length) bad.push('limits below 100%'); }
+      const no = { ...st, ...risk('feed', 99), ingredients: plainList.filter((y) => ![67].includes(y.index)) }, n = run(j, highs, no); if (n.s.status === 'Optimal') bad.push('meant to have no formula'); else { const dg = n.p.diagnose(n.s.model); if (!dg.rows?.includes(8) || dg.rows.includes(38) || !(n.p.num(F, 'J8') - dg.margins[8] < n.p.num(F, 'I8'))) bad.push('diagnosis ' + JSON.stringify(dg.rows)); /* the energy, less its margin, is not enough; the total is never what is short */ const few = run(j, highs, { ...st, ingredients: plainList.map((y) => ({ ...y, max: 5 })) }); if (few.p.diagnose(few.s.model).total !== 5 * plainList.length) bad.push('limits below 100%'); }
     }
     // the user's own deviations: the three workbook figures typed by hand give the same answer; one more nutrient (lysine) costs more or the same
     const at = MINE.newIndex(S, g, MINE.empty()), own = (sd) => ({ custom: { ings: [{ index: at, name: 'Z', v: {}, z: { from: 81, p: 60, sd } }], nuts: [] }, ingredients: plainList.map((x) => (x.index === 81 ? { ...x, index: at } : x)) }), sd = bookSd(base, S, 81);
@@ -1121,6 +1122,56 @@ if (part(32)) { // broilers: the three ways of formulating (js/zscore.js), least
     const link = (x) => JSON.parse(JSON.stringify(S.encode(x))); if ('r' in link(st) || S.decode(link(st)).risk.mode !== 'none' || S.decode(link({ ...st, ...risk('feed', 84) })).risk.p !== 84 || S.upgrade({ ...st, risk: undefined }).risk.mode !== 'none') bad.push('links');
     for (const r of [['x', 75], ['feed', 20], ['feed', '75'], 5, ['mean', 75]]) if (S.decode({ ...link(st), r }) !== false) bad.push('link accepts ' + r); if (okRisk({ mode: 'feed', p: NaN })) bad.push('NaN');
     report(`${id}: conventional, Z-score of the ingredients and of the whole feed`, !bad.length, `${sets.length} tables ${JSON.stringify(how)}, at 84% the lowest probability is ${least.toFixed(6)} to ${most.toFixed(6)} (${tight} on the limit)${bad.length ? '; ' + bad.length + ' ' + bad.slice(0, 10).join(', ') : ''}`);
+  }
+}
+if (part(33)) { // the three ways of formulating, every other animal with Z-score feeds
+  const { compareModes } = await import('../js/run.js'), { bookSd } = await import('../js/zscore.js'), { normsinv } = await import('../engine/xl.js'), { COLS } = await import('../tools/zscore.mjs'), highs = await loadHighs(), F = 'Formular', I = 'Ingredientes';
+  const fr = JSON.parse(read('../engine/frango.json')).sheets[I], FROM = { me: 'G', cp: 'H', ca: 'I', k: 'L', na: 'M', cl: 'N', dm: 'AQ', ee: 'AR', st: 'AV', cf: 'AW', ndf: 'AX', adf: 'AY', ash: 'BD', p: 'BE', mg: 'BH', s: 'BI', ge: 'CI', phy: 'CX' };
+  const MEAN_DM = ['leite', 'leitelucro', 'corte', 'equinos'], LOW_FAT = ['caes', 'gatos', 'coelhos', 'avestruz'], Z = normsinv(0.84);
+  for (const [id, feeds] of Object.entries(Z_FEEDS)) {
+    const S = SPECIES[id], j = JSON.parse(read('../' + S.book)), base = new S.Engine(j, null).book, g = (s, a) => base.get(s, a), scale = S.limitScale ?? 1, bad = [], how = {}, close = (a, b, t = 1e-7) => Math.abs(a - b) <= t * Math.max(1, Math.abs(b)), n = (b, a) => Number(b.get(I, a)) || 0;
+    let ings = []; for (let r = 5; r < 5 + (S.maxIngs ?? 30); r++) { const saved = g(I, 'B' + r), index = saved > 1 ? S.listIndex?.(r, saved) ?? saved : saved; if (S.isFeed ? S.isFeed(index) : index > 1) ings.push({ index, cost: S.examplePrices?.[index] ?? g(I, 'C' + r), min: (g(I, 'D' + r) ?? 0) * scale, max: (g(I, 'E' + r) ?? S.defMax / scale) * scale }); }
+    const lacks = ings.length; for (const x of feeds.slice(0, 2)) if (!ings.some((y) => y.index === x) && ings.length < (S.maxIngs ?? 30)) ings.push({ index: x, cost: x === feeds[0] ? 1 : 2, min: 0, max: S.defMax });
+    const calc = Object.fromEntries(Object.entries(S.CALCS).map(([col, c]) => [col, Object.fromEntries(c.fields.map((f) => [f.id, f.def ?? g(c.sheet, f.cell) ?? 0]))]));
+    const st = { species: id, set: S.DEFAULT_SET, calc, ...S.defaults(g), ingredients: ings }, risk = (mode, p) => ({ risk: { mode, p } }), go = (x) => run(j, highs, { ...st, ...x }), val = (r, x = st) => (r.s.status !== 'Optimal' ? Infinity : r.s.profit ? -r.s.profit.value : costOf(r, { ...st, ...x }));
+    if (st.risk.mode !== 'none' || S.zFeeds.map((x) => x[0]).join() !== feeds.join()) bad.push('defaults');
+    // the deviations: those of the broiler workbook, in this library's units; no dry matter where it is the intake; the fat's sign
+    const at = COLS[id === 'gatos' ? 'caes' : id].split(' ').map((x) => x.split(':')), want = feeds.map((x, k) => Object.fromEntries(at.flatMap(([key, c, f]) => { const d = fr[FROM[key] + (344 + 2 * k)]?.[1]; return d && n(base, c + S.rowOf(x)) && !(key === 'dm' && MEAN_DM.includes(id)) ? [[c, +((LOW_FAT.includes(id) ? Math.abs(d) : d) * f).toPrecision(12)]] : []; })));
+    feeds.forEach((x, k) => { const sd = bookSd(base, S, x); if (Object.keys(sd).sort().join() !== Object.keys(want[k]).sort().join() || Object.entries(sd).some(([c, d]) => !close(d, want[k][c], 1e-9))) bad.push(`deviations of ${x}`); });
+    // conventional: the same with and without the option
+    if (JSON.stringify(run(j, highs, { ...st, risk: undefined }).s) !== JSON.stringify(go({}).s)) bad.push('conventional changed');
+    const plain = go({}); for (const m of ['mean', 'ing', 'feed']) if (!close(val(go(risk(m, 50))), val(plain), 1e-7)) bad.push(`50% ${m}: ${val(go(risk(m, 50)))}, ${val(plain)}`);
+    // Z-score of the ingredients: what the formulation reads is the mean less z deviations, never below zero
+    { const p = new S.Engine(j, null); configure(p, { ...st, ...risk('ing', 84) }); feeds.forEach((x, k) => { const i = ings.findIndex((y) => y.index === x); if (i < 0) return; for (const [, c] of at) { const m = n(base, c + S.rowOf(x)), w = Math.max(0, m - Z * (want[k][c] ?? 0)); if (!close(n(p.book, c + (5 + i)), w, 1e-9)) bad.push(`ingredients ${c} of ${x}: ${n(p.book, c + (5 + i))}, ${w}`); } }); }
+    // the feed's margin, worked out here: protein, calcium and phosphorus; and the energy of dogs and cats, from the sheet's own formula one deviation below
+    const engine = new S.Engine(j, null), cols = engine.marginCols(), rows = [...cols].flatMap(([r, { col, per }]) => { const a = at.find(([key, c]) => c === col && ['cp', 'ca', 'p', 'k', 'na'].includes(key)); return a ? [[r, feeds.map((_, k) => (want[k][col] ?? 0) / per)]] : []; });
+    if (['caes', 'gatos'].includes(id)) { const b = new S.Engine(j, null).book, H = (x) => n(b, 'H' + S.rowOf(x)); rows.push([9, feeds.map((x, k) => { const h = H(x), was = Object.keys(want[k]).map((c) => [c, n(b, c + S.rowOf(x))]); for (const [c, v] of was) b.set(I, c + S.rowOf(x), Math.max(0, v - want[k][c])); return (h - H(x)) / 1000; })]); }
+    if (rows.length < 3) bad.push('rows ' + rows.length);
+    const all = S.GROUPS.flatMap((x) => x.cols), step = Math.ceil(all.length / 16), sets = all.filter((_, k) => k % step === 0); if (!sets.includes(S.DEFAULT_SET)) sets.push(S.DEFAULT_SET);
+    let least = 1, tight = 0, used = 0, slowest = 0; const t0 = Date.now();
+    for (const set of sets) {
+      const x = { set, ...risk('feed', 84) }, a = compareModes(j, highs, { ...st, ...x }), t1 = Date.now(), { p: P, s } = go(x), key = a.map((y) => y.status[0]).join(''); slowest = Math.max(slowest, Date.now() - t1); how[key] = (how[key] ?? 0) + 1;
+      const v = a.map((y) => (y.status === 'Optimal' ? (y.profit != null ? -y.profit : y.cost) : Infinity)); if (v[0] > v[2] + 1e-6 * Math.abs(v[2])) bad.push(`${set}: conventional ${v}`);
+      if (s.status !== 'Optimal') continue;
+      const c0 = go({ set }).s.check; if (s.check.length > c0.length) bad.push(`${set} check: ${s.check[0]}`);
+      if (a[2].chance != null) { least = Math.min(least, a[2].chance); if (a[2].chance < 0.84 - 1e-5) bad.push(`${set}: ${a[2].chance} ${a[2].fr}`); if (close(a[2].chance, 0.84, 1e-5)) tight++; }
+      const E = feeds.map((f) => { const i = ings.findIndex((y) => y.index === f); return i < 0 ? 0 : s.E[i]; }); if (E.some((e) => e > 1e-6)) used++;
+      for (const [r, sd] of rows) { const m = Z * Math.hypot(...sd.map((d, k) => d * E[k])), I0 = P.num(F, 'I' + r); if (!(r in s.margins)) { if (I0 > 0 && m > 1e-9) bad.push(`${set} no margin ${r}`); continue; } if (!close(s.margins[r], m, 1e-9)) bad.push(`${set} margin ${r}: ${s.margins[r]}, ${m}`); if (P.num(F, 'J' + r) - m < I0 - 1e-6 * Math.max(1, I0)) bad.push(`${set} row ${r} below`); }
+      if (MEAN_DM.includes(id) && a[1].E) { const dm = a[1].E.reduce((t, e, i) => t + (e && ings[i] ? e : 0) * n(base, 'G' + S.rowOf(ings[i]?.index ?? 1)), 0), q = new S.Engine(j, null); configure(q, { ...st, set }); if (dm > q.num(F, 'K8') * 1.001 + 1e-6 && q.num(F, 'K8') > 0) bad.push(`${set}: dry matter ${dm}, most ${q.num(F, 'K8')}`); }
+    }
+    // the optimum: other formulas that hold the margins never cost less; more probability never costs less
+    const best = go(risk('feed', 90)); if (best.s.status === 'Optimal' && !best.s.profit) for (const o of [go(risk('feed', 95)), go({ ...risk('feed', 90), ingredients: ings.map((x) => ({ ...x, cost: x.cost * (1 + (x.index % 7) / 10) })) })]) if (o.s.status === 'Optimal') { const c = (s) => s.E.reduce((t, e, i) => t + e * (ings[i]?.cost ?? 0), 0); if (c(o.s) < c(best.s) * (1 - 1e-6)) bad.push(`cheaper formula ${c(o.s)}, ${c(best.s)}`); }
+    const up = [50, 75, 84, 95, 99].map((p) => val(go(risk('feed', p)))); if (up.some((c, k) => k && c < up[k - 1] - 1e-6 * Math.abs(c))) bad.push('cost falls with the probability ' + up);
+    // the user's own deviations of a feed without any: the margin is theirs
+    { const E = plain.s.E, k = E.reduce((a, e, i) => (ings[i] && !feeds.includes(ings[i].index) && ings[i].index !== S.milk && cpOf(i) > 0 && e > (E[a] ?? 0) ? i : a), -1), row = rows.find(([r]) => cols.get(r)?.col === at.find((x) => x[0] === 'cp')[1])?.[0];
+      function cpOf(i) { return n(base, at.find((x) => x[0] === 'cp')[1] + S.rowOf(ings[i].index)); }
+      if (k >= 0 && row) { const { col, per } = cols.get(row), d = cpOf(k) * 0.05, zi = MINE.newIndex(S, g, MINE.empty()), x = { ...risk('feed', 84), custom: { ings: [{ index: zi, name: 'Z', v: {}, z: { from: ings[k].index, p: 60, sd: { [col]: d } } }], nuts: [] }, ingredients: ings.map((y, i) => (i === k ? { ...y, index: zi } : y)) }, o = go(x);
+        if (o.s.status === 'Optimal' && o.s.margins[row] != null) { const w = Z * Math.hypot((d / per) * o.s.E[k], ...feeds.map((f, q) => { const i = ings.findIndex((y) => y.index === f); return i < 0 ? 0 : ((want[q][col] ?? 0) / per) * o.s.E[i]; })); if (!close(o.s.margins[row], w, 1e-9)) bad.push(`own deviation ${o.s.margins[row]}, ${w}`); } } }
+    // no formula: the diagnosis counts the margin and names real shortages
+    { const few = { ...risk('feed', 95), ingredients: ings.filter((x) => feeds.includes(x.index)) }, o = go(few); if (o.s.status === 'Optimal') bad.push('meant to have no formula'); else { const d = o.p.diagnose(o.s.model); if (!d.rows?.length && d.total == null && !d.bounds) bad.push('diagnosis ' + JSON.stringify(d).slice(0, 80)); if (d.rows?.length && !d.margins) bad.push('diagnosis without margins'); } }
+    const link = (x) => JSON.parse(JSON.stringify({ s: st.set, ...S.encode(x) })); if ('r' in link(st) || S.decode(link(st)).risk.mode !== 'none' || S.decode(link({ ...st, ...risk('feed', 84) })).risk.p !== 84 || S.decode({ ...link(st), z: undefined }).risk.mode !== 'none' || S.upgrade({ ...st, risk: undefined }).risk.mode !== 'none') bad.push('links');
+    for (const r of [['x', 75], ['feed', 20], ['mean', 75], 5]) if (S.decode({ ...link(st), r }) !== false) bad.push('link accepts ' + r);
+    report(`${id}: conventional, Z-score of the ingredients and of the whole feed`, !bad.length, `${sets.length} tables ${JSON.stringify(how)}, corn or soybean meal in ${used}${lacks < ings.length ? ' (added to the example)' : ''}, at 84% the lowest probability is ${least.toFixed(6)} (${tight} on the limit), slowest ${slowest} ms, ${Date.now() - t0} ms${bad.length ? '; ' + bad.length + ' ' + bad.slice(0, 10).join(', ') : ''}`);
   }
 }
 if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs

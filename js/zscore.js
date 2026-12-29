@@ -1,10 +1,10 @@
-// Broilers: the three ways of formulating. `risk` = { mode, p }:
+// The three ways of formulating, every animal with Z-score feeds (S.zFeeds; not the supplements). `risk` = { mode, p }:
 //   none: the mean composition of the table (the workbook's own way). Z-score feeds the user puts on the list keep their own probability.
 //   ing:  the Z-score of each ingredient. Every feed with standard deviations enters with its mean less z deviations: the workbook's own
-//         Z-score feeds (Ingredientes 343, 345 and 347) and those of the user (js/mine.js), all at the probability p.
-//   feed: the Z-score of the whole feed. The feeds enter at their mean, and the margin is taken once, from the deviation of the mixture (engine/frango.js).
+//         Z-score feeds (broilers: Ingredientes 343, 345 and 347; the others: tools/zscore.mjs) and those of the user (js/mine.js), all at the probability p.
+//   feed: the Z-score of the whole feed. The feeds enter at their mean, and the margin is taken once, from the deviation of the mixture (engine/ppfr.js).
 //   mean: only for the comparison: every feed at its mean, whatever is on the list.
-import { normsinv } from '../engine/xl.js?v=20261229a';
+import { normsinv } from '../engine/xl.js?v=20261229b';
 
 export const RISK = { mode: 'none', p: 75 }, RISK_RANGE = [50, 99], RISK_P = [75, 84, 95];
 export const okRisk = (r) => !!r && ['none', 'ing', 'feed'].includes(r.mode) && typeof r.p === 'number' && r.p >= RISK_RANGE[0] && r.p <= RISK_RANGE[1];
@@ -13,13 +13,13 @@ export const zOfP = (p) => (p === 50 ? 0 : normsinv(p / 100));
 const ownZ = (st, index) => st.custom?.ings.find((x) => x.z && x.index === index);
 const meanOf = (st, S, index) => S.zFeeds.find(([, z]) => z === index)?.[0] ?? ownZ(st, index)?.z.from ?? index;
 
-const NONE = { index: 1, cost: 0, min: 0, max: 0 }; // an empty place of the list
+const none = (S) => ({ index: S.blank ?? 1, cost: 0, min: 0, max: 0 }); // an empty place of the list
 // The same ingredient twice (the example has corn plain and with the Z-score) would count as two: only one stays, the user's own
 // deviations before the plain feed, and the plain feed before the workbook's Z-score.
 function once(list, st, S) {
   const rank = (x) => (ownZ(st, x.index) ? 0 : S.zFeeds.some(([, z]) => z === x.index) ? 2 : 1), best = new Map();
   list.forEach((x, i) => { const k = meanOf(st, S, x.index); if (rank(x) !== 1 || twinOf(list, st, S, k, i)) { const b = best.get(k); if (b === undefined || rank(x) < rank(list[b])) best.set(k, i); } });
-  return list.map((x, i) => { const b = best.get(meanOf(st, S, x.index)); return b === undefined || b === i ? x : NONE; });
+  return list.map((x, i) => { const b = best.get(meanOf(st, S, x.index)); return b === undefined || b === i ? x : none(S); });
 }
 const twinOf = (list, st, S, k, i) => list.some((y, j) => j !== i && y.index !== list[i].index && meanOf(st, S, y.index) === k);
 
@@ -30,18 +30,34 @@ export function arrange(st, S) {
   if (mode !== 'ing') return { ...st, ingredients: list.map((x) => ({ ...x, index: meanOf(st, S, x.index) })), margin: mode === 'feed' ? zOfP(p) : 0 };
   const twin = new Map(S.zFeeds), c = st.custom;
   return {
-    ...st, prob: st.prob.map(() => p), ingredients: list.map((x) => ({ ...x, index: twin.get(x.index) ?? x.index })),
+    ...st, prob: S.zFeeds.map(() => p), ingredients: list.map((x) => ({ ...x, index: twin.get(x.index) ?? x.index })),
     ...(c && { custom: {
-      ings: c.ings.map((x) => (x.z ? { ...x, z: { ...x.z, p } } : x)),
+      ings: c.ings.map((x) => (x.z ? { ...x, z: { ...x.z, p, sd: fit(x.z.sd, S) } } : x)),
       nuts: c.nuts.map((n) => ({ ...n, v: { ...Object.fromEntries(S.zFeeds.filter(([a]) => n.v[a] != null).map(([a, z]) => [z, n.v[a]])), ...n.v } })), // the user's own nutrients: as in the original
     } }),
   };
 }
 
-// The workbook's standard deviations of a library feed, { column: deviation }, or null. They stand in the row under its Z-score feed.
+// The deviations as the two options with a Z-score use them. The broiler workbook gives the fat a negative one, which raises it, for the sake of its
+// maximum: where the fat has a minimum instead (S.fatLeast: dogs, cats, rabbits, ostriches) it is lowered like the others. And in the ruminants and the horses
+// the dry matter is the intake, not a nutrient (S.atMean): with less of it the feed would fit more than the largest intake, at the same energy.
+const fit = (sd, S) => (S.atMean || S.fatLeast ? Object.fromEntries(Object.entries(sd).flatMap(([c, d]) => (S.atMean?.includes(c) ? [] : [[c, S.fatLeast ? Math.abs(d) : d]]))) : sd);
+// The same in the Z-score feeds of tools/zscore.mjs, for the Z-score of the ingredients; picked by hand, they stay as they are.
+export function adjust(p, S) {
+  const I = 'Ingredientes', cells = p.json.sheets[I];
+  for (const [from, z] of S.atMean || S.fatLeast ? S.zFeeds : []) for (const a of rowCells(cells, S.rowOf(z))) {
+    const c = a.replace(/\d+/, ''), f = String(cells[a][0]);
+    if (S.atMean?.includes(c)) p.set(I, a, `=${c}${S.rowOf(from)}`); else if (S.fatLeast && f.includes("-'Z-score'!")) p.set(I, a, f.replace("-'Z-score'!", "+'Z-score'!"));
+  }
+}
+
+// The workbook's standard deviations of a library feed, { column: deviation }, or null. The other animals' stand in the formulas of its Z-score
+// feed, =MAX(0,I103+'Z-score'!$C$2*9.4) (C = -z); the broilers', in the row under it. Fat has a negative one: the workbook adds it.
 export function bookSd(book, S, index) {
   const z = S.zFeeds?.find((x) => x[0] === index)?.[1]; if (!z) return null;
   const r = S.rowOf(z) + 1, out = {};
+  for (const a of rowCells(book.sheets.Ingredientes, r - 1)) { const m = /([+-])'Z-score'!\$C\$\d+\*([\d.e-]+)\)$/.exec(String(book.sheets.Ingredientes[a][0])); if (m) out[a.replace(/\d+/, '')] = m[1] === '-' ? -m[2] : +m[2]; }
+  if (Object.keys(out).length) return fit(out, S);
   for (const a of rowCells(book.sheets.Ingredientes, r)) { const v = book.raw('Ingredientes', a)?.[0]; if (typeof v === 'number' && v) out[a.replace(/\d+/, '')] = v; }
   return out;
 }
@@ -52,11 +68,24 @@ function rowCells(sheet, r) {
   if (!m.has(r)) m.set(r, Object.keys(sheet).filter((a) => a.replace(/^[A-Z]+/, '') === String(r) && !NOT_NUT.has(a.replace(/\d+/, ''))));
   return m.get(r);
 }
-// The places of the list whose ingredient has standard deviations, for engine/frango.js.
+// The places of the list whose ingredient has standard deviations, for engine/ppfr.js.
 export const sdsOf = (book, st, S) => st.ingredients.flatMap((x, i) => {
-  const own = ownZ(st, x.index), key = meanOf(st, S, x.index), sd = own ? own.z.sd : bookSd(book, S, key);
-  return sd && Object.keys(sd).length ? [{ i, key, sd }] : [];
+  const own = ownZ(st, x.index), key = meanOf(st, S, x.index), sd = own ? fit(own.z.sd, S) : bookSd(book, S, key);
+  if (!sd || !Object.keys(sd).length) return [];
+  const twins = Object.fromEntries(Object.entries(S.alsoIn ?? {}).flatMap(([c, d]) => (sd[c] ? [[d, sd[c]]] : []))); // a figure written in two columns
+  return [{ i, key, sd: { ...sd, ...twins, ...workedOut(book, S, S.rowOf(key), sd) } }];
 });
+// Dogs and cats: the energy is worked out from the composition. Its deviation is what the sheet's formula gives with every nutrient one deviation below
+// the mean, as with the Z-score of the ingredients.
+function workedOut(book, S, r, sd) {
+  if (S.zEnergy !== 'calc') return null;
+  const I = 'Ingredientes', cells = S.compOver.filter((c) => String(book.raw(I, c + r)?.[0])[0] === '='), read = () => cells.map((c) => Number(book.get(I, c + r)) || 0);
+  const at0 = read(), put = Object.keys(sd).map((c) => [c + r, Number(book.get(I, c + r)) || 0, sd[c]]).filter(([, v]) => v), had = put.map(([a]) => [a, `${I}!${a}` in book.inputs, book.inputs[`${I}!${a}`]]);
+  for (const [a, v, d] of put) book.set(I, a, Math.max(0, v - d));
+  const at1 = read();
+  for (const [a, was, v] of had) if (was) book.set(I, a, v); else book.unset(I, a);
+  return Object.fromEntries(cells.flatMap((c, k) => (Math.abs(at0[k] - at1[k]) > 1e-12 ? [[c, at0[k] - at1[k]]] : [])));
+}
 
 export function normsdist(x) { // the standard normal distribution, by the continued fraction or the series: exact to about 1e-14
   const a = Math.abs(x), f = Math.exp((-a * a) / 2) / Math.sqrt(2 * Math.PI); let q;

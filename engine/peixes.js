@@ -2,7 +2,7 @@
 // June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229b';
 
 const F = 'Formular';
 
@@ -36,7 +36,8 @@ export class Peixes extends PPFR {
     for (const [lc, lr, , rc, rr] of this.pairs()) {
       if (lc === 'D' || lc === 'E') continue; // the limits of each ingredient, below
       if (lr !== rr || !((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K'))) throw new Error(`Unexpected constraint ${lc}${lr}`);
-      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef: this.coefs(lr), rhs: this.num(F, (lc === 'I' ? 'I' : 'K') + lr) });
+      const rhs = this.num(F, (lc === 'I' ? 'I' : 'K') + lr);
+      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef: this.coefs(lr), rhs, ...this.least(lc === 'I' && rhs > 0) });
     }
     return { cost: this.rows.map((r) => this.num(F, 'X' + (r - 1))), lo: this.rows.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: this.rows.map((r) => this.num(F, 'F' + r)), cons };
   }

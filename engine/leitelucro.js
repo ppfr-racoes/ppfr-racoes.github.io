@@ -2,13 +2,14 @@
 // Formular E8:E32 are the 25 feeds (kg as fed per cow per day), E33 the milk sold (kg/day) and E34:E46 thirteen steps of milk production,
 // each needing more TDN per kg than the one before. Milk earns its price and uses protein, Ca and P; the steps use TDN; the feeds supply
 // them. The Solver maximises K1 = milk income less feed cost. Everything is linear, so one LP gives the exact answer.
-import { PPFR } from './ppfr.js?v=20261229a';
-import { useTable, nextCol } from './leite.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229b';
+import { useTable, nextCol } from './leite.js?v=20261229b';
 
 const F = 'Formular', ROWS = Array.from({ length: 39 }, (_, i) => 8 + i);
 export const FEEDS = 25, BLANK = 30; // BLANK: a library row without a feed (row 58 + 30)
 const MILK = FEEDS, STEPS = 34; // the milk's place among the amounts; row 34 (Produção): milk sold = the steps' sum
 export { nextCol };
+const takes = (coef) => coef.some((c) => c < 0); // a balance: what the milk takes is subtracted, so even a minimum of zero asks for something
 
 export class LeiteLucro extends PPFR {
   // Macro1..Macro19: a table's two columns (minimum, maximum), rows 2..38, pasted into C2:D38 (C3, the most milk, is E33's limit).
@@ -36,10 +37,12 @@ export class LeiteLucro extends PPFR {
     for (const [lc, lr, rel, rc] of this.pairs()) {
       if (lc === 'D' || lc === 'E') continue; // the amounts' own limits, below
       if (rel !== '<=' || !((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K'))) throw new Error(`Unexpected constraint ${lc}${lr}`);
-      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef: this.coefs('J' + lr), rhs: this.num(F, (lc === 'I' ? lc : rc) + lr), hard: lr === STEPS });
+      const coef = this.coefs('J' + lr), rhs = this.num(F, (lc === 'I' ? lc : rc) + lr);
+      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef, rhs, hard: lr === STEPS, ...this.least(lc === 'I' && (rhs > 0 || takes(coef))) });
     }
     return { cost: this.coefs('K1').map((c) => -c), lo: ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: ROWS.map((r) => this.num(F, 'F' + r)), cons };
   }
+  asks(r) { return super.asks(r) || takes(this.coefs('J' + r)); }
   fullScale() { return 50; }
   solve() {
     const model = this.model(), at = (m) => this.solveModel(m), res = at(model);

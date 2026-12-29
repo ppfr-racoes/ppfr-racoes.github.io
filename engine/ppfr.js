@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261229a';
-import { solveLP } from './lp.js?v=20261229a';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261229b';
+import { solveLP } from './lp.js?v=20261229b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -78,6 +78,7 @@ export class PPFR {
       : Math.abs(a) < 1e-12 ? { coef: J.c.map((c) => c / 100), rhs: b } : { coef: J.c.map((c, i) => (c * t) / 100 - b * z[i]), rhs: a };
     return { coef: n.c.map((c, i) => c - (a + b * t) * d.c[i]), rhs: 0 }; // ratio: J8 cancels when both are per-kg or both plain sums
   }
+  leastRow({ sense, J, ab }) { return this.least(sense === '>=' && J.kind === 'sum' && (ab.a > 0 || ab.b > 0)); }
   pairs() { // expand the saved Solver constraints into cell pairs
     const out = [];
     for (const [l, rel, rr] of this.json.solver.cons) {
@@ -106,11 +107,74 @@ export class PPFR {
   }
   buildLP(J8g, fixed = false) {
     const P = (this._parts ??= this.parts());
-    const cons = P.rows.map((p) => ({ r: p.r, sense: p.sense, ...this.row(p, J8g, P.z, fixed) }));
+    const cons = P.rows.map((p) => ({ r: p.r, sense: p.sense, ...this.row(p, J8g, P.z, fixed), ...this.leastRow(p) }));
     if (fixed) cons.push({ r: 8, sense: '=', coef: P.z, rhs: J8g });
     return { cost: P.cost, lo: P.lo, hi: P.hi, cons };
   }
-  solveModel(model) { return solveLP(this.highs, model); }
+  solveModel(model) {
+    if (!this.risk) return solveLP(this.highs, model);
+    this.knownCuts(model);
+    let res = solveLP(this.highs, model), E;
+    const amounts = () => (E = model.cost.map((_, i) => res.Columns['x' + i]?.Primal ?? 0));
+    for (let k = 0; k < 60 && res.Status === 'Optimal' && this.tighten(model, amounts()); k++) res = solveLP(this.highs, model);
+    // for the next LPs, the cuts this answer rests on: the others would only make them larger
+    if (res.Status === 'Optimal') this.cuts = model.cons.flatMap((c) => (c.tangent && Math.abs(c.coef.reduce((t, x, i) => t + x * E[i], 0) - c.rhs) <= 1e-3 ? [c.tangent] : []));
+    return res;
+  }
+
+  // ---------- Z-score of the whole feed ----------
+  // risk = { z, sds }: each minimum must be met by the feed's mean less z standard deviations of the feed itself, the deviation being the square
+  // root of the sum of (amount x the ingredient's standard deviation) squared, the ingredients varying independently of one another. sds has one
+  // entry for each place of the list whose ingredient has deviations: { i, key, sd: { library column: deviation } }; places with the same key hold
+  // the same ingredient, which varies as one. Maximums, ratios and the electrolyte balance stay at the mean, and so does what has no deviation.
+  // The margin z·s(E) is convex, so each minimum is the limit of straight cuts: at a formula E0 the margin is never less than its tangent there, for
+  // any formula. The LP is solved, the minimums whose margin is not met get the tangent at that formula, and so on until all are met: the answer is
+  // the optimum of the true problem, not an approximation. A cut holds whatever the phytase dose, the energy or the intake, so it is kept for the next LPs.
+  least(asked) { return this.risk && asked ? { min: true } : null; } // a constraint J >= I (or -J <= -I), in the unit of J, that asks for something: it takes the margin
+  marginCols() { // the minimums that add up one column of the library: Formular row -> { col, per } (the rest are ratios, balances or worked out)
+    if (this._marginCols) return this._marginCols;
+    const S = this.json.sheets[F], out = new Map();
+    for (const [lc, lr, , rc, rr] of this.pairs()) {
+      if (lc !== 'I' || rc !== 'J' || lr !== rr) continue;
+      const q = /^=\(?SUMPRODUCT\(\$E\$8:\$E\$\d+,\$?([A-Z]+)\$?7:\$?[A-Z]+\$?\d+\)\)?$/.exec(String(S['J' + lr]?.[0] ?? '')), c = q && /^=Ingredientes!\$?([A-Z]+)\$?5(?:\/(100|1000))?$/.exec(String(S[q[1] + 7]?.[0] ?? ''));
+      if (c) out.set(lr, { col: c[1], per: +(c[2] ?? 1) });
+    }
+    return (this._marginCols = out);
+  }
+  spreadForms() { // by Formular row: for each ingredient with a deviation, its places and the deviation per unit of the amount, [[place, deviation], ...]
+    if (this._forms) return this._forms;
+    const out = new Map();
+    for (const [r, { col, per }] of this.marginCols()) {
+      const by = new Map();
+      for (const { i, key, sd } of this.risk?.sds ?? this.sds ?? []) if (sd[col]) { if (!by.has(key)) by.set(key, []); by.get(key).push([i, Math.abs(sd[col]) / per]); }
+      if (by.size) out.set(r, [...by.values()]);
+    }
+    return (this._forms = out);
+  }
+  spread(forms, E) { // the feed's standard deviation of one nutrient, and its slope for each amount
+    const a = forms.map((v) => v.reduce((s, [i, d]) => s + d * E[i], 0)), s = Math.hypot(...a);
+    return { s, slope: () => { const out = E.map(() => 0); if (s) forms.forEach((v, g) => { for (const [i, d] of v) out[i] += (a[g] / s) * d; }); return out; } };
+  }
+  knownCuts(model) { this.cuts ??= []; if (!model.margin) { model.margin = true; for (const c of this.cuts) this.addCut(model, c); } } // those of the LPs before
+  addCut(model, tangent) { // the margin's tangent, on the row r of this model: J - z·slope·E >= I
+    const { r, slope } = tangent, k = model.cons.findIndex((c) => c.min && c.r === r); if (k < 0) return;
+    const { sense, coef, rhs } = model.cons[k], z = sense === '>=' ? -this.risk.z : this.risk.z, scale = 1000 / Math.max(1, Math.abs(rhs)); // the solver lets a row fall short by 1e-7: too much for the small ones
+    model.cons.push({ r, sense, coef: coef.map((c, i) => scale * (c + z * (slope[i] ?? 0))), rhs: scale * rhs, cut: k, scale, tangent });
+  }
+  tighten(model, E, tol = 1e-9) { // the cuts the formula E still needs; false when it needs none
+    let any = false;
+    for (const { r, sense, coef, rhs, min } of [...model.cons]) {
+      const forms = min && this.spreadForms().get(r); if (!forms) continue;
+      const { s, slope } = this.spread(forms, E), v = coef.reduce((t, c, i) => t + c * E[i], 0), over = (sense === '>=' ? rhs - v : v - rhs) + this.risk.z * s;
+      if (over > tol * Math.max(1, Math.abs(rhs))) { this.addCut(model, { r, slope: slope() }); any = true; }
+    }
+    return any;
+  }
+  asks(r) { return this.num(F, 'I' + r) > 0; } // a minimum of zero asks for nothing, so it needs no margin
+  margins(E) { // the safety margin of each minimum in the formula E, by Formular row, in the unit of its J (the formula is in the workbook already)
+    return Object.fromEntries([...this.spreadForms()].filter(([r]) => this.asks(r)).map(([r, forms]) => [r, this.risk.z * this.spread(forms, E).s]));
+  }
+  marginsNow() { return this.risk ? this.margins(this.risk.sds.reduce((E, { i }) => { E[i] = this.num(F, 'E' + (8 + i)); return E; }, [])) : {}; }
   // Fixed point: amounts change J8 and the phytase level (FTU), which feed back into requirements and the phytase matrix.
   // Where a requirement grows with J8 squared (mEq/kg rows on daily-basis sets) the plain fixed point can alternate
   // between two answers; then J8 itself is searched, with every row exact for each J8 tried (refineJ8).
@@ -182,6 +246,17 @@ export class PPFR {
   // When no feed meets every constraint: the same model with one slack per nutrient constraint, minimising the
   // (scaled) total violation. The amounts found are written back so Excel's formulas show how close the feed gets.
   diagnose(model) {
+    if (this.risk) this.knownCuts(model);
+    let d = this.slack(model);
+    if (!this.risk || !d.E) return d;
+    for (let k = 0; k < 20; k++) { // a row already short takes more margin too: its cut goes in with the others
+      if (!this.tighten(model, d.E, 1e-7)) break;
+      const next = this.slack(model); if (!next.E) break;
+      const still = next.E.every((e, i) => Math.abs(e - d.E[i]) < 1e-7); d = next; if (still) break;
+    }
+    return { ...d, margins: this.margins(d.E) };
+  }
+  slack(model) {
     const { lo, hi, cons } = model;
     const bounds = lo.map((l, i) => (l > hi[i] ? i : -1)).filter((i) => i >= 0);
     if (bounds.length) return { bounds };
@@ -191,7 +266,7 @@ export class PPFR {
     const full = this.fullScale();
     const w = cons.map((c) => 1 / Math.max(Math.abs(c.rhs) > 1e-12 ? Math.abs(c.rhs) : Math.max(...c.coef.map(Math.abs)) * full, 1e-9));
     const L = ['Minimize', ' v: ' + w.map((x, k) => (cons[k].hard || cons[k].cut != null ? '' : `${num(x)} s${k}`)).filter(Boolean).join(' '), 'Subject To'];
-    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.hard ? '' : `${c.sense === '>=' ? '+' : '-'} 1 s${c.cut ?? k} `}${c.sense} ${c.rhs.toPrecision(17)}`)); // cut: the row a safety margin belongs to (engine/frango.js)
+    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.hard ? '' : `${c.sense === '>=' ? '+' : '-'} ${c.scale ?? 1} s${c.cut ?? k} `}${c.sense} ${c.rhs.toPrecision(17)}`)); // cut: the row a safety margin belongs to
     L.push('Bounds'); lo.forEach((l, i) => L.push(` ${l} <= x${i} <= ${hi[i] === Infinity ? 'inf' : hi[i]}`));
     L.push('End');
     const res = this.highs.solve(L.join('\n'), { output_flag: false });
@@ -204,9 +279,9 @@ export class PPFR {
   fullScale() { return this.num(F, 'K8') || 100; } // the largest feed amount: the intake limit
   // The judge: Excel's own formulas evaluate the answer against every saved Solver constraint.
   check(rtol = 1e-7) {
-    const bad = [];
+    const bad = [], m = this.marginsNow();
     for (const [lc, lr, , rc, rr] of this.pairs()) {
-      const L = this.num(F, lc + lr), R = this.num(F, rc + rr);
+      const L = this.num(F, lc + lr), R = this.num(F, rc + rr) - (lc === 'I' && rc === 'J' ? m[lr] ?? 0 : 0); // the margin, with the Z-score of the whole feed
       if (L > R + rtol * Math.max(1, Math.abs(R))) bad.push(`${lc}${lr}=${L} > ${rc}${rr}=${R}`);
     }
     return bad;

@@ -2,32 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261229a';
-import { Frango } from '../engine/frango.js?v=20261229a';
-import { Lucro } from '../engine/lucro.js?v=20261229a';
-import { STRAINS } from '../engine/cortes.js?v=20261229a';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261229a';
-import { Leite, nextCol } from '../engine/leite.js?v=20261229a';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229a';
-import { feedName, BANNED } from './names-leite.js?v=20261229a';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229a';
-import * as BEEF from './names-corte.js?v=20261229a';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229a';
-import * as PET from './names-pet.js?v=20261229a';
-import { Equinos, split } from '../engine/equinos.js?v=20261229a';
-import * as HORSE from './names-equinos.js?v=20261229a';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229a';
-import * as FISH from './names-peixes.js?v=20261229a';
-import * as RABBIT from './names-coelhos.js?v=20261229a';
-import * as BIRD from './names-aves.js?v=20261229a';
-import * as SUPP from './names-suplementos.js?v=20261229a';
-import { colNum, colStr } from '../engine/xl.js?v=20261229a';
-import { RISK, okRisk } from './zscore.js?v=20261229a';
-import * as SW from './sets.js?v=20261229a';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229a';
-import * as SHEET_SW from './sheet.js?v=20261229a';
-import * as SHEET_FR from './sheet-frango.js?v=20261229a';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261229a';
+import { PPFR } from '../engine/ppfr.js?v=20261229b';
+import { Frango } from '../engine/frango.js?v=20261229b';
+import { Lucro } from '../engine/lucro.js?v=20261229b';
+import { STRAINS } from '../engine/cortes.js?v=20261229b';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261229b';
+import { Leite, nextCol } from '../engine/leite.js?v=20261229b';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229b';
+import { feedName, BANNED } from './names-leite.js?v=20261229b';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229b';
+import * as BEEF from './names-corte.js?v=20261229b';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229b';
+import * as PET from './names-pet.js?v=20261229b';
+import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229b';
+import * as HORSE from './names-equinos.js?v=20261229b';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229b';
+import * as FISH from './names-peixes.js?v=20261229b';
+import * as RABBIT from './names-coelhos.js?v=20261229b';
+import * as BIRD from './names-aves.js?v=20261229b';
+import * as SUPP from './names-suplementos.js?v=20261229b';
+import { colNum, colStr } from '../engine/xl.js?v=20261229b';
+import { RISK, okRisk } from './zscore.js?v=20261229b';
+import * as SW from './sets.js?v=20261229b';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229b';
+import * as SHEET_SW from './sheet.js?v=20261229b';
+import * as SHEET_FR from './sheet-frango.js?v=20261229b';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261229b';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -92,6 +92,10 @@ const suinos = {
   },
 };
 
+// ---------- the three ways of formulating (js/zscore.js) ----------
+const withRisk = (st) => (okRisk(st.risk) ? st : { ...st, risk: { ...RISK } }); // what was kept before they existed is the conventional one
+const riskLink = (st) => (st.risk && st.risk.mode !== 'none' ? { r: [st.risk.mode, st.risk.p] } : {});
+const linkRisk = (d) => { const risk = d.r == null ? { ...RISK } : { mode: d.r?.[0], p: d.r?.[1] }; return okRisk(risk) && risk; }; // false if damaged
 // ---------- broilers ----------
 const FR_MINERALS = ['CI61', 'CI62', 'CI63', 'CI64', 'CI65']; // Nutrientes: Cu, Fe, Mn, Se, Zn (1 inorganic, 2 organic)
 const FR_PROB = ['J563', 'R563', 'Z563']; // Ingredientes: probability of success of the Z-score corn, soybean meal, corn gluten
@@ -170,9 +174,8 @@ const frango = {
       risk: { ...RISK }, // the way of formulating (js/zscore.js): the workbook's own until another is chosen
     };
   },
-  riskRows: (fr) => (fr >= 8 && fr <= 30 && fr !== 12) || (fr >= 42 && fr <= 43) || (fr >= 63 && fr <= 69) || (fr >= 74 && fr <= 87) || (fr >= 89 && fr <= 98) || (fr >= 100 && fr <= 102) || (fr >= 105 && fr <= 107), // the Solver's minimums that can take a margin: not the ratios (12, 73) nor the electrolyte balance (70)
   zFeeds: [[56, 299], [81, 301], [62, 303]], // corn, soybean meal, corn gluten meal: the feed and its Z-score, whose deviations stand in the next row
-  upgrade: (st) => (okRisk(st.risk) ? st : { ...st, risk: { ...RISK } }), // kept before the ways of formulating existed
+  upgrade: withRisk,
   configure(p, st) {
     p.useRequirementColumn(st.set);
     const calc = FR_CALCS[st.set];
@@ -192,10 +195,10 @@ const frango = {
   // Carotenoid supplements on the list: yellow (Ingredientes CU) and red (CV) pigment, rows 44 + index.
   skinMissing: (get, ings) => ['CU', 'CV'].filter((c) => !ings.some((x) => num(get('Ingredientes', c + (44 + x.index))) > 0)),
   phytaseRange: [1, 100000], probRange: [1, 99],
-  encode: (st) => ({ p: st.phytase, z: st.prob, ...(st.skin ? { k: st.skin } : {}), ...(st.risk && st.risk.mode !== 'none' ? { r: [st.risk.mode, st.risk.p] } : {}) }),
+  encode: (st) => ({ p: st.phytase, z: st.prob, ...(st.skin ? { k: st.skin } : {}), ...riskLink(st) }),
   decode(d) {
-    const risk = d.r == null ? { ...RISK } : { mode: d.r?.[0], p: d.r?.[1] };
-    if (!okRisk(risk)) return false;
+    const risk = linkRisk(d);
+    if (!risk) return false;
     if (!okNum(d.p, 1, 100000) || !Array.isArray(d.z) || d.z.length !== 3 || !d.z.every((v) => okNum(v, 1, 99))) return false;
     if (d.k != null && !frango.skins.includes(d.k)) return false;
     return { phytase: d.p, prob: d.z, skin: d.k ?? null, risk };
@@ -372,7 +375,7 @@ const leite = {
   groupOf: leGroupOf, familyOf: (col) => leGroupOf(col).fam, isDaily: () => true, setLabel: leLabel,
   famTag: { lac: 'green', fresh: 'orange', dry: 'yellow', heifer: 'pink', pre: 'blue' },
   source: () => 'Lana, 2007 (Sistema Viçosa)', // Nutrientes H44
-  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, herd: true, batchCell: 'E5',
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, atMean: ['G'], limitsFollowDiet: true, noSettings: true, herd: true, batchCell: 'E5',
   lib(get) { // drop-down $B$46:$B$300 (index 1 = row 46): the named rows
     const out = [];
     for (let i = 2; i <= 255; i++) if (!BANNED.has(i) && trim(get('Ingredientes', 'B' + (45 + i)))) out.push(i);
@@ -425,7 +428,7 @@ const leitelucro = {
     for (let i = 1; i <= 143; i++) if (!BANNED.has(i + 125) && trim(get('Ingredientes', 'B' + (58 + i)))) out.push(i);
     return out;
   },
-  maxIngs: FEEDS, isFeed: (i) => i >= 1 && i !== BLANK, listIndex: undefined,
+  maxIngs: FEEDS, isFeed: (i) => i >= 1 && i !== BLANK, blank: BLANK, listIndex: undefined,
   ingName: (get, index, lang) => (index === 62 ? LL_VIT[lang] : feedName(index + 125, lang)) ?? trim(get('Ingredientes', 'B' + (58 + index))),
   libMax: (get, index) => get('Ingredientes', 'E' + (58 + index)) ?? 100,
   // Added feeds: the empty library rows 127..201. The TDN is also written in AF, the column the milk's TDN balance adds up.
@@ -504,7 +507,7 @@ const corte = {
   famTag: { conf: 'orange', past: 'green', calf: 'pink', cow: 'blue', fixed: 'yellow' },
   source: (get, col) => (CO_2023(col) ? 'Valadares Filho et al., 2023 (BR-CORTE)' : 'Valadares Filho et al., 2016 (BR-Corte)'), // Nutrientes H130 says 2010, but the equations are those of the 2016 edition
   notInExcel: CO_2023, setNote: (col, L) => (CO_2023(col) ? (col === 'FE' || col === 'FG' ? L.note23cow : L.note23) : ''),
-  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 25,
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, atMean: ['G'], limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 25,
   milk: MILK, milkSet: ['Z', CALF23], // the calf's own milk: on the list with the nursing calves' tables only (the workbook's slot 25)
   extra: { index: 63, cost: 100, with: CO_2023 }, // sodium selenite, at an example price (the library has none)
   isFeed: (i) => i > 1 && i !== MILK,
@@ -594,7 +597,7 @@ const pet = ({ id, hash, Engine, GROUPS, CALCS, DEFAULT_SET, other, intake, inta
     savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C4')), 1)} kg`,
     famTag: { grow: 'pink', adult: 'blue', repro: 'purple' }, source: (get, col) => petSource(col),
     unit: 'g', defMax: 10000, priceScale: 1000, nutOff: 1, noSettings: true, costDec: 3, minIndex: 1,
-    isFeed: (i) => i >= 1 && i <= 895 && i !== PET_BLANK && !off.has(i) && i !== 229,
+    fatLeast: true, blank: PET_BLANK, isFeed: (i) => i >= 1 && i <= 895 && i !== PET_BLANK && !off.has(i) && i !== 229,
     lib(get) { // drop-down from row 54 (index 1): the named rows
       const out = [];
       for (let i = 1; i <= 895; i++) if (!off.has(i) && trim(get('Ingredientes', 'B' + (53 + i)))) out.push(i);
@@ -668,8 +671,8 @@ const equinos = {
     const k = eqCat(set);
     return eq07(set) ? L.note07 + (L.approx07[k === 1 ? 'stallion' : k > 1 && k < 5 ? 'pregnant' : k === 6 ? 'late' : k === 9 && eqGroupOf(set).id !== 'w500n' ? 'heavy' : ''] ?? '') : eqGroupOf(set).id === 'ex' ? '' : L.fewMinerals;
   },
-  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 39, batchCell: 'E5',
-  isFeed: (i) => i > 2 && !HORSE.LEFT_OUT.has(i),
+  unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, atMean: ['G'], limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 39, batchCell: 'E5',
+  blank: EQ_BLANK, isFeed: (i) => i > 2 && !HORSE.LEFT_OUT.has(i),
   lib(get) { // drop-down $B$53:$B$622 (index 1 = row 53): the named rows
     const out = [];
     for (let i = 3; i <= 377; i++) if (!HORSE.LEFT_OUT.has(i) && trim(get('Ingredientes', 'B' + (52 + i)))) out.push(i);
@@ -762,7 +765,7 @@ const coelhos = {
   famTag: { grow: 'green', keep: 'blue', gest: 'orange', lac: 'pink' },
   source: (get, col, L) => L.sources.all, setNote: undefined, gaps: undefined,
   unitCol: 'E', maxIngs: 24,
-  isFeed: (i) => i > 1 && !RABBIT.LEFT_OUT.has(i),
+  fatLeast: true, isFeed: (i) => i > 1 && !RABBIT.LEFT_OUT.has(i),
   lib: (get) => listTo(185, 2).filter((i) => !RABBIT.LEFT_OUT.has(i) && get('Ingredientes', 'G' + (51 + i)) !== '?' && trim(get('Ingredientes', 'B' + (51 + i)))),
   ingName: (get, index, lang) => RABBIT.feedName(index, lang) ?? trim(get('Ingredientes', 'B' + (51 + index))),
   libMax: (get, index) => get('Ingredientes', 'E' + (51 + index)) ?? 100,
@@ -805,7 +808,7 @@ const bird = ({ id, top, off, chart, extras, ...own }) => ({
 });
 const OS_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }];
 const avestruz = bird({
-  id: 'avestruz', hash: 'av', Engine: Avestruz, top: 97, off: 49, chart: 3,
+  id: 'avestruz', hash: 'av', fatLeast: true, Engine: Avestruz, top: 97, off: 49, chart: 3,
   GROUPS: OS_GROUPS, DEFAULT_SET: 'I', // the saved workbook: finishing and maintenance
   groupOf: () => OS_GROUPS[0], familyOf: (col) => ({ G: 'start', H: 'grow', I: 'finish', J: 'breed' })[col],
   famTag: { start: 'yellow', grow: 'green', finish: 'orange', breed: 'pink' }, source: (get, col, L) => L.sources.all,
@@ -902,15 +905,15 @@ const withZ = (S) => {
   const first = S.free[1] - feeds.length + 1, from = (i) => feeds[i - first], cell = (k) => 'B' + (2 + k), probs = (get) => feeds.map((_, k) => get('Z-score', cell(k)));
   const orBase = (f) => f && ((get, index, ...a) => f(get, from(index) ?? index, ...a));
   return {
-    ...S, probRange: [1, 99], zEnergy: Z_ENERGY[S.id] ?? 'mean',
+    ...S, probRange: [1, 99], zEnergy: Z_ENERGY[S.id] ?? 'mean', zFeeds: feeds.map((f, k) => [f, first + k]),
     lib: (get) => [...S.lib(get).filter((i) => i < first), ...feeds.map((_, k) => first + k)],
     ingName: (get, index, lang) => (from(index) ? `${S.ingName(get, from(index), lang).trim()} · Z-score` : S.ingName(get, index, lang)),
     libMax: orBase(S.libMax), gaps: orBase(S.gaps),
-    defaults: (get) => ({ ...S.defaults(get), prob: probs(get) }),
+    defaults: (get) => ({ ...S.defaults(get), prob: probs(get), risk: { ...RISK } }), upgrade: withRisk,
     configure(p, st) { S.configure(p, st); st.prob?.forEach((v, k) => p.set('Z-score', cell(k), v)); },
-    encode: (st) => ({ ...S.encode(st), ...(st.prob ? { z: st.prob } : {}) }),
+    encode: (st) => ({ ...S.encode(st), ...(st.prob ? { z: st.prob } : {}), ...riskLink(st) }),
     decode(d) { // links made before the Z-score have none: the page keeps its own
-      const b = S.decode(d);
+      const s = S.decode(d), risk = linkRisk(d), b = s && risk && { ...s, risk };
       if (!b || d.z == null) return b;
       return Array.isArray(d.z) && d.z.length === feeds.length && d.z.every((v) => okNum(v, 1, 99)) ? { ...b, prob: d.z } : false;
     },

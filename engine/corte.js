@@ -7,8 +7,8 @@
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20261229a';
-import { useTable, nextCol } from './leite.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229b';
+import { useTable, nextCol } from './leite.js?v=20261229b';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
@@ -71,7 +71,7 @@ export class Corte extends PPFR {
     }
     const z = this.coefs(8), y = this.coefs(9), w = this.coefs(10), c = this.coefs(45);
     // J - limit, as coefficients of the amounts, of T² and of D, against the constant a
-    const rows = pairs.map(([lc, lr], i) => { const J = this.coefs(lr), L = lim[i]; return { r: lr, sense: lc === 'I' ? '>=' : '<=', coef: J.map((x, j) => x - L.s * z[j] - L.p * w[j] - L.t * y[j]), q: -L.q, d: -L.d, a: L.a }; });
+    const rows = pairs.map(([lc, lr], i) => { const J = this.coefs(lr), L = lim[i]; return { r: lr, sense: lc === 'I' ? '>=' : '<=', coef: J.map((x, j) => x - L.s * z[j] - L.p * w[j] - L.t * y[j]), q: -L.q, d: -L.d, a: L.a, ...this.least(lc === 'I' && v0[i] > 1e-9) }; });
     return { cost: ROWS.map((r) => this.num(F, 'X' + (r - 1))), lo: ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: ROWS.map((r) => this.num(F, 'F' + r)), rows, z, y, c, extra, need: this.num(F, 'I9') };
   }
   lp(model) {
@@ -82,13 +82,13 @@ export class Corte extends PPFR {
   // T² replaced by its tangent at T0 and D by its value at n0: exact there; elsewhere it asks for a little more protein, never less.
   tangent(P, T0, n0) {
     const D = P.extra(n0);
-    return { cost: P.cost, lo: P.lo, hi: P.hi, cons: P.rows.map((r) => ({ r: r.r, sense: r.sense, coef: r.q ? r.coef.map((x, i) => x + r.q * 2 * T0 * P.y[i]) : r.coef, rhs: r.a + r.q * T0 ** 2 - r.d * D })) };
+    return { cost: P.cost, lo: P.lo, hi: P.hi, cons: P.rows.map((r) => ({ r: r.r, sense: r.sense, coef: r.q ? r.coef.map((x, i) => x + r.q * 2 * T0 * P.y[i]) : r.coef, rhs: r.a + r.q * T0 ** 2 - r.d * D, ...this.least(r.min) })) };
   }
   // T and NC between these limits, T² between its chord and three tangents: no diet inside the box costs less than this LP.
   relaxed(P, [a, b, n1, n2]) {
     const T = P.y, line = (t) => ({ r: 0, sense: '>=', coef: [...T.map((x) => -2 * t * x), 1, 0], rhs: -t * t }), D = [P.extra(n1), P.extra(n2)];
     return { cost: [...P.cost, 0, 0], lo: [...P.lo, 0, Math.min(...D)], hi: [...P.hi, Infinity, Math.max(...D)], cons: [
-      ...P.rows.map((r) => ({ r: r.r, sense: r.sense, coef: [...r.coef, r.q, r.d], rhs: r.a })),
+      ...P.rows.map((r) => ({ r: r.r, sense: r.sense, coef: [...r.coef, r.q, r.d], rhs: r.a, ...this.least(r.min) })),
       { r: 0, sense: '>=', coef: [...T, 0, 0], rhs: a }, { r: 0, sense: '<=', coef: [...T, 0, 0], rhs: b },
       line(a), line(b), line((a + b) / 2), { r: 0, sense: '<=', coef: [...T.map((x) => -(a + b) * x), 1, 0], rhs: -a * b },
       { r: 0, sense: '>=', coef: [...P.c.map((x, i) => x - n1 * P.z[i]), 0, 0], rhs: 0 }, { r: 0, sense: '<=', coef: [...P.c.map((x, i) => x - n2 * P.z[i]), 0, 0], rhs: 0 },
@@ -97,7 +97,7 @@ export class Corte extends PPFR {
   where(P, X) { const S = dot(P.z, X); return { T: dot(P.y, X), n: S > 0 ? Math.min(1, Math.max(0, dot(P.c, X) / S)) : 0 }; } // the diet's own TDN and NC
   feasible(P, X) {
     const { T, n } = this.where(P, X), D = P.extra(n);
-    return P.rows.every((r) => { const L = dot(r.coef, X) + r.q * T * T + r.d * D, tol = 1e-8 * Math.max(1, Math.abs(r.a)); return r.sense === '>=' ? L >= r.a - tol : L <= r.a + tol; });
+    return P.rows.every((r) => { const forms = r.min && this.spreadForms().get(r.r), L = dot(r.coef, X) + r.q * T * T + r.d * D - (forms ? this.risk.z * this.spread(forms, X).s : 0), tol = 1e-8 * Math.max(1, Math.abs(r.a)); return r.sense === '>=' ? L >= r.a - tol : L <= r.a + tol; });
   }
   // From a starting point, solve and move the tangent to the answer until it stops moving: a diet that is exactly right, and locally the cheapest.
   settle(P, w) {

@@ -1,8 +1,8 @@
 // PPFR Equinos (v3.0, July 2012): the horse workbook's own formulas (via xl.js) + its saved Solver model, solved with HiGHS.
 // Amounts E8:E46 are kg as fed per horse per day; the Solver minimises K1, the cost per horse per day. The requirements never
 // depend on the diet, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261229a';
-import { colNum, colStr } from './xl.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229b';
+import { colNum, colStr } from './xl.js?v=20261229b';
 
 const F = 'Formular', N = 'Nutrientes', FEEDS = 39, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
 export const BLANK = 2; // the unused slots' library index in the saved workbook (row 54, blank)
@@ -48,7 +48,8 @@ export class Equinos extends PPFR {
       if (rel !== '<=' || lr !== rr) throw new Error(`Unexpected constraint ${lc}${lr}`);
       if (lc === 'D' || lc === 'E') continue; // the limits of each feed, below
       if (!((lc === 'I' && rc === 'J') || (lc === 'J' && rc === 'K'))) throw new Error(`Unexpected constraint ${lc}${lr}`);
-      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef: this.coefs(lr), rhs: this.num(F, (lc === 'I' ? 'I' : 'K') + lr) });
+      const rhs = this.num(F, (lc === 'I' ? 'I' : 'K') + lr);
+      cons.push({ r: lr, sense: lc === 'I' ? '>=' : '<=', coef: this.coefs(lr), rhs, ...this.least(lc === 'I' && rhs > 0) });
     }
     return { cost: ROWS.map((r) => this.num(F, 'X' + (r - 1))), lo: ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: ROWS.map((r) => this.num(F, 'F' + r)), cons };
   }
