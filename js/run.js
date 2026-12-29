@@ -1,13 +1,18 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261228l';
-import { apply } from './mine.js?v=20261228l';
+import { SPECIES } from './species.js?v=20261229a';
+import { apply } from './mine.js?v=20261229a';
+import { arrange, sdsOf, normsdist } from './zscore.js?v=20261229a';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
 export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 
-export const configure = (p, st) => { speciesOf(st).configure(p, st); if (st.custom) apply(p, speciesOf(st), st.custom); };
+export const configure = (p, asked) => {
+  const S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
+  S.configure(p, st); if (st.custom) apply(p, S, st.custom);
+  if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
+};
 // `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
 export function run(json, highs, st, tweak, warm) {
   const p = new (speciesOf(st).Engine)(json, highs);
@@ -60,3 +65,22 @@ export function* enteringPrice(json, highs, st, i, guess, warm) {
 // First guess from the solved LP: objective coefficient less the reduced cost, back to price per kg
 // (swine: the LP prices grams, price / 1000; broilers: % of the diet at the price per kg).
 export const guessPrice = (s, i, st = {}) => (s.model.cost[i] - s.rc[i]) * speciesOf(st).priceScale;
+
+// The three ways of formulating side by side (the Z-score tab): cost, or profit, the formula, and the lowest probability of meeting a requirement
+// among the nutrients whose variation is known. Each formula is judged the same way: its mean, by the workbook, against the deviation of the whole feed.
+export function compareModes(json, highs, st) {
+  const S = speciesOf(st), F = 'Formular';
+  return ['mean', 'ing', 'feed'].map((mode) => {
+    const asked = { ...st, risk: { ...st.risk, mode } }, r = run(json, highs, asked), { p, s } = r;
+    if (s.status !== 'Optimal') return { mode, status: s.status };
+    const out = { mode, status: s.status, cost: Number(p.book.get(F, 'I1')), profit: s.profit?.value, E: s.E };
+    arrange({ ...st, risk: { ...st.risk, mode: 'mean' } }, S).ingredients.forEach((x, i) => p.book.set('Ingredientes', 'B' + (5 + i), x.index)); // back to the mean composition
+    p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
+    for (const [fr, forms] of p.spreadForms()) {
+      const sd = p.spread(forms, s.E).s; if (!(sd > 1e-12)) continue;
+      const J = Number(p.book.get(F, 'J' + fr)), I = Number(p.book.get(F, 'I' + fr)), chance = normsdist((J - I) / sd);
+      if (!(chance >= out.chance)) Object.assign(out, { chance, fr });
+    }
+    return out;
+  });
+}

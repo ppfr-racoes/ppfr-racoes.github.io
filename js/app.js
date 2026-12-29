@@ -1,13 +1,14 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261228l';
-import { applyToBook } from './sheet.js?v=20261228l';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261228l';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261228l';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261228l';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261228l';
-import * as MINE from './mine.js?v=20261228l';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261228l';
-import { withProfit } from '../engine/lucro.js?v=20261228l';
-import { normsinv } from '../engine/xl.js?v=20261228l';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20261229a';
+import { applyToBook } from './sheet.js?v=20261229a';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261229a';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20261229a';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20261229a';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261229a';
+import * as MINE from './mine.js?v=20261229a';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261229a';
+import { withProfit } from '../engine/lucro.js?v=20261229a';
+import { normsinv } from '../engine/xl.js?v=20261229a';
+import { RISK_RANGE, RISK_P, bookSd } from './zscore.js?v=20261229a';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -71,7 +72,8 @@ const label = (s) => esc(s).replace(/\bk(g|cal)\b/g, '<span class="lc">$&</span>
 const baseCell = (s, a) => base.get(s, a);
 const mineIng = (index) => mine.ings.find((x) => x.index === index);
 const point = (s, l) => (l === 'en' ? s.replace(/(\d),(?=\d{1,2}(?!\d))/g, '$1.') : s); // a few workbook names carry a decimal comma: "7,86%"
-const ingName = (index, l = lang) => (mineIng(index)?.z ? `${ingName(mineIng(index).z.from, l)} · Z-score ${plain(mineIng(index).z.p)}%` : mineIng(index)?.name) ?? point(kg(SP.ingName(cell, index, l)), l);
+const riskOn = () => !!state?.risk && state.risk.mode !== 'none'; // broilers: a Z-score way of formulating is chosen (js/zscore.js)
+const ingName = (index, l = lang) => (mineIng(index)?.z ? `${ingName(mineIng(index).z.from, l)} · ${riskOn() ? t().riskOwn : `Z-score ${plain(mineIng(index).z.p)}%`}` : mineIng(index)?.name) ?? point(kg(SP.ingName(cell, index, l)), l);
 const nutName = (fr) => mine.nuts.find((n) => n.fr === fr)?.name ?? kg(SP.nutName(cell, fr, lang));
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -204,7 +206,7 @@ function saveFormula() {
   const items = st.ingredients.map((x, i) => [x.index, (s.E[i] / total) * 100]).filter(([, pct]) => pct > 1e-9);
   const inputs = st;
   const list = readSaved();
-  list.unshift({ id: Date.now().toString(36), name: SP.savedName?.(setLabel(st.set, null, L), p.book.get.bind(p.book), L, fmt) ?? setLabel(st.set, (a) => p.book.get('Nutrientes', a), L, loc()), date: Date.now(), set: st.set, per100: num(p.book.get('Formular', 'I1')), items, st: inputs });
+  list.unshift({ id: Date.now().toString(36), name: (SP.savedName?.(setLabel(st.set, null, L), p.book.get.bind(p.book), L, fmt) ?? setLabel(st.set, (a) => p.book.get('Nutrientes', a), L, loc())) + (st.risk && st.risk.mode !== 'none' ? ` · ${L.risk[st.risk.mode]} ${plain(st.risk.p)}%` : ''), date: Date.now(), set: st.set, per100: num(p.book.get('Formular', 'I1')), items, st: inputs });
   writeSaved(list); renderSaved(); refreshCompare(); toast(L.savedOk);
 }
 function renderSaved() {
@@ -302,7 +304,7 @@ function renderAnimal() {
         ${segs('po-phy', SP.phytases.map((v) => [v, `${fmt(v, 0)} FTU/g`]), state.phytase)}</div></div>`
     : `${minerals}<div class="grid">${numField('phytase', L.phytase, state.phytase, SP.phytaseRange, 'FTU/g')}</div>`;
   const names = L.probNames.slice(0, state.prob?.length); // Z-score: in every animal's library but the supplements'
-  const probs = state.prob ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
+  const probs = state.prob && !riskOn() ? `<fieldset class="calc"><legend>${esc(L.prob)}</legend><div class="grid">${names.map((n, i) => numField('prob-' + i, n, state.prob[i], SP.probRange, '%', ` data-prob="${i}"`)).join('')}</div>
       <p class="note">${esc(fill(L.probNote, { x: new Intl.ListFormat(loc(), { type: 'conjunction' }).format(names.map((n) => n.toLowerCase())) }))}${SP.zEnergy ? ' ' + esc(L.probEnergy[SP.zEnergy]) : ''}</p>${ownZ()}</fieldset>` : '';
   const goals = progOf(SP.id).goals; // least cost (?a=frango, ?a=leite) or maximum profit (?a=lucro, ?a=leitelucro), each its own workbook; or dogs | cats, one workbook
   const pets = goals?.includes('caes');
@@ -315,19 +317,48 @@ function renderAnimal() {
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(SP.calcTitle?.(state.set, L) ?? L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
     ${(SP.setNote?.(state.set, L, cell, lang) || '').split('\n').filter(Boolean).map((x) => `<p class="note">${esc(x)}</p>`).join('')}
+    ${state.risk ? riskField() : ''}
     ${SP.skins ? skinWheel() : ''}
     ${daily && !SP.noIntake ? `<div class="field"><label class="label" for="maxIntake">${esc(L.maxIntake)}</label><div class="num"><input id="maxIntake" inputmode="decimal" value="${esc(plain(state.maxIntake))}" aria-describedby="maxIntake-r"><span class="unit">${esc(L.amountUnitDay)}</span></div><span class="range" id="maxIntake-r">${fmt(IR[0], 0)}–${fmt(IR[1], 0)} · ${esc(fill(L.maxIntakeHint, { v: fmt(ref, ref < 100 ? 2 : 1).replace(/[.,]?0+$/, '') }))}</span></div>` : ''}
     ${SP.yolkRange && SP.hasYolk(state.set) ? yolkFan() : ''}
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   wholeText($('#animal')); checkFields();
 }
+// Broilers: the way of formulating. With a Z-score, one probability for the whole formulation, and what has a standard deviation.
+function riskField() {
+  const L = t(), { mode, p } = state.risk, on = mode !== 'none';
+  return `<fieldset class="calc risk" id="risk"><legend>${esc(L.riskTitle)}</legend>
+      <div class="seg col" role="radiogroup" aria-label="${esc(L.riskTitle)}">${['none', 'ing', 'feed'].map((m) => `<label><input type="radio" name="risk" value="${m}"${m === mode ? ' checked' : ''}><span><b>${esc(L.risk[m])}</b> ${esc(L.riskText[m])}</span></label>`).join('')}</div>
+      ${on ? `<div class="risk-p">${numField('risk-p', L.riskP, p, RISK_RANGE, '%', ' data-risk-p')}
+        <div class="seg" role="radiogroup" aria-label="${esc(L.riskP)}">${segs('risk-q', RISK_P.map((v) => [v, `${v}%`]), p)}</div></div>
+      <div id="risk-with">${riskWith()}</div>${ownZ()}` : ''}</fieldset>`;
+}
+function riskWith() { // which ingredients of the list have standard deviations, and for which nutrients
+  const L = t(), and = (xs) => new Intl.ListFormat(loc(), { type: 'conjunction' }).format(xs), cols = new Map(COMP.map((c) => [c.col, c.fr])), min = SP.riskRows;
+  const list = state.ingredients.map((x) => ({ name: ingName(mineIng(x.index)?.z?.from ?? x.index), sd: mineIng(x.index)?.z?.sd ?? bookSd(base, SP, SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? x.index) })).filter((x) => x.sd);
+  if (!list.length) return `<p class="note"><strong>${esc(L.riskNo)}</strong></p>`;
+  const nuts = [...new Set(list.flatMap((x) => Object.keys(x.sd)))].map((c) => cols.get(c)).filter((fr) => min(fr)).sort((a, b) => a - b).map((fr) => trim(nutName(fr)).replace(/\s*,?\s*%$/, ''));
+  return `<p class="note"><strong>${esc(L.riskHas)}</strong> ${esc(and(list.map((x) => x.name)))}. ${esc(fill(L.riskNuts, { x: and(nuts) }))}</p><p class="note">${esc(L.riskRest)}</p>`;
+}
+const isZFeed = (index) => SP.zFeeds?.some(([, z]) => z === index);
+function plainFeeds() { // the Z-score is applied by itself: the workbook's Z-score feeds give their place to the plain ones
+  const had = state.ingredients.some((x) => isZFeed(x.index)); if (!had) return false;
+  const here = new Set(state.ingredients.filter((x) => !isZFeed(x.index)).map((x) => x.index));
+  state.ingredients = state.ingredients.flatMap((x) => { const from = SP.zFeeds.find(([, z]) => z === x.index)?.[0]; if (!from) return [x]; if (here.has(from)) return []; here.add(from); return [{ ...x, index: from }]; });
+  return true;
+}
+function setRisk(mode) {
+  state.risk = { ...state.risk, mode };
+  const moved = riskOn() && plainFeeds();
+  renderAnimal(); renderIngredients(); touch(); if (moved) toast(t().riskMoved);
+}
 function ownZ() { // the ingredients the user gave a Z-score of their own (js/mine.js, z)
-  const L = t(), list = mine.ings.filter((x) => x.z);
-  return `<h3 class="mine-h">${esc(L.zOwn)}</h3>
-    ${list.length ? `<div class="grid">${list.map((x) => `<div class="z-own">${numField('zprob-' + x.index, ingName(x.z.from), x.z.p, SP.probRange ?? [1, 99], '%', ` data-zprob="${x.index}"`)}
+  const L = t(), list = mine.ings.filter((x) => x.z), on = riskOn(); // on: one probability for all, so none of its own here
+  return `<h3 class="mine-h">${esc(on ? L.riskOwnTitle : L.zOwn)}</h3>
+    ${list.length ? `<div class="grid">${list.map((x) => `<div class="z-own">${on ? `<span class="label">${esc(ingName(x.z.from))}</span>` : numField('zprob-' + x.index, ingName(x.z.from), x.z.p, SP.probRange ?? [1, 99], '%', ` data-zprob="${x.index}"`)}
       <div class="z-act"><button type="button" class="link" data-edit-z="${x.index}" aria-label="${esc(`${L.edit}: ${ingName(x.index)}`)}">${esc(L.edit)}</button><button type="button" class="link" data-del-ing="${x.index}" aria-label="${esc(`${L.del}: ${ingName(x.index)}`)}">${esc(L.del)}</button></div></div>`).join('')}</div>` : ''}
-    <p class="note">${esc(L.zOwnNote)}</p>
-    <div class="mine-actions"><button type="button" class="act" id="new-z"${MINE.freeIndexes(SP, baseCell, mine) ? '' : ' disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(L.zAdd)}</span></button></div>`;
+    <p class="note">${esc(on ? L.riskOwnNote : L.zOwnNote)}</p>
+    <div class="mine-actions"><button type="button" class="act" id="new-z"${MINE.freeIndexes(SP, baseCell, mine) ? '' : ' disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(on ? L.riskOwnAdd : L.zAdd)}</span></button></div>`;
 }
 
 function rangeError(input, min, max, dec = 0) {
@@ -365,7 +396,7 @@ function renderIngredients() {
 let matches = [], active = -1;
 function search(q) {
   const f = fold(q.trim());
-  matches = f ? LIB.filter((i) => (i !== SP.milk || (SP.milkSet.includes(state.set) && !hasMilk())) && ['pt', 'en', 'es'].some((l) => fold(ingName(i, l)).includes(f))).slice(0, 40) : [];
+  matches = f ? LIB.filter((i) => !(riskOn() && isZFeed(i)) && (i !== SP.milk || (SP.milkSet.includes(state.set) && !hasMilk())) && ['pt', 'en', 'es'].some((l) => fold(ingName(i, l)).includes(f))).slice(0, 40) : [];
   active = matches.length ? 0 : -1;
   const list = $('#add-list'), add = $('#add');
   list.innerHTML = matches.length ? matches.map((i, k) => `<li role="option" id="opt-${i}" data-index="${i}" aria-selected="${k === active}">${esc(ingName(i))}${mineIng(i) ? ` <span class="chip">${esc(t().yours)}</span>` : ''}</li>`).join('')
@@ -580,10 +611,10 @@ function editZ(index) {
   const opts = (list) => list.map((i) => [i, ingName(i)]).sort(byName).map(([i, n]) => `<option value="${i}"${x?.z.from === i ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const used = all.filter((i) => inList.has(i)), rest = all.filter((i) => !inList.has(i));
   ed().innerHTML = `<form class="ed" data-kind="z"${x ? ` data-index="${x.index}"` : ''} novalidate>
-    <header class="ed-head"><h2 id="ed-title">${esc(x ? L.zEdit : L.zNew)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+    <header class="ed-head"><h2 id="ed-title">${esc(riskOn() ? L.riskOwnTitle : x ? L.zEdit : L.zNew)}</h2><button type="button" class="icon" data-close aria-label="${esc(L.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
     <div class="ed-body">
       <div class="field wide"><label class="label" for="ed-from">${esc(L.zFrom)}</label><select id="ed-from" aria-describedby="ed-from-r"><option value="">${esc(L.zPick)}</option>${used.length ? `<optgroup label="${esc(L.zInList)}">${opts(used)}</optgroup>` : ''}<optgroup label="${esc(L.zInLib)}">${opts(rest)}</optgroup></select><span class="range" id="ed-from-r"></span></div>
-      <div class="grid">${numField('ed-p', L.zProb, x?.z.p ?? 80, [1, 99], '%')}
+      <div class="grid">${riskOn() ? `<input type="hidden" id="ed-p" value="${esc(plain(state.risk.p))}">` : numField('ed-p', L.zProb, x?.z.p ?? 80, [1, 99], '%')}
         <div class="field"><label class="label" for="ed-cv">${esc(L.zCv)}</label><div class="num"><input id="ed-cv" inputmode="decimal" aria-describedby="ed-cv-r"><span class="unit">%</span><button type="button" class="act" id="ed-cv-go">${esc(L.zCvGo)}</button></div><span class="range" id="ed-cv-r">${esc(L.zCvHint)}</span></div></div>
       <p class="note">${esc(L.zSdNote)}</p>
       <div class="combo ed-filter"><svg class="search" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="ed-filter" type="search" placeholder="${esc(L.filterNut)}" aria-label="${esc(L.filterNut)}" autocomplete="off"></div>
@@ -596,15 +627,16 @@ function editZ(index) {
   zTable(x?.z.sd);
   wholeText(ed()); ed().showModal(); $(x ? '#ed-p' : '#ed-from').focus();
 }
-function zTable(sd = {}) { // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
+function zTable(sd = (SP.zFeeds && bookSd(base, SP, +$('#ed-from').value)) ?? {}) { // to begin with, the workbook's own deviations // the chosen ingredient's nutrients: mean, standard deviation, and the content the formulation will use
   const L = t(), from = +$('#ed-from').value, inList = state.ingredients.some((y) => y.index === from), room = state.ingredients.length < maxIngs();
   $('#ed-use-l span').textContent = from && inList ? fill(L.zReplace, { x: ingName(from) }) : L.zUse;
   $('#ed-use').disabled = !inList && !room;
   document.querySelector('.ed-filter').hidden = !from;
   if (!from) { $('#ed-z').innerHTML = ''; return; }
+  const mix = riskOn() && state.risk.mode === 'feed'; // the margin is the whole feed's: no content of its own to show
   const rows = COMP.filter((c) => !SP.compOver?.includes(c.col)).map(({ fr, col }) => ({ col, name: nutName(fr), unit: kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''), mean: zBook.get('Ingredientes', col + SP.rowOf(from)) })).filter((r) => typeof r.mean === 'number' && r.mean !== 0);
-  $('#ed-z').innerHTML = rows.length ? `<table class="data ed-vals z-vals"><thead><tr><th scope="col">${esc(L.zNut)}</th><th scope="col" class="n">${esc(L.zMean)}</th><th scope="col" class="n">${esc(L.zSd)}</th><th scope="col" class="n">${esc(L.zUsed)}</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="ef-row"><th scope="row">${esc(r.name)} <small>${esc(r.unit)}</small></th><td class="n fig">${auto(r.mean)}</td><td>${numInput(`data-sd="${r.col}" data-mean="${r.mean}"`, sd[r.col], `${L.zSd}: ${r.name} ${r.unit}`)}</td><td class="n fig" data-out></td></tr>`).join('')}</tbody></table>` : `<p class="note">${esc(L.zNoComp)}</p>`;
+  $('#ed-z').innerHTML = rows.length ? `<table class="data ed-vals z-vals"><thead><tr><th scope="col">${esc(L.zNut)}</th><th scope="col" class="n">${esc(L.zMean)}</th><th scope="col" class="n">${esc(L.zSd)}</th><th scope="col" class="n"${mix ? ' hidden' : ''}>${esc(L.zUsed)}</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="ef-row"><th scope="row">${esc(r.name)} <small>${esc(r.unit)}</small></th><td class="n fig">${auto(r.mean)}</td><td>${numInput(`data-sd="${r.col}" data-mean="${r.mean}"`, sd[r.col], `${L.zSd}: ${r.name} ${r.unit}`)}</td><td class="n fig" data-out${mix ? ' hidden' : ''}></td></tr>`).join('')}</tbody></table>` : `<p class="note">${esc(L.zNoComp)}</p>`;
   zUpdate(); filterEditor($('#ed-filter').value);
 }
 function zUpdate() { // as js/mine.js: the mean less z deviations, never below zero
@@ -777,13 +809,14 @@ function renderResult(r) {
       <div><dt>${esc(L.costDay)}</dt><dd class="fig">${fmt(s.cost, s.cost < 1 ? 4 : 2)}</dd></div>` :
       `<div><dt>${label(L.costPerKg)}</dt><dd class="fig">${fmt(num(cell('Formular', 'I1')) / 100, 4)}</dd></div>`}
       ${SP.yolkRange && SP.hasYolk(r.st.set) ? ((v) => `<div><dt>${esc(L.yolk)}</dt><dd class="fig"><span class="sw-dot sm" style="--c:${yolkColor(v)}" aria-hidden="true"></span>${fmt(v, 1)}${r.st.yolk > 0 ? ` <small>${esc(fill(L.yolkMin, { v: fmt(r.st.yolk, 0) }))}</small>` : ''}</dd></div>`)(num(cell('Formular', 'J94'))) : ''}
+      ${r.st.risk && r.st.risk.mode !== 'none' ? `<div><dt>${esc(L.riskTitle)}</dt><dd>${esc(L.risk[r.st.risk.mode])}<br>${esc(fill(L.riskAt, { p: plain(r.st.risk.p) }))}</dd></div>` : ''}
       ${s.skin ? `<div><dt>${esc(L.skin)}</dt><dd><span class="sw-dot sm" style="--c:#${SKIN[s.skin.color]}" aria-hidden="true"></span>${esc(L.skinNames[s.skin.color])}<br>${esc(fill(L.skinSupp, { y: fmt(s.skin.yellow, 0), r: fmt(s.skin.red, 0), f: fmt(s.skin.feed, 1) }))}</dd></div>` : ''}
     </dl>` : '';
   let body = '';
   if (!optimal) body = diagnosis(r);
   else body = `
     <div class="tabs" role="tablist" aria-label="${esc(L.result)}">
-      ${[['formula', L.tabFormula], ['mix', L.tabMix], ['nutrients', L.tabNutrients], ['charts', L.tabCharts], pf?.sold && ['income', L.tabIncome], pf?.curve.length > 1 && ['profit', L.tabProfit], !SP.noCosts && ['costs', L.tabCosts]].filter(Boolean).map(([id, s], k) =>
+      ${[['formula', L.tabFormula], ['mix', L.tabMix], ['nutrients', L.tabNutrients], ['charts', L.tabCharts], pf?.sold && ['income', L.tabIncome], pf?.curve.length > 1 && ['profit', L.tabProfit], !SP.noCosts && ['costs', L.tabCosts], r.st.risk && ['risk', 'Z-score']].filter(Boolean).map(([id, s], k) =>
         `<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${k === 0}" tabindex="${k === 0 ? 0 : -1}">${esc(s)}</button>`).join('')}
     </div>
     <section role="tabpanel" id="panel-formula" aria-labelledby="tab-formula">${formulaTable(r)}</section>
@@ -792,7 +825,8 @@ function renderResult(r) {
     <section role="tabpanel" id="panel-charts" aria-labelledby="tab-charts" hidden>${charts(r)}</section>
     ${pf?.sold ? `<section role="tabpanel" id="panel-income" aria-labelledby="tab-income" hidden>${incomeTable(pf)}</section>` : ''}
     ${pf?.curve.length > 1 ? `<section role="tabpanel" id="panel-profit" aria-labelledby="tab-profit" hidden>${profitCurve(r)}</section>` : ''}
-    ${SP.noCosts ? '' : `<section role="tabpanel" id="panel-costs" aria-labelledby="tab-costs" hidden${r.costs ? '' : ' data-pending'}>${costsPanel(r)}</section>`}`;
+    ${SP.noCosts ? '' : `<section role="tabpanel" id="panel-costs" aria-labelledby="tab-costs" hidden${r.costs ? '' : ' data-pending'}>${costsPanel(r)}</section>`}
+    ${r.st.risk ? `<section role="tabpanel" id="panel-risk" aria-labelledby="tab-risk" hidden${r.modes ? '' : ' data-pending'}>${riskPanel(r)}</section>` : ''}`;
   const actions = optimal ? `<div class="actions">
       <button type="button" class="act" id="save"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h8v12.4l-4-3-4 3z"/></svg><span class="act-t">${esc(L.save)}</span></button>
       <button type="button" class="act" id="share"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4l2.8-2.8M7.2 4.4l1-1a2.6 2.6 0 0 1 3.7 3.7l-1 1M8.8 11.6l-1 1a2.6 2.6 0 0 1-3.7-3.7l1-1"/></svg><span class="act-t">${esc(L.share)}</span></button>
@@ -848,18 +882,18 @@ function mixTable({ s, st }) {
 }
 
 let onlyActive = false;
-function nutrientTable({ p }) {
-  const L = t(), cons = constraintRows(p), rows = [];
+function nutrientTable({ p, s, st }) {
+  const L = t(), mg = s.margins, cons = constraintRows(p), rows = [];
   for (const fr of SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i)) {
     const name = nutName(fr);
     if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; // the workbooks' unused placeholder rows
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
     const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
-    const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J), num(I)), bindMax = c.max && near(num(J), num(K));
+    const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J) - (mg?.[fr] ?? 0), num(I)), bindMax = c.max && near(num(J), num(K));
     const active = bindMin || bindMax || !!stars;
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
-      <td class="n fig ${c.min ? '' : 'info'}">${auto(vI)}</td><td class="n fig prov">${auto(vJ)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}</td>
+      <td class="n fig ${c.min ? '' : 'info'}">${auto(vI)}</td><td class="n fig prov">${auto(vJ)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}${c.min && mg?.[fr] ? `<small class="mg-in">${esc(L.riskCol)}: ${auto(num(J) - mg[fr])}</small>` : ''}</td>${mg ? `<td class="n fig mg">${c.min && mg[fr] ? auto(num(J) - mg[fr]) : ''}</td>` : ''}
       <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX || SP.noMax?.(cell, fr) ? '—' : auto(vK)}</td><td class="n stars">${esc(stars)}</td>
       ${SP.perKgFeed ? `<td class="n fig per">${typeof N === 'number' ? `${auto(N)} <small>${esc(O === '-' ? '' : O)}</small>` : ''}</td>` : ''}</tr>`);
   }
@@ -867,13 +901,13 @@ function nutrientTable({ p }) {
       <label><input type="radio" name="nf" value="all"${onlyActive ? '' : ' checked'}><span>${esc(L.all)}</span></label>
       <label><input type="radio" name="nf" value="active"${onlyActive ? ' checked' : ''}><span>${esc(L.onlyActive)}</span></label></div>
     <table class="data nutrients${onlyActive ? ' only-active' : ''}"><thead><tr><th scope="col">${esc(L.nutrient)}</th><th scope="col">${esc(L.unit)}</th><th scope="col" class="n">${esc(L.requirementCol)}</th>
-      <th scope="col" class="n">${esc(L.provided)}</th><th scope="col" class="n">${esc(L.maximum)}</th><th scope="col"><span class="sr">*</span></th>${SP.perKgFeed ? `<th scope="col" class="n per">${esc(L.perKgFeed)}</th>` : ''}</tr></thead>
-    <tbody>${rows.join('')}</tbody></table><p class="legend">${esc(L.legend)}</p>`;
+      <th scope="col" class="n">${esc(L.provided)}</th>${mg ? `<th scope="col" class="n mg">${esc(L.riskCol)}</th>` : ''}<th scope="col" class="n">${esc(L.maximum)}</th><th scope="col"><span class="sr">*</span></th>${SP.perKgFeed ? `<th scope="col" class="n per">${esc(L.perKgFeed)}</th>` : ''}</tr></thead>
+    <tbody>${rows.join('')}</tbody></table><p class="legend">${st.risk && st.risk.mode !== 'none' ? esc(fill(L.riskLegend[st.risk.mode], { p: plain(st.risk.p) })) + ' ' : ''}${esc(L.legend)}</p>`;
 }
 
 // The workbook's Gráficos sheet: P = Q / R * 100 (provided over requirement; swine intake over its maximum), 9 charts by row range.
 const CHART_MAX = 200;
-function charts({ p }) {
+function charts({ p, s }) {
   const L = t(), cons = constraintRows(p);
   const groups = SP.chartRows.map(([a, b], g) => {
     const rows = [];
@@ -882,7 +916,7 @@ function charts({ p }) {
       if (typeof P !== 'number' || !Number.isFinite(P) || R < 0) continue; // #DIV/0!: no requirement, as in Excel
       const c = cons.get(fr) || {};
       const stars = starsOf(fr), lim = own ?? ['I', 'J', 'K'].map((k) => num(cell('Formular', k + fr)));
-      const bound = (c.min && near(Q, lim[0])) || (c.max && near(Q, lim[2]));
+      const bound = (c.min && near(Q - (s.margins?.[fr] ?? 0), lim[0])) || (c.max && near(Q, lim[2]));
       const state = stars ? 'short' : bound ? 'bound' : 'ok', u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const w = Math.min(P, CHART_MAX) / CHART_MAX * 100;
       const status = state === 'short' ? `${stars} ${L.chartShort}` : state === 'bound' ? L.chartBound : '';
@@ -989,7 +1023,7 @@ async function computeCosts(r) {
     const J = g('Formular', 'J' + fr), unit = trim(p.book.get('Formular', 'L' + fr)).replace(/^-$/, '');
     for (const side of ['min', 'max']) {
       const lim = g('Formular', (side === 'min' ? 'I' : 'K') + fr);
-      if (c[side] && near(J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: SP.shown ? shown(fr)[side === 'min' ? 0 : 2] : lim, unit });
+      if (c[side] && near(side === 'min' ? J - (s.margins?.[fr] ?? 0) : J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: SP.shown ? shown(fr)[side === 'min' ? 0 : 2] : lim, unit });
     }
   }
   const outs = st.ingredients.map((x, i) => ({ i, index: x.index, cost: x.cost })).filter(({ i }) => s.E[i] <= 1e-9 && s.model.lo[i] === 0 && s.model.hi[i] > 0);
@@ -1009,7 +1043,32 @@ async function computeCosts(r) {
   if (panel && last === r) { book = r.p.book; panel.innerHTML = costsPanel(r); panel.removeAttribute('data-pending'); }
 }
 
-function diagnosis({ diag, s }) {
+// The Z-score tab: the three ways of formulating with the same ingredients, prices and probability (js/run.js, compareModes).
+const MODE_AT = { none: 'mean', ing: 'ing', feed: 'feed' };
+function riskPanel(r) {
+  const L = t(), c = r.modes, { mode, p } = r.st.risk;
+  if (!c) return `<p class="legend" id="risk-wait" role="status">${esc(L.riskWait)}</p>`;
+  const lucro = c.some((x) => x.profit != null), val = (x) => (lucro ? x.profit : x.cost), by = Object.fromEntries(c.map((x) => [x.mode, x])), all = Object.entries(MODE_AT).map(([m, k]) => ({ m, x: by[k], ok: by[k].status === 'Optimal' })), ref = all[0];
+  const same = r.st.ingredients.map((x) => SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? mineIng(x.index)?.z?.from ?? x.index), rows = [...new Set(same)].map((index) => ({ index, v: all.map(({ x, ok }) => (ok ? x.E.reduce((t, e, i) => t + (same[i] === index ? e : 0), 0) : null)) })).filter((o) => o.v.some((v) => v > 1e-9)).sort((a, b) => Math.max(...b.v) - Math.max(...a.v));
+  const manual = mode === 'none' && r.st.ingredients.some((x, i) => (isZFeed(x.index) || mineIng(x.index)?.z) && r.s.E[i] > 1e-9);
+  return `<h3 class="costs-h">${esc(L.riskCompare)}</h3><p class="legend lead">${esc(fill(L.riskCompareNote, { p: plain(p) }))}${manual ? ' ' + esc(L.riskManual) : ''}</p>
+    <table class="data risk-t"><thead><tr><th scope="col">${esc(L.riskTitle)}</th><th scope="col" class="n">${esc(lucro ? L.profitPer1000 : L.costPer100)}</th><th scope="col" class="n opt">${esc(L.diffCol)}</th><th scope="col" class="n">${esc(L.riskLow)}</th></tr></thead>
+    <tbody>${all.map(({ m, x, ok }) => `<tr${m === mode ? ' class="is-now"' : ''}><th scope="row">${esc(L.risk[m])}${m === mode ? ` <span class="chip">${esc(L.riskNow)}</span>` : ` <button type="button" class="link" data-use-risk="${m}" aria-label="${esc(`${L.riskUse}: ${L.risk[m]}`)}">${esc(L.riskUse)}</button>`}</th>
+      ${ok ? `<td class="n fig prov">${fmt(val(x), 2)}</td><td class="n fig opt">${m === 'none' || !ref.ok ? '' : signed(val(x) - val(ref.x), 2)}</td><td class="n fig">${x.chance == null ? '–' : `${fmt(Math.floor(x.chance * 1000 + 1e-4) / 10, 1)}% <small>${esc(trim(nutName(x.fr)).replace(/\s*,?\s*%$/, ''))}</small>`}</td>` : `<td class="n never" colspan="3">${esc(L.noFeed)}</td>`}</tr>`).join('')}</tbody></table>
+    <p class="legend">${esc(L.riskLowNote)}</p>
+    <h3 class="costs-h">${esc(L.riskFormulas)}</h3>
+    <table class="data risk-f"><thead><tr><th scope="col">${esc(L.ingredient)} <small>%</small></th>${all.map(({ m }) => `<th scope="col" class="n">${esc(L.riskShort[m])}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((o) => `<tr><th scope="row">${esc(ingName(o.index))}</th>${o.v.map((v) => `<td class="n fig">${v == null ? '–' : fmt(v, 3)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+async function computeModes(r) {
+  if (r.modes || r.asking) return;
+  r.asking = true;
+  try { r.modes = await call('compare', { st: r.st }); } catch (e) { console.error(e); r.asking = false; const el = $('#risk-wait'); if (el && last === r) el.textContent = String(e.message || e); return; }
+  const panel = $('#panel-risk');
+  if (panel && last === r) { book = r.p.book; panel.innerHTML = riskPanel(r); panel.removeAttribute('data-pending'); }
+}
+
+function diagnosis({ diag, s, st }) {
   const L = t();
   if (s.status === 'Weight') { // broilers sold as carcass or cuts, at a weight outside the yield equations
     const [a, b] = s.weights.map((v) => fmt(v / 1000, 2)), [lo, hi] = s.range.map((v) => fmt(v / 1000, 2));
@@ -1019,16 +1078,17 @@ function diagnosis({ diag, s }) {
   if (diag?.bounds) items = `<p>${esc(fill(L.boundsBad, { x: diag.bounds.map((i) => ingName(last.st.ingredients[i].index)).join(', ') }))}</p>`;
   else if (diag?.total != null) items = `<p>${esc(fill(diag.total < 100 ? L.totalLow : L.totalHigh, { v: auto(diag.total) }))}</p>`;
   else if (diag?.rows) {
-    const all = diag.rows.map((fr) => {
-      const [I, J, K] = shown(fr), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
+    // broilers: rows without a limit of their own (the phytase dose, the phytic phosphorus it can release) are not nutrients that lack or exceed
+    const all = diag.rows.filter((fr) => { if (!SP.zFeeds) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
+      const [I, mean, K] = shown(fr), J = mean > K ? mean : mean - (diag.margins?.[fr] ?? 0), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
       const low = J < I, rel = low ? (I - J) / Math.max(Math.abs(I), 1e-9) : (J - K) / Math.max(Math.abs(K), 1e-9);
       const txt = low ? fill(L.needs, { a: `${auto(I)} ${u}`, b: `${auto(J)} ${u}` }) : fill(L.exceeds, { a: `${auto(K)} ${u}`, b: `${auto(J)} ${u}` });
       return { rel, html: `<li><strong>${esc(nutName(fr))}</strong>: ${esc(txt)}</li>` };
     }).sort((a, b) => b.rel - a.rel); // worst first
     const more = all.length - 10;
-    items = `<p>${esc(L.closest)}</p><ul>${all.slice(0, 10).map((x) => x.html).join('')}</ul>${more > 0 ? `<p class="more">${esc(fill(L.more, { n: more }))}</p>` : ''}<p>${esc(L.tryFix)}</p>`;
+    if (all.length) items = `<p>${esc(L.closest)}</p><ul>${all.slice(0, 10).map((x) => x.html).join('')}</ul>${more > 0 ? `<p class="more">${esc(fill(L.more, { n: more }))}</p>` : ''}<p>${esc(L.tryFix)}</p>`;
   }
-  return `<div class="alert" role="alert"><p class="alert-title">${esc(L.infeasible)}</p>${items}</div>`;
+  return `<div class="alert" role="alert"><p class="alert-title">${esc(L.infeasible)}</p>${items}${st?.risk && st.risk.mode !== 'none' && !diag?.bounds && diag?.total == null ? `<p>${esc(fill(L.riskFix, { p: plain(st.risk.p) }))}</p>` : ''}</div>`;
 }
 
 function markStale() {
@@ -1060,7 +1120,7 @@ const limitUnit = () => SP.limitUnit ?? SP.unit;
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261228l" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261229a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1078,7 +1138,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261228l'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20261229a'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1150,6 +1210,7 @@ function bind() {
     if (e.target.closest('#new-ing')) { editIng(null); return; }
     if (e.target.closest('#new-nut')) { editNut(null); return; }
     if (e.target.closest('#new-z')) { editZ(null); return; }
+    const ur = e.target.closest('[data-use-risk]'); if (ur) { setRisk(ur.dataset.useRisk); if (ready) $('#setup').requestSubmit(); return; }
     if (e.target.closest('#ed-cv-go')) { zFill(); return; }
     const ez = e.target.closest('[data-edit-z]'); if (ez) { editZ(+ez.dataset.editZ); return; }
     const ei = e.target.closest('[data-edit-ing]'); if (ei) { editIng(+ei.dataset.editIng); return; }
@@ -1161,7 +1222,7 @@ function bind() {
     if (e.target.closest('#market-undo')) { undoMarket(); return; }
     if (e.target.closest('#mine-export')) { exportMine(); return; }
     if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
-    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); return; }
+    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; if (riskOn()) plainFeeds(); if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
@@ -1170,6 +1231,8 @@ function bind() {
     if (el.closest('.sel')) wholeText(el.closest('.sel'));
     if (el.id === 'set') { const before = state.set; if (SP.keepCalc === true || SP.keepCalc?.(before, el.value)) state.calc[el.value] = { ...state.calc[state.set] }; state.set = el.value; if (SP.intakeOf && isDaily(state.set)) state.maxIntake = SP.intakeOf(json, state.set); else if (SP.id === 'suinos' && isDaily(state.set) && !CALCS[state.set]) state.maxIntake = Math.max(state.maxIntake, json.sheets.Nutrientes[state.set + '6'][0]); if (SP.milkOf) state.profit.milk = SP.milkOf(json, state.set); syncMilk(); syncExtra(before); renderAnimal(); if (SP.gaps) renderIngredients(); touch(); return; } // hens: each table's own intake (its button writes K7)
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
+    if (el.name === 'risk') { setRisk(el.value); $('input[name="risk"]:checked').focus(); return; }
+    if (el.name === 'risk-q') { state.risk.p = +el.value; const i = $('#risk-p'); i.value = plain(state.risk.p); rangeError(i, ...RISK_RANGE); touch(); return; }
     if (el.name === 'skin') {
       state.skin = el.value || null; $('.wheel').style.setProperty('--c', '#' + SKIN[el.value]); $('.skin-hub').textContent = skinName(state.skin);
       touch(); return;
@@ -1221,6 +1284,7 @@ function bind() {
     }
     if (el.id === 'maxIntake') { if (!rangeError(el, ...(SP.intakeRange ?? [200, 20000]))) { state.maxIntake = v; touch(); } return; }
     if (el.id === 'phytase') { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.phytase = v; touch(); } return; }
+    if (el.id === 'risk-p') { if (!rangeError(el, ...RISK_RANGE)) { state.risk.p = v; document.querySelectorAll('input[name="risk-q"]').forEach((q) => { q.checked = +q.value === v; }); touch(); } return; }
     if (el.dataset.prob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { state.prob[+el.dataset.prob] = v; touch(); } return; }
     if (el.dataset.zprob) { if (!rangeError(el, +el.dataset.min, +el.dataset.max)) { mineIng(+el.dataset.zprob).z.p = v; saveMine(); renderIngredients(); touch(); } return; }
     if (el.id === 'mk-freight') { if (!rangeError(el, 0, 5000)) marketList(); return; }
@@ -1259,6 +1323,7 @@ function bind() {
 function selectTab(tab) {
   document.querySelectorAll('[role="tab"]').forEach((b) => { const on = b === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('#' + b.getAttribute('aria-controls')).hidden = !on; });
   if (tab.id === 'tab-costs' && last) computeCosts(last);
+  if (tab.id === 'tab-risk' && last) computeModes(last);
 }
 function openSaved(id) {
   const f = readSaved().find((x) => x.id === id);
@@ -1284,7 +1349,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261228l`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261228l', 'vendor/highs.mjs?v=20261228l', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261229a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261229a', 'vendor/highs.mjs?v=20261229a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1309,7 +1374,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   const loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261228l')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20261229a')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

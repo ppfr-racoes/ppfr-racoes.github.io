@@ -2,31 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261228l';
-import { Frango } from '../engine/frango.js?v=20261228l';
-import { Lucro } from '../engine/lucro.js?v=20261228l';
-import { STRAINS } from '../engine/cortes.js?v=20261228l';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261228l';
-import { Leite, nextCol } from '../engine/leite.js?v=20261228l';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261228l';
-import { feedName, BANNED } from './names-leite.js?v=20261228l';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261228l';
-import * as BEEF from './names-corte.js?v=20261228l';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261228l';
-import * as PET from './names-pet.js?v=20261228l';
-import { Equinos, split } from '../engine/equinos.js?v=20261228l';
-import * as HORSE from './names-equinos.js?v=20261228l';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261228l';
-import * as FISH from './names-peixes.js?v=20261228l';
-import * as RABBIT from './names-coelhos.js?v=20261228l';
-import * as BIRD from './names-aves.js?v=20261228l';
-import * as SUPP from './names-suplementos.js?v=20261228l';
-import { colNum, colStr } from '../engine/xl.js?v=20261228l';
-import * as SW from './sets.js?v=20261228l';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261228l';
-import * as SHEET_SW from './sheet.js?v=20261228l';
-import * as SHEET_FR from './sheet-frango.js?v=20261228l';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261228l';
+import { PPFR } from '../engine/ppfr.js?v=20261229a';
+import { Frango } from '../engine/frango.js?v=20261229a';
+import { Lucro } from '../engine/lucro.js?v=20261229a';
+import { STRAINS } from '../engine/cortes.js?v=20261229a';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261229a';
+import { Leite, nextCol } from '../engine/leite.js?v=20261229a';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229a';
+import { feedName, BANNED } from './names-leite.js?v=20261229a';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229a';
+import * as BEEF from './names-corte.js?v=20261229a';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229a';
+import * as PET from './names-pet.js?v=20261229a';
+import { Equinos, split } from '../engine/equinos.js?v=20261229a';
+import * as HORSE from './names-equinos.js?v=20261229a';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229a';
+import * as FISH from './names-peixes.js?v=20261229a';
+import * as RABBIT from './names-coelhos.js?v=20261229a';
+import * as BIRD from './names-aves.js?v=20261229a';
+import * as SUPP from './names-suplementos.js?v=20261229a';
+import { colNum, colStr } from '../engine/xl.js?v=20261229a';
+import { RISK, okRisk } from './zscore.js?v=20261229a';
+import * as SW from './sets.js?v=20261229a';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229a';
+import * as SHEET_SW from './sheet.js?v=20261229a';
+import * as SHEET_FR from './sheet-frango.js?v=20261229a';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261229a';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -166,8 +167,12 @@ const frango = {
       phytase: get('Ingredientes', 'FQ325'),
       prob: FR_PROB.map((a) => get('Ingredientes', a)),
       skin: null, // CorPele: off until chosen (the saved Q10 only feeds a lookup in Excel)
+      risk: { ...RISK }, // the way of formulating (js/zscore.js): the workbook's own until another is chosen
     };
   },
+  riskRows: (fr) => (fr >= 8 && fr <= 30 && fr !== 12) || (fr >= 42 && fr <= 43) || (fr >= 63 && fr <= 69) || (fr >= 74 && fr <= 87) || (fr >= 89 && fr <= 98) || (fr >= 100 && fr <= 102) || (fr >= 105 && fr <= 107), // the Solver's minimums that can take a margin: not the ratios (12, 73) nor the electrolyte balance (70)
+  zFeeds: [[56, 299], [81, 301], [62, 303]], // corn, soybean meal, corn gluten meal: the feed and its Z-score, whose deviations stand in the next row
+  upgrade: (st) => (okRisk(st.risk) ? st : { ...st, risk: { ...RISK } }), // kept before the ways of formulating existed
   configure(p, st) {
     p.useRequirementColumn(st.set);
     const calc = FR_CALCS[st.set];
@@ -187,11 +192,13 @@ const frango = {
   // Carotenoid supplements on the list: yellow (Ingredientes CU) and red (CV) pigment, rows 44 + index.
   skinMissing: (get, ings) => ['CU', 'CV'].filter((c) => !ings.some((x) => num(get('Ingredientes', c + (44 + x.index))) > 0)),
   phytaseRange: [1, 100000], probRange: [1, 99],
-  encode: (st) => ({ p: st.phytase, z: st.prob, ...(st.skin ? { k: st.skin } : {}) }),
+  encode: (st) => ({ p: st.phytase, z: st.prob, ...(st.skin ? { k: st.skin } : {}), ...(st.risk && st.risk.mode !== 'none' ? { r: [st.risk.mode, st.risk.p] } : {}) }),
   decode(d) {
+    const risk = d.r == null ? { ...RISK } : { mode: d.r?.[0], p: d.r?.[1] };
+    if (!okRisk(risk)) return false;
     if (!okNum(d.p, 1, 100000) || !Array.isArray(d.z) || d.z.length !== 3 || !d.z.every((v) => okNum(v, 1, 99))) return false;
     if (d.k != null && !frango.skins.includes(d.k)) return false;
-    return { phytase: d.p, prob: d.z, skin: d.k ?? null };
+    return { phytase: d.p, prob: d.z, skin: d.k ?? null, risk };
   },
 };
 
@@ -222,7 +229,7 @@ const lucro = {
     return { ...frango.defaults(get), profit: { price: LIVE, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null, ...SALE } };
   },
   configure(p, st) { frango.configure(p, st); p.useProfit(st.profit); },
-  upgrade: (st) => ({ ...st, profit: fullProfit(st.profit) }),
+  upgrade: (st) => ({ ...frango.upgrade(st), profit: fullProfit(st.profit) }),
   // The example's prices of what is sold: back to them, and whether a visitor's are still the first example's.
   resetPrices(st) { const { strain, ...p } = SALE; Object.assign(st.profit, { price: LIVE, ...p }); },
   oldPrices: (st) => Object.entries(OLD_SALE).every(([k, v]) => (st.profit[k] ?? v) === v),

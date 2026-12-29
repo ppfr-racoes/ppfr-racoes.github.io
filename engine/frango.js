@@ -1,8 +1,8 @@
 // PPFR Frango de corte: the broiler workbook's own formulas (via xl.js) + the Solver model saved in it, solved with HiGHS.
 // Amounts E8:E37 are % of the diet (Solver: Y38 = 100). Every Formular J row is a SUMPRODUCT of the amounts or a ratio
 // of two of them, and the limits (I, K) come from Nutrientes alone. The one nonlinearity is the phytase dose (see solve).
-import { parseAddr, colStr, colNum } from './xl.js?v=20261228l';
-import { PPFR } from './ppfr.js?v=20261228l';
+import { parseAddr, colStr, colNum } from './xl.js?v=20261229a';
+import { PPFR } from './ppfr.js?v=20261229a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const CALC_SHEETS = { FM: '1-56 dias id. Fêmeas Des. Médio', FS: '1-56 dias id. Fêmeas Des. Super', MM: '1-56 dias id. Machos Des. Médio', MS: '1-56 dias id. Machos Des. Super' };
@@ -76,7 +76,75 @@ export class Frango extends PPFR {
   }
   buildLP() {
     const P = this.parts();
-    return { cost: P.cost, lo: P.lo, hi: P.hi, cons: P.rows.map(({ r, sense, coef, rhs }) => ({ r, sense, coef, rhs })) };
+    const model = { cost: P.cost, lo: P.lo, hi: P.hi, cons: P.rows.map(({ r, sense, coef, rhs }) => ({ r, sense, coef, rhs })) };
+    if (this.risk) this.addMargins(P.rows, model);
+    return model;
+  }
+
+  // ---------- Z-score of the whole feed ----------
+  // risk = { z, sds }: each minimum must be met by the feed's mean less z standard deviations of the feed itself, the deviation being the square
+  // root of the sum of (amount x the ingredient's standard deviation) squared, the ingredients varying independently of one another. sds has one
+  // entry for each place of the list whose ingredient has deviations: { i, key, sd: { library column: deviation } }; places with the same key hold
+  // the same ingredient, which varies as one. Maximums, ratios and the electrolyte balance stay at the mean, and so does what has no deviation.
+  // The margin z·s(E) is convex, so each minimum is the limit of straight cuts: at a formula E0 the margin is never less than its tangent there, for
+  // any formula. The LP is solved, the minimums whose margin is not met get the tangent at that formula, and so on until all are met: the answer is
+  // the optimum of the true problem, not an approximation. A cut holds whatever the phytase dose or the energy, so it is kept for the next LPs.
+  spreadForms() { // by Formular row: one array of 30 deviations (per 1% of the diet) for each ingredient
+    if (this._forms) return this._forms;
+    const out = new Map(), rows = new Set();
+    for (const [lc, lr, , rc, rr] of this.pairs()) if (lc === 'I' && rc === 'J' && lr === rr) rows.add(lr);
+    for (const r of rows) {
+      const q = /^=SUMPRODUCT\(\$E\$8:\$E\$37,\$?([A-Z]+)\$?7:/.exec(String(this.json.sheets[F]['J' + r]?.[0] ?? '')), col = q && /^=Ingredientes!([A-Z]+)5\/100$/.exec(String(this.json.sheets[F][q[1] + 7]?.[0] ?? ''))?.[1];
+      if (!col) continue;
+      const by = new Map();
+      for (const { i, key, sd } of this.risk?.sds ?? this.sds ?? []) if (sd[col]) { if (!by.has(key)) by.set(key, new Array(30).fill(0)); by.get(key)[i] = Math.abs(sd[col]) / 100; }
+      if (by.size) out.set(r, [...by.values()]);
+    }
+    return (this._forms = out);
+  }
+  spread(forms, E) { // the feed's standard deviation of one nutrient, and its slope for each amount
+    const a = forms.map((v) => v.reduce((s, d, i) => s + d * E[i], 0)), s = Math.hypot(...a);
+    return { s, slope: () => ROWS.map((_, i) => (s ? forms.reduce((t, v, g) => t + (a[g] / s) * v[i], 0) : 0)) };
+  }
+  addMargins(rows, model) {
+    this.cuts ??= [];
+    this.minRows = rows.flatMap(({ r, side, rhs, coef }, k) => (side === 'min' && this.spreadForms().has(r) ? [{ r, k, rhs, coef, forms: this.spreadForms().get(r) }] : []));
+    for (const m of this.minRows) model.cons[m.k].sense = '<='; // maximum profit: the diet's energy is an equality; with the margin, it is the least the feed has
+    for (const c of this.cuts) this.addCut(model, c);
+  }
+  addCut(model, { r, slope }) {
+    const m = this.minRows.find((x) => x.r === r); // the minimum, -J <= -I, with the margin's tangent: -J + z·slope·E <= -I
+    if (m) model.cons.push({ r, sense: '<=', coef: m.coef.map((c, i) => c + this.risk.z * slope[i]), rhs: m.rhs, cut: m.k });
+  }
+  tighten(model, E, tol = 1e-9) { // the cuts the formula E still needs; false when it needs none
+    let any = false;
+    for (const { r, coef, rhs, forms } of this.minRows) {
+      const { s, slope } = this.spread(forms, E), over = coef.reduce((t, c, i) => t + c * E[i], 0) + this.risk.z * s - rhs;
+      if (over > tol * Math.max(1, Math.abs(rhs))) { const c = { r, slope: slope() }; this.cuts.push(c); this.addCut(model, c); any = true; }
+    }
+    return any;
+  }
+  solveMargins(model) {
+    let res = this.solveModel(model);
+    for (let k = 0; this.risk && k < 60 && res.Status === 'Optimal' && this.tighten(model, ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0)); k++) res = this.solveModel(model);
+    return res;
+  }
+  margins(E) { // the safety margin of each minimum in the formula E, by Formular row, in the unit of its J
+    return this.risk && Object.fromEntries([...this.spreadForms()].map(([r, forms]) => [r, this.risk.z * this.spread(forms, E).s]));
+  }
+  diagnose(model) {
+    const sum = (v) => v.reduce((a, b) => a + b, 0), top = sum(model.hi.map((h) => Math.min(h, 1000))), low = sum(model.lo);
+    if (model.lo.every((l, i) => l <= model.hi[i]) && (top < 100 - 1e-9 || low > 100 + 1e-9)) return { total: top < 100 ? top : low }; // the limits do not make 100%
+    for (const c of model.cons) if (c.r === 38) c.hard = true; // Y38 = 100: what is short is a nutrient, never the total
+    let d = super.diagnose(model);
+    if (!this.risk || !d.E) return d;
+    for (let k = 0; k < 20 && d.E; k++) {
+      const n = model.cons.length; // a row already short takes more margin too: its cut goes in with the others
+      if (!this.tighten(model, d.E, 1e-7) || model.cons.length === n) break;
+      const next = super.diagnose(model); if (!next.E) break;
+      const still = next.E.every((e, i) => Math.abs(e - d.E[i]) < 1e-7); d = next; if (still) break;
+    }
+    return d.E ? { ...d, margins: this.margins(d.E) } : d;
   }
   // The phytase dose t (FTU/kg, Formular J102) is the only nonlinear part: the Fitase sheet turns it into the phytase
   // products' matrix rows with diminishing returns. For a fixed t the model is linear and exact (the LP also holds
@@ -105,7 +173,7 @@ export class Frango extends PPFR {
     this.book.set(F, 'J102', t);
     const model = this.buildLP();
     model.cons.push({ r: 102, sense: '=', coef: c102, rhs: t });
-    const res = this.solveModel(model);
+    const res = this.solveMargins(model);
     return res.Status === 'Optimal' ? { t, cost: res.ObjectiveValue, model, res } : { t, cost: Infinity, model, res };
   }
   solveDose() {
@@ -130,13 +198,14 @@ export class Frango extends PPFR {
     const { res, model } = best, E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
     ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));
     const rc = ROWS.map((_, i) => res.Columns['x' + i]?.Dual ?? 0);
-    return { status: 'Optimal', E, cost: this.num(F, 'K1'), ftu: best.t, refined: false, duals: res.Rows, rc, model, check: this.check() };
+    return { status: 'Optimal', E, cost: this.num(F, 'K1'), ftu: best.t, refined: false, duals: res.Rows, rc, model, check: this.check(), ...(this.risk ? { margins: this.margins(E) } : {}) };
   }
   check(rtol = 1e-7) {
-    const bad = [];
+    const bad = [], m = this.risk ? this.margins(ROWS.map((r) => this.num(F, 'E' + r))) : {};
     for (const [lc, lr, rel, rc, rr] of this.pairs()) {
       const L = this.num(F, lc + lr), R = rr == null ? +rc : this.num(F, rc + rr), t = rtol * Math.max(1, Math.abs(R));
-      if (rel === '=' ? Math.abs(L - R) > t : L > R + t) bad.push(`${lc}${lr}=${L} ${rel} ${rc}${rr ?? ''}=${R}`);
+      const g = lc === 'I' && rc === 'J' ? m[lr] : undefined; // the margin, with the Z-score of the whole feed
+      if (rel === '=' && g === undefined ? Math.abs(L - R) > t : L > R - (g ?? 0) + t) bad.push(`${lc}${lr}=${L} ${rel} ${rc}${rr ?? ''}=${R}${g ? ` less ${g}` : ''}`);
     }
     return bad;
   }

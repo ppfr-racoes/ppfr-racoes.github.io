@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261228l';
-import { solveLP } from './lp.js?v=20261228l';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261229a';
+import { solveLP } from './lp.js?v=20261229a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -190,8 +190,8 @@ export class PPFR {
     // each violation relative to its own size: the requirement, or for rows with rhs 0 (ratios) the row at full intake
     const full = this.fullScale();
     const w = cons.map((c) => 1 / Math.max(Math.abs(c.rhs) > 1e-12 ? Math.abs(c.rhs) : Math.max(...c.coef.map(Math.abs)) * full, 1e-9));
-    const L = ['Minimize', ' v: ' + w.map((x, k) => (cons[k].hard ? '' : `${num(x)} s${k}`)).filter(Boolean).join(' '), 'Subject To'];
-    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.hard ? '' : `${c.sense === '>=' ? '+' : '-'} 1 s${k} `}${c.sense} ${c.rhs.toPrecision(17)}`));
+    const L = ['Minimize', ' v: ' + w.map((x, k) => (cons[k].hard || cons[k].cut != null ? '' : `${num(x)} s${k}`)).filter(Boolean).join(' '), 'Subject To'];
+    cons.forEach((c, k) => L.push(` d${k}: ${expr(c.coef)} ${c.hard ? '' : `${c.sense === '>=' ? '+' : '-'} 1 s${c.cut ?? k} `}${c.sense} ${c.rhs.toPrecision(17)}`)); // cut: the row a safety margin belongs to (engine/frango.js)
     L.push('Bounds'); lo.forEach((l, i) => L.push(` ${l} <= x${i} <= ${hi[i] === Infinity ? 'inf' : hi[i]}`));
     L.push('End');
     const res = this.highs.solve(L.join('\n'), { output_flag: false });
