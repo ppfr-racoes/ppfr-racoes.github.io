@@ -9,7 +9,8 @@ import { Book, colNum, colStr } from '../engine/xl.js';
 const file = new URL('../engine/book.json', import.meta.url), json = JSON.parse(readFileSync(file)), N = json.sheets.Nutrientes;
 const { tables, minerals } = JSON.parse(readFileSync(new URL('../tests/fixtures/rostagno-2024.json', import.meta.url)));
 const FIRST = colNum('EA'), MIN0 = colNum('HM'); // tables from EA, trace minerals from HM
-for (const a in N) if (colNum(a.replace(/\d+/, '')) >= FIRST) delete N[a];
+const END = colNum('HV'); // from HW on, the NRC's (tools/nrc-suinos-2012.mjs)
+for (const a in N) { const k = colNum(a.replace(/\d+/, '')); if (k >= FIRST && k <= END) delete N[a]; }
 for (const k in json.macros) if (k.startsWith('2024')) delete json.macros[k];
 
 // Misprints of the book, the same in the Portuguese and English editions.

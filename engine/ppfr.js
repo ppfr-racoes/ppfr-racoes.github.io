@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261229d';
-import { solveLP } from './lp.js?v=20261229d';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261229e';
+import { solveLP } from './lp.js?v=20261229e';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -12,6 +12,7 @@ export class PPFR {
   useRequirementColumn(col) {
     const m = Object.values(this.json.macros).find((x) => x.col === col);
     if (!m) throw new Error('No macro copies column ' + col);
+    this.extra = m.cons ?? []; // rows the saved Solver leaves out and this table asks for (tools/nrc-suinos-2012.mjs)
     for (const [r1, r2] of m.rows) for (let r = r1; r <= r2; r++) {
       const cell = this.json.sheets.Nutrientes[col + r];
       this.book.set('Nutrientes', 'C' + r, cell ? cell[0] : null);
@@ -81,7 +82,7 @@ export class PPFR {
   leastRow({ sense, J, ab }) { return this.least(sense === '>=' && J.kind === 'sum' && (ab.a > 0 || ab.b > 0)); }
   pairs() { // expand the saved Solver constraints into cell pairs
     const out = [];
-    for (const [l, rel, rr] of this.json.solver.cons) {
+    for (const [l, rel, rr] of [...this.json.solver.cons, ...(this.extra ?? [])]) {
       const [l1, l2] = l.split(':'), [r1] = rr.split(':');
       const p = parseAddr(l1), q = parseAddr(l2 || l1), s = parseAddr(r1);
       for (let k = 0; k <= q.r - p.r; k++) out.push([colStr(p.c), p.r + k, rel, colStr(s.c), s.r + k]);

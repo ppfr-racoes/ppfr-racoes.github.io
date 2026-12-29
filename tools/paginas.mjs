@@ -70,7 +70,7 @@ const out = (what) => `Clique em Formular. O programa apresenta a fórmula, ${wh
 const PAGES = [
   { slug: 'racao-para-suinos', link: 'Suínos', id: 'suinos', color: 'yellow', h1: 'Ração de custo mínimo para suínos',
     title: 'Ração para suínos: formulação de custo mínimo para leitões, crescimento, terminação e porcas',
-    desc: 'Programa gratuito para formular ração de custo mínimo para suínos: leitões, crescimento, terminação, gestação e lactação. Exigências de Rostagno et al., 2017 e 2024.',
+    desc: 'Programa gratuito para formular ração de custo mínimo para suínos: leitões, crescimento, terminação, gestação e lactação. Exigências de Rostagno et al., 2017 e 2024, e do NRC, 2012.',
     lead: 'O PPFR é um programa gratuito que calcula a ração mais barata capaz de atender às exigências nutricionais de leitões, suínos em crescimento e terminação e porcas em gestação ou lactação.',
     tables: () => [
       { id: 'suinos', title: 'Exigências por fase', first: 'Fase e peso', nuts: [kcal(9, 'energia', 10), ['Proteína bruta (%)', 10, 'proteína bruta', 2], ['Lisina digestível (%)', 19, 'lisina dig', 2], ['Fósforo disponível (%)', 12, 'p dispon', 2]],
@@ -80,9 +80,9 @@ const PAGES = [
         sets: [['Leitoas, 0 a 85 dias de gestação', 'GK'], ['Leitoas, 86 a 115 dias', 'GL'], ['Porcas de 3º parto ou mais, 0 a 85 dias', 'GQ'], ['Porcas de 3º parto ou mais, 86 a 115 dias', 'GR'], ['Lactação, 1º parto', 'GY'], ['Lactação, 3º parto ou mais', 'HC']],
         src: `${ROST} Lactação com ganho da leitegada de 2,63 kg por dia (1º parto) e 2,82 kg por dia (3º parto ou mais).` }],
     steps: ['Selecione o grupo (leitões, machos castrados, fêmeas, machos inteiros, lotes mistos, gestação ou lactação) e a fase, de acordo com o peso.', FEEDS(30), LIMITS, out('o custo por 100 kg')],
-    notes: [PRICE, 'As tabelas com a indicação (2024) são da edição mais recente de Rostagno et al. As demais são da edição de 2017, como na planilha original.', 'Nas exigências diárias de gestação e lactação, a fórmula é calculada em gramas por animal por dia.'],
+    notes: [PRICE, 'As tabelas com a indicação (2024) são da edição mais recente de Rostagno et al. As do NRC são da edição de 2012, em aminoácidos totais e fósforo digestível. As demais são da edição de 2017, como na planilha original.', 'Nas exigências diárias de gestação e lactação, a fórmula é calculada em gramas por animal por dia.'],
     faq: [FREE, ['Há exigências para machos, fêmeas e lotes mistos?', 'Sim. Há tabelas para machos castrados, fêmeas, machos inteiros e lotes mistos, com desempenho médio ou superior.'], ['É possível calcular a exigência para um peso específico?', 'Sim. As sete calculadoras estimam a exigência a partir do peso e do manejo, inclusive para gestação e lactação.'], PRIVATE],
-    credit: 'Suínos: versão 2.0, abril de 2018, com as exigências de Rostagno et al., 2017. As tabelas de Rostagno et al., 2024 foram acrescentadas nesta versão web.' },
+    credit: 'Suínos: versão 2.0, abril de 2018, com as exigências de Rostagno et al., 2017. As tabelas de Rostagno et al., 2024 e do NRC, 2012 (reproduzidas com permissão pelo Merck Veterinary Manual) foram acrescentadas nesta versão web.' },
 
   { slug: 'racao-para-frango-de-corte', link: 'Frango de corte', id: 'frango', color: 'pink', h1: 'Ração para frango de corte', progs: [['frango', 'Custo mínimo'], ['lucro', 'Lucro máximo']],
     title: 'Ração para frango de corte: formulação de custo mínimo ou de lucro máximo',

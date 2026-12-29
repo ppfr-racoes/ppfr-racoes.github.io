@@ -1,7 +1,8 @@
 // The 65 requirement buttons of the workbook's Nutrientes sheet (Macro1..Macro65 copy column G..BS into column C), and before them
-// the tables of Rostagno et al., 2024 (columns EA..HJ, written by tools/rostagno-2024.mjs, not in the workbook).
+// the tables of Rostagno et al., 2024 (columns EA..HJ, written by tools/rostagno-2024.mjs, not in the workbook)
+// and of the NRC, 2012 (columns HW..II, written by tools/nrc-suinos-2012.mjs, not in the workbook either).
 // Weights, ages and litter data are read from the column headers (Nutrientes rows 2..4); only the grouping is written here.
-import { colNum, colStr } from '../engine/xl.js?v=20261229d';
+import { colNum, colStr } from '../engine/xl.js?v=20261229e';
 
 const span = (a, b) => Array.from({ length: colNum(b) - colNum(a) + 1 }, (_, i) => colStr(colNum(a) + i));
 const GROW = ['ini', 'cre1', 'cre2', 'ter1', 'ter2'];
@@ -26,6 +27,10 @@ export const GROUPS = [
   { id: 'lac_d24', fam: 'lac', cols: span('GS', 'GX'), daily: true },
   { id: 'lac_p24', fam: 'lac', cols: span('GY', 'HD') },
   { id: 'lac_2524', fam: 'lac', cols: span('HE', 'HJ') },
+  { id: 'nrc_l', fam: 'leitoes', cols: span('HW', 'HY') }, // NRC, 2012 (tools/nrc-suinos-2012.mjs)
+  { id: 'nrc_c', fam: 'mx', cols: span('HZ', 'IC') },
+  { id: 'nrc_g', fam: 'gest', cols: span('ID', 'IG') },
+  { id: 'nrc_lac', fam: 'lac', cols: span('IH', 'II') },
   { id: 'leitoes', fam: 'leitoes', cols: span('G', 'I'), phases: ['pre', 'pre1', 'pre2'] },
   { id: 'mc_rm', fam: 'mc', cols: span('J', 'N'), phases: GROW },
   { id: 'mc_rm_q', fam: 'mc', cols: span('O', 'Q') },
@@ -85,6 +90,7 @@ export const DEFAULT_SET = 'BA'; // the column the saved workbook was formulated
 export function groupOf(col) { return GROUPS.find((g) => g.cols.includes(col)); }
 export function familyOf(col) { const g = groupOf(col); return g.fam ?? CALC_FAM[col]; }
 export function isDaily(col) { return !!groupOf(col).daily; }
+export function isNrc(col) { return groupOf(col).id.startsWith('nrc_'); }
 export function is2024(col) { return groupOf(col).id.endsWith('24'); }
 // The groups whose table the book prints with available and digestible phosphorus exchanged (corrected in tools/rostagno-2024.mjs).
 export function swappedP(col) { return ['leitoes24', 'mc_rm24', 'f_ms24', 'f_rm24', 'mx_ms24', 'mx_rm24'].includes(groupOf(col).id); }
@@ -104,7 +110,7 @@ export function setLabel(col, get, t, locale) {
   const parity = t.parity[/Parity order (\d\+?)/.exec(title)?.[1]]; // the sows of 2024
   if (g.fam === 'gest') {
     const kind = parity ?? (/Gilts/i.test(title) ? t.gilts : t.sows), p = nums(title.split(/Piglets/i)[1] ?? '')[0];
-    return [kind, kg(w), p && t.piglets.replace('{n}', p), days(age)].filter(Boolean).join(' · ');
+    return [kind, kg(w), p && t.piglets.replace('{n}', num(p)), days(age)].filter(Boolean).join(' · ');
   }
   if (g.fam === 'lac') {
     const gain = /gain\s+(-?[\d.]+)/i.exec(title)?.[1], loss = /Loss\s+(-?[\d.]+)/i.exec(title)?.[1];

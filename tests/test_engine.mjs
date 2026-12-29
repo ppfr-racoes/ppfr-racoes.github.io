@@ -8,6 +8,7 @@
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
 // Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 35 tables, inputs, costs, added items.
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
+// Swine, the tables of the NRC, 2012: 37. every figure as printed, the total amino acids and STTD phosphorus held, the other tables untouched, labels, all solved.
 // Swine, the tables of Rostagno et al., 2024: 22. every figure of the book, the book's own sums, the misprints corrected, all 88 tables solved.
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 225 tables, the forage share, names, costs, added items.
@@ -1314,6 +1315,28 @@ if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagn
     const s = p.solve(); how[s.status] = (how[s.status] ?? 0) + 1; if (s.check?.length) viol++; if (s.status !== 'Optimal') (how.sets ??= []).push(set + '/' + energy);
   }
   report('swine: Rostagno et al., 2024 tables', k === 88 && cols.length === 88 && !bad.length && !viol && fixed === 2, `${n} figures, ${fixed} misprints corrected besides phosphorus, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 12).join(', ') : ''}`);
+}
+if (part(37)) { // the NRC's 2012 swine tables, written by tools/nrc-suinos-2012.mjs
+  const S = SPECIES.suinos, { tables } = JSON.parse(read('./fixtures/nrc-suinos-2012.json')), { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.startsWith('nrc_')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);
+  const ROW = { dP: 13, Ca: 11, K: 15, Na: 16, Cl: 17, LA: 47, Mg: 68, Cu: 69, Fe: 70, Mn: 71, Se: 72, Zn: 73, I: 74, A: 79, D3: 80, E: 81, K3: 82, B1: 83, B2: 84, B6: 85, B12_mcg: 86, pantothenic: 87, nicotinic: 88, folic: 89, biotin: 90, choline_g: 91,
+    tLys: 96, tMet: 97, tMetCys: 98, tThr: 99, tTrp: 100, tArg: 101, tVal: 103, tIle: 104, tLeu: 105, tHis: 106, tPhe: 107, tPheTyr: 108 }, UNIT = { B12_mcg: 1e-3, choline_g: 1e3 }; // Formular
+  const NAME = { tLys: /^Lisina/, tMetCys: /^Met \+ Cis/, tThr: /^Treonina/, tTrp: /^Triptofano/, tVal: /^Valina/, tIle: /^Isoleucina/, tPheTyr: /^Fen \+ Tir/, dP: /^P Dig/, LA: /Linol[eé]ico/, Mg: /^Magn/, pantothenic: /Pantot/, nicotinic: /Nicot/, folic: /Fólico/, biotin: /Biotina/, choline_g: /Colina/, B6: /B6/, B12_mcg: /B12/ };
+  for (const [q, x] of Object.entries(NAME)) if (!x.test(String(b0.get('Formular', 'H' + ROW[q])).trim())) bad.push(`row of ${q}`);
+  let k = 0, n = 0, held = 0; const how = {};
+  for (const t of tables) for (let i = 0; i < t.n; i++, k++) {
+    const set = cols[k], p = new PPFR(fresh(), highs); p.useRequirementColumn(set); p.useEnergy(t.day ? 'porcas' : 'suinos');
+    for (const [q, r] of Object.entries(ROW)) for (const src of [1, 2]) { ['DG69', 'DG70', 'DG71', 'DG72', 'DG73'].forEach((a) => p.book.set('Nutrientes', a, src)); const x = t[q][i] * (UNIT[q] ?? 1); p.book.set('Formular', 'J8', 100); const v = p.num('Nutrientes', 'C' + (r - 2)); if (Math.abs(v - x) > 1e-9) bad.push(`${set} ${q} ${v}, NRC ${x}`); else n++; }
+    p.book.unset('Formular', 'J8');
+    if (p.num('Nutrientes', 'C7') !== t.ME[i] / 10 || p.num('Nutrientes', 'C59') !== t.NE[i] / 10) bad.push(`${set} energy`);
+    for (const r of [8, 10, 12, 16, 17, 22, 29, 56]) if (p.num('Nutrientes', 'C' + r)) bad.push(`${set} asks for row ${r}, not an NRC figure`); // crude protein, available P, digestible amino acids, total P
+    const s = p.solve(); how[s.status] = (how[s.status] ?? 0) + 1; if (s.status !== 'Optimal' || s.check?.length) { bad.push(`${set} ${s.status}`); continue; }
+    for (const [q, r] of Object.entries(ROW)) if (p.num('Formular', 'J' + r) < p.num('Formular', 'I' + r) * (1 - 1e-6)) bad.push(`${set} ${q} short`); else held++;
+    if (t.CP[i] > 0 && Math.abs(p.num('Formular', 'J10') - t.CP[i]) > 1.5) bad.push(`${set} protein ${p.num('Formular', 'J10')} far from the NRC's own ${t.CP[i]} for corn and soybean meal`);
+  }
+  // a table of Rostagno's chosen after one of the NRC's holds the Solver's own rows only
+  const p = new PPFR(fresh(), highs); p.useRequirementColumn(cols[0]); const more = p.pairs().length; p.useRequirementColumn('FP'); if (more - p.pairs().length !== 16) bad.push('extra rows left behind');
+  for (const l of ['pt', 'en', 'es']) { const T = tr(l, 'suinos'), seen = S.GROUPS.flatMap((g) => g.cols).map((c) => `${T.g[S.groupOf(c).id]} ${S.setLabel(c, get, T, 'pt-BR')}`); if (seen.some((x) => /undefined|NaN/.test(x)) || new Set(cols.map((c) => S.setLabel(c, get, T, 'pt-BR'))).size !== 13 || cols.some((c) => S.setNote(c, T) !== T.noteNrc || !T.noteNrc || S.source(get, c) !== 'NRC, 2012' || !S.notInExcel(c))) bad.push('labels ' + l); }
+  report('swine: NRC, 2012 tables', k === 13 && cols.length === 13 && !bad.length, `${n} figures, ${held} minimums held, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 12).join(', ') : ''}`);
 }
 if (part(23)) { // the NRC's 2007 horse tables, written by tools/nrc-equinos-2007.mjs
   const { split } = await import('../engine/equinos.js'), { tr } = await import('../js/i18n.js'), S = SPECIES.equinos, N = JSON.parse(read('../engine/equinos.json')).sheets.Nutrientes, bad = [];
