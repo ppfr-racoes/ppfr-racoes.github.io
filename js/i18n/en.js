@@ -107,6 +107,10 @@ export default {
   calcNames: { BM: 'Barrows · low-standard', BN: 'Barrows · standard-high', BO: 'Entire males', BP: 'Gilts · low-standard', BQ: 'Gilts · standard-high', BR: 'Gestation', BS: 'Lactation' },
   tagShort: { leitoes: 'PIGLETS', mc: 'BARROWS', f: 'GILTS', mi: 'ENTIRE MALES', mx: 'MIXED SEX', gest: 'GESTATION', lac: 'LACTATION' },
   printedOn: 'Printed on {d}', identification: 'Identification',
+  // curves, phases, price list, Excel, batches (js/extras.js)
+  tabCurves: 'Curves', tabPhases: 'Phases', excelHint: 'Download the result as an Excel file. The Costs, Curves and Phases tabs are included once opened.',
+  prOpen: 'Adjust prices', useIng: 'Use in the formula: {x}', useNote: 'Untick an ingredient to leave it out of the formula without removing it from the list.',
+  extraFail: 'This part of the page could not be loaded. Check your connection and try again.', mixCap: 'Mixer capacity', mixStep: 'Scale precision', mixNoStep: 'No rounding', mixBatches: '{n} batches of {kg} kg', mixEach: 'kg per batch', mixAll: 'kg in total', mixOff: 'rounding: {x}%', mixZero: 'below the precision of the scale', mixNote: 'Weights rounded to the precision of the scale. When the difference is large for an ingredient, weigh it on a more precise scale or prepare a premix.', mixAnimals: 'Calculate from the number of animals', mixN: 'Number of animals', mixKg: 'Intake per animal per day', mixDays: 'Period', mixUse: 'Use this amount',
   tabCosts: 'Costs', save: 'Save', share: 'Copy link',
   savedOk: 'Formula saved under “Saved formulas”.', linkCopied: 'Link copied. It opens this formulation with the same ingredients, prices and requirement.',
   linkShow: 'Copy the link:', fromLink: 'Data loaded from a shared link.', linkBad: 'The link is incomplete and no data was loaded.',
@@ -309,6 +313,7 @@ export default {
     legend: 'For protein, TDN, Ca and P, the requirement is maintenance plus the milk produced. Values in grey are for information: they are not part of the optimisation.',
   },
   pets: { // dogs and cats: overrides of the keys above
+    tabPhases: 'Categories',
     basisDaily: 'Requirement per animal per day', costVs: 'Cost per animal/day: {a} in the current formula, {b} in “{n}” ({d}).', maxIntakeHint: 'Starting value: {v} g/day',
     unitsNote: 'Minimum and maximum in grams per animal per day. Foods in the workbook that are toxic to dogs or cats (such as garlic, onion, grapes, avocado and chocolate), and prepared foods that may contain them, are not on the list.',
     calcInputs: 'Animal data', week: 'week', kcalDay: 'kcal/day',
@@ -448,6 +453,7 @@ export default {
     tagShort: { grow: 'GROWTH', keep: 'MAINTENANCE', gest: 'GESTATION', lac: 'LACTATION', breed: 'BREEDING', mixed: 'MIXED FEED' },
   },
   equinos: { // horses: overrides of the dairy keys
+    tabPhases: 'Categories',
     tagline: 'Least-cost diet formulation for horses',
     basisDaily: 'Requirement per animal per day', costDay: '$ per animal/day', costVs: 'Cost per animal/day: {a} in the current formula, {b} in “{n}” ({d}).', tabMix: 'Stable sheet',
     unitsNote: 'Minimum and maximum in kg of feed as fed, per animal per day. The list leaves out urea, manures and five feeds without an energy value in the workbook (yellow grease, vegetable fat, flaxseed, rice hulls and triticale).',
@@ -465,6 +471,7 @@ export default {
     tagShort: { adult: 'ADULTS', mare: 'MARES', work: 'WORK', grow: 'YOUNG HORSES' },
   },
   corte: { // beef cattle: overrides of the dairy keys
+    tabPhases: 'Categories',
     nutBasis: 'The minimum and maximum apply to every requirement table and are compared with the diet total, per animal per day. The content in the ingredients is per kg of feed as fed.',
     tagline: 'Least-cost diet formulation for beef cattle',
     basisDaily: 'Requirement per animal per day', costDay: '$ per animal/day', costVs: 'Cost per animal/day: {a} in the current formula, {b} in “{n}” ({d}).',
@@ -486,6 +493,7 @@ export default {
     tagShort: { conf: 'FEEDLOT', past: 'PASTURE', calf: 'CALVES', cow: 'COWS', fixed: 'BEEF' },
   },
   leite: { // dairy cattle: overrides of the keys above
+    tabPhases: 'Categories',
     tagline: 'Least-cost diet formulation for dairy cattle',
     basisDaily: 'Requirement per cow per day', maxIntake: 'Maximum dry matter intake', maxIntakeHint: 'In the table: {v} kg/day',
     amountUnitDay: 'kg/day', costDay: '$ per cow/day', costVs: 'Cost per cow/day: {a} in the current formula, {b} in “{n}” ({d}).',

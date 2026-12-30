@@ -1,15 +1,17 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261229g';
-import { apply } from './mine.js?v=20261229g';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20261229g';
+import { SPECIES } from './species.js?v=20261230a';
+import { apply } from './mine.js?v=20261230a';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20261230a';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
 export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 
-export const configure = (p, asked) => {
-  const S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
+// An ingredient set aside keeps its place in the list, and the formula has none of it.
+export const live = (st) => (st.ingredients.some((x) => x.off) ? { ...st, ingredients: st.ingredients.map((x) => (x.off ? { ...x, cost: x.cost ?? 0, min: 0, max: 0 } : x)) } : st);
+export const configure = (p, all) => {
+  const asked = live(all), S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
   S.configure(p, st); if (st.custom) apply(p, S, st.custom);
   if (asked.risk?.mode === 'ing' && S.zFeeds) S.cvs ? lower(p, asked, S) : adjust(p, S, st);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
@@ -29,15 +31,13 @@ export const costOf = ({ p, s }, st) => (s.status !== 'Optimal' ? null : Number(
 
 // The cost (see costOf) when one binding requirement is made 1% stricter: a minimum raised, a maximum lowered.
 // Formular I_r / K_r read Nutrientes C / D of row r - 2 (some times J8), so scaling that cell scales the limit.
-export function stricter(json, highs, st, fr, side, warm) {
-  const a = (side === 'min' ? 'C' : 'D') + (fr - nutOff(speciesOf(st)));
-  return costOf(run(json, highs, st, (p) => {
-    const f = p.book.raw('Nutrientes', a)?.[0], k = side === 'min' ? 1 + MIN_STEP : 1 - MIN_STEP;
-    if (speciesOf(st).limitsFollowDiet && typeof f === 'string' && f.startsWith('=')) { p.set('Nutrientes', a, `=(${f.slice(1)})*${k}`); return; } // dairy: some maximums grow with the intake
-    const v = Number(p.book.get('Nutrientes', a)) || 0;
-    p.set('Nutrientes', a, v * k);
-  }, warm), st);
+export function scaleLimit(p, S, fr, side, k) { // a requirement (or a maximum) made k times the table's
+  const a = (side === 'min' ? 'C' : 'D') + (fr - nutOff(S)), f = p.book.raw('Nutrientes', a)?.[0];
+  if (S.limitsFollowDiet && typeof f === 'string' && f.startsWith('=')) { p.set('Nutrientes', a, `=(${f.slice(1)})*${k}`); return; } // dairy: some maximums grow with the intake
+  const v = Number(p.book.get('Nutrientes', a)) || 0;
+  p.set('Nutrientes', a, v * k);
 }
+export const stricter = (json, highs, st, fr, side, warm) => costOf(run(json, highs, st, (p) => scaleLimit(p, speciesOf(st), fr, side, side === 'min' ? 1 + MIN_STEP : 1 - MIN_STEP), warm), st);
 
 // The price per kg below which an ingredient that the formula left out starts to enter, found by re-solving.
 // A generator: it yields after each solve so the page stays responsive. The LP's reduced cost gives a first guess,

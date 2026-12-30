@@ -107,6 +107,10 @@ export default {
   calcNames: { BM: 'Machos castrados · regular a medio', BN: 'Machos castrados · medio a superior', BO: 'Machos enteros', BP: 'Hembras · regular a medio', BQ: 'Hembras · medio a superior', BR: 'Gestación', BS: 'Lactación' },
   tagShort: { leitoes: 'LECHONES', mc: 'M. CASTRADOS', f: 'HEMBRAS', mi: 'M. ENTEROS', mx: 'LOTES MIXTOS', gest: 'GESTACIÓN', lac: 'LACTACIÓN' },
   printedOn: 'Impreso el {d}', identification: 'Identificación',
+  // curves, phases, price list, Excel, batches (js/extras.js)
+  tabCurves: 'Curvas', tabPhases: 'Fases', excelHint: 'Descargar el resultado en Excel. Las pestañas Costos, Curvas y Fases se incluyen después de abiertas.',
+  prOpen: 'Ajustar precios', useIng: 'Usar en la fórmula: {x}', useNote: 'Desmarque un ingrediente para dejarlo fuera de la fórmula sin quitarlo de la lista.',
+  extraFail: 'No fue posible cargar esta parte de la página. Verifique la conexión e intente nuevamente.', mixCap: 'Capacidad de la mezcladora', mixStep: 'Precisión de la balanza', mixNoStep: 'Sin redondeo', mixBatches: '{n} cargas de {kg} kg', mixEach: 'kg por carga', mixAll: 'kg en total', mixOff: 'redondeo: {x}%', mixZero: 'por debajo de la precisión de la balanza', mixNote: 'Pesos redondeados según la precisión de la balanza. Cuando la diferencia de un ingrediente es grande, péselo en una balanza más precisa o prepare una premezcla.', mixAnimals: 'Calcular por el número de animales', mixN: 'Número de animales', mixKg: 'Consumo por animal por día', mixDays: 'Período', mixUse: 'Usar esta cantidad',
   tabCosts: 'Costos', save: 'Guardar', share: 'Copiar enlace',
   savedOk: 'Fórmula guardada en “Fórmulas guardadas”.', linkCopied: 'Enlace copiado. Abre esta formulación con los mismos ingredientes, precios y requerimiento.',
   linkShow: 'Copie el enlace:', fromLink: 'Datos cargados desde un enlace compartido.', linkBad: 'El enlace está incompleto y no se cargó ningún dato.',
@@ -310,6 +314,7 @@ export default {
     legend: 'En proteína, NDT, Ca y P, el requerimiento es el de mantenimiento más el de la leche producida. Los valores en gris son solo informativos y no participan en la optimización.',
   },
   pets: { // dogs and cats: overrides of the keys above
+    tabPhases: 'Categorías',
     basisDaily: 'Requerimiento por animal por día', costVs: 'Costo por animal/día: {a} en la fórmula actual, {b} en “{n}” ({d}).', maxIntakeHint: 'Valor inicial: {v} g/día',
     unitsNote: 'Mínimo y máximo en gramos por animal por día. Los alimentos de la planilla tóxicos para perros o gatos (como ajo, cebolla, uva, aguacate y chocolate) y las preparaciones que pueden contenerlos no figuran en la lista.',
     calcInputs: 'Datos del animal', week: 'semana', kcalDay: 'kcal/día',
@@ -449,6 +454,7 @@ export default {
     tagShort: { grow: 'CRECIMIENTO', keep: 'MANTENIMIENTO', gest: 'GESTACIÓN', lac: 'LACTANCIA', breed: 'REPRODUCCIÓN', mixed: 'DIETA MIXTA' },
   },
   equinos: { // horses: overrides of the dairy keys
+    tabPhases: 'Categorías',
     tagline: 'Formulación de dieta de costo mínimo para equinos',
     basisDaily: 'Requerimiento por animal por día', costDay: '$ por animal/día', costVs: 'Costo por animal/día: {a} en la fórmula actual, {b} en “{n}” ({d}).', tabMix: 'Hoja del plantel',
     unitsNote: 'Mínimo y máximo en kg de alimento tal como se ofrece, por animal por día. No figuran en la lista la urea, los estiércoles y cinco alimentos de la planilla sin valor de energía (grasa amarilla, grasa vegetal, linaza, cascarilla de arroz y triticale).',
@@ -466,6 +472,7 @@ export default {
     tagShort: { adult: 'ADULTOS', mare: 'YEGUAS', work: 'TRABAJO', grow: 'POTROS' },
   },
   corte: { // beef cattle: overrides of the dairy keys
+    tabPhases: 'Categorías',
     nutBasis: 'El mínimo y el máximo se aplican a todas las tablas de requerimiento y se comparan con el total de la dieta, por animal por día. El contenido en los ingredientes es por kg del alimento tal como se ofrece.',
     tagline: 'Formulación de dieta de costo mínimo para bovinos de carne',
     basisDaily: 'Requerimiento por animal por día', costDay: '$ por animal/día', costVs: 'Costo por animal/día: {a} en la fórmula actual, {b} en “{n}” ({d}).',
@@ -487,6 +494,7 @@ export default {
     tagShort: { conf: 'CONFINAMIENTO', past: 'PASTOREO', calf: 'TERNEROS', cow: 'VACAS', fixed: 'CARNE' },
   },
   leite: { // dairy cattle: overrides of the keys above
+    tabPhases: 'Categorías',
     tagline: 'Formulación de dieta de costo mínimo para bovinos de leche',
     basisDaily: 'Requerimiento por vaca por día', maxIntake: 'Consumo máximo de materia seca', maxIntakeHint: 'En la tabla: {v} kg/día',
     amountUnitDay: 'kg/día', costDay: '$ por vaca/día', costVs: 'Costo por vaca/día: {a} en la fórmula actual, {b} en “{n}” ({d}).',

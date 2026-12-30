@@ -2,32 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261229g';
-import { Frango } from '../engine/frango.js?v=20261229g';
-import { Lucro } from '../engine/lucro.js?v=20261229g';
-import { STRAINS } from '../engine/cortes.js?v=20261229g';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261229g';
-import { Leite, nextCol } from '../engine/leite.js?v=20261229g';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229g';
-import { feedName, BANNED } from './names-leite.js?v=20261229g';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229g';
-import * as BEEF from './names-corte.js?v=20261229g';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229g';
-import * as PET from './names-pet.js?v=20261229g';
-import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229g';
-import * as HORSE from './names-equinos.js?v=20261229g';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229g';
-import * as FISH from './names-peixes.js?v=20261229g';
-import * as RABBIT from './names-coelhos.js?v=20261229g';
-import * as BIRD from './names-aves.js?v=20261229g';
-import * as SUPP from './names-suplementos.js?v=20261229g';
-import { colNum, colStr } from '../engine/xl.js?v=20261229g';
-import { RISK, RISK_CV, okRisk } from './zscore.js?v=20261229g';
-import * as SW from './sets.js?v=20261229g';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229g';
-import * as SHEET_SW from './sheet.js?v=20261229g';
-import * as SHEET_FR from './sheet-frango.js?v=20261229g';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261229g';
+import { PPFR } from '../engine/ppfr.js?v=20261230a';
+import { Frango } from '../engine/frango.js?v=20261230a';
+import { Lucro } from '../engine/lucro.js?v=20261230a';
+import { STRAINS } from '../engine/cortes.js?v=20261230a';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261230a';
+import { Leite, nextCol } from '../engine/leite.js?v=20261230a';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261230a';
+import { feedName, BANNED } from './names-leite.js?v=20261230a';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261230a';
+import * as BEEF from './names-corte.js?v=20261230a';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261230a';
+import * as PET from './names-pet.js?v=20261230a';
+import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261230a';
+import * as HORSE from './names-equinos.js?v=20261230a';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261230a';
+import * as FISH from './names-peixes.js?v=20261230a';
+import * as RABBIT from './names-coelhos.js?v=20261230a';
+import * as BIRD from './names-aves.js?v=20261230a';
+import * as SUPP from './names-suplementos.js?v=20261230a';
+import { colNum, colStr } from '../engine/xl.js?v=20261230a';
+import { RISK, RISK_CV, okRisk } from './zscore.js?v=20261230a';
+import * as SW from './sets.js?v=20261230a';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261230a';
+import * as SHEET_SW from './sheet.js?v=20261230a';
+import * as SHEET_FR from './sheet-frango.js?v=20261230a';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261230a';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -226,7 +226,8 @@ const okProfit = (q) => q && okNum(q.price, ...PR.price) && Number.isInteger(q.a
   && (q.energy === null || okNum(q.energy, ...PR.energy));
 const lucro = {
   ...frango, id: 'lucro', Engine: Lucro, patch: 'engine/lucro.json', kin: 'frango', hash: 'l',
-  store: 'ppfr-lucro-v1', saved: 'ppfr-lucro-saved', noCosts: true, profitRange: PR,
+  store: 'ppfr-lucro-v1', saved: 'ppfr-lucro-saved', noCosts: true, skipCurve: [8], // its energy is what the profit is sought over
+  profitRange: PR,
   defaults(get) {
     const f = (a) => get('Formular', a);
     return { ...frango.defaults(get), profit: { price: LIVE, age: f('U2'), lot: f('GP1'), feed: f('GR1'), weight: f('W2'), energy: f('Y2') === 2 ? f('Z2') * 10 : null, ...SALE } };
