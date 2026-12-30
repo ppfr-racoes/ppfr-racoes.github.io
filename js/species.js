@@ -251,16 +251,22 @@ const PO_FAMS = [
   ['sa', 'AU', 'AW', 'AX', 'AZ'], ['sp', 'BA', 'BC', 'BD', 'BF'], ['st', 'BG', 'BI', 'BJ', 'BL'], ['mr', 'BM', 'BP', 'BQ', 'BT'], ['mp', 'BU', 'BW', 'BX', 'BZ'],
   ['mt', 'CA', 'CC', 'CD', 'CF'], ['cj', 'CG', 'CH', 'CI', 'CJ'], ['cp', 'CK', 'CL', 'CM', 'CN'], ['ce', 'CO', 'CQ', 'CR', 'CT'], ['ga', 'CU', 'CU', 'CV', 'CW'],
 ];
-const PO_GROUPS = PO_FAMS.flatMap(([f, a, b, c, d]) => [{ id: f + '_d', fam: f, cols: span(a, b) }, { id: f + '_p', fam: f, cols: span(c, d) }]);
+const PO_GROUPS = [...PO_FAMS.flatMap(([f, a, b, c, d]) => [{ id: f + '_d', fam: f, cols: span(a, b) }, { id: f + '_p', fam: f, cols: span(c, d) }]),
+  // The NRC's 2026 tables, which are not in the workbook (tools/nrc-aves-2026.mjs)
+  ...[['fl_p', 'EH', 'EK'], ['fs_p', 'EL', 'EO'], ['la_d', 'EP', 'ER'], ['la_p', 'ES', 'EU'], ['sa_d', 'EV', 'EX'], ['sa_p', 'EY', 'FA'], ['mr_p', 'FB', 'FE'], ['mp_d', 'FF', 'FH'], ['mp_p', 'FI', 'FK']]
+    .map(([id, a, b]) => ({ id: 'nrc_' + id, fam: id.slice(0, 2), cols: span(a, b) }))];
 const PO_MINERALS = ['DV60', 'DV61', 'DV62', 'DV63', 'DV64']; // Nutrientes: Cu, Fe, Mn, Se, Zn (1 inorganic, 2 organic)
 const poGroupOf = (col) => PO_GROUPS.find((g) => g.cols.includes(col));
 const PO_YOLK = new Set(['la', 'lp', 'lt', 'sa', 'sp', 'st']); // yolk colour: laying hens only (not pullets, breeders, quails or cockerels)
+const poNrc = (col) => poGroupOf(col).id.startsWith('nrc_');
 const poDaily = (col) => poGroupOf(col).id.endsWith('_d');
 const poIntake = (json, col) => Object.values(json.macros).find((m) => m.col === col)?.intake; // the K7 each button writes
 const dec = (s, locale) => Number(s).toLocaleString(locale); // header figures are written with a decimal point
 // Header text, Nutrientes row 4: "Phase Starter; Age (Week) 1-4; Average Weight kg 0.114; …", "Laying Rate, % 99 to 90; …".
 function poLabel(col, get, t, locale) {
   const h = trim(get(col + 4)).replace(/\s+/g, ' '), parts = [];
+  const nrc = /^NRC phase (\w+)/.exec(h)?.[1];
+  if (nrc) parts.push(t.phases26[nrc]);
   const rate = /Laying Rate, % ([^;]+)/.exec(h)?.[1].trim();
   if (rate) parts.push(t.layRate.replace('{v}', rate.replace(/\s*(to|-)\s*/, '–').replace(/^<\s*/, '< ') + '%'));
   const wk = /Age \(Week\) (\d+)-(\d+)/.exec(h), dd = /Phase \(days\) [^(]*\((\d+)-(\d+)\)/.exec(h);
@@ -282,7 +288,8 @@ const poedeiras = {
   GROUPS: PO_GROUPS, CALCS: {}, DEFAULT_SET: 'BC', // the column the saved workbook was formulated with (Botao43)
   groupOf: poGroupOf, familyOf: (col) => poGroupOf(col).fam, isDaily: poDaily, setLabel: poLabel,
   famTag: { fl: 'green', fs: 'green', mr: 'green', la: 'yellow', lp: 'yellow', lt: 'yellow', sa: 'orange', sp: 'orange', st: 'orange', mp: 'purple', mt: 'purple', cj: 'pink', cp: 'pink', ce: 'pink', ga: 'blue' },
-  source: () => 'Rostagno et al., 2024',
+  source: (get, col) => (poNrc(col) ? 'NRC, 2026' : 'Rostagno et al., 2024'), notInExcel: poNrc,
+  setNote: (col, L) => (poNrc(col) ? L.noteNrc + (/^nrc_m/.test(poGroupOf(col).id) ? ' ' + L.noteNrcBreeders : '') : ''),
   unit: 'g', defMax: 1000, priceScale: 1000, nutOff: 1, // amounts in g (per bird per day, or per 100 g); LP cost per g (Formular X = C / 1000)
   lib(get) { // drop-down $B$45:$B$546 (index 1 = row 45): the named rows
     const out = [];
@@ -784,7 +791,7 @@ const bird = ({ id, top, off, chart, extras, ...own }) => ({
   setNote(col, L, get, lang) { // what the table does not ask for: the formula has no minimum of it
     const asks = [11, 12, 15, ...listTo(13, 28), 60, 61, 62, 63, 64, 65, 67, ...listTo(13, 74)]; // available P, K, linoleic acid, total amino acids, minerals, vitamins
     const none = asks.filter((fr) => !num(get('Nutrientes', col + (fr - 2)))).map((fr) => BIRD.NUTRIENTS[lang][fr - 8].replace(/^Total | total$/, '').toLowerCase().replace(/(?<=^vitamina? ).*/, (v) => v.toUpperCase()));
-    return [none.length && L.noteNone.replace('{x}', none.join(', ')), own.noteFor?.(col, L)].filter(Boolean).join(' ');
+    return [none.length && (own.notInExcel?.(col) ? L.noteNone26 : L.noteNone).replace('{x}', none.join(', ')), own.noteFor?.(col, L)].filter(Boolean).join(' ');
   },
   isFeed: (i) => i > 1 && !BIRD.LEFT_OUT[id].has(i),
   lib: (get) => listTo(own.free[0] - 2, 2).filter((i) => !BIRD.LEFT_OUT[id].has(i) && trim(get('Ingredientes', 'B' + (off + i)))),
@@ -815,15 +822,18 @@ const avestruz = bird({
   unitCol: 'E', maxIngs: 30, free: [183, 251], nutSlots: listTo(7, 98), nutRows: [8, 104],
   noMax: (get, fr) => fr !== 44, // fat, 10%; the other maximums are placeholders
 });
-const EX_GROUPS = Object.entries({ peru: 'G H J K L M O P Q R T U', japonesa: 'W X', bobwhite: 'Z AA AB', marreco: 'AD AE AF', pato: 'AH AI AJ', angola: 'AL AM AN', ganso: 'AP AQ AR', faisao: 'AT AU AV AW' }).map(([id, c]) => ({ id, cols: c.split(' ') }));
+const EX_GROUPS = Object.entries({ peru: 'G H J K L M O P Q R T U', japonesa: 'W X', bobwhite: 'Z AA AB', marreco: 'AD AE AF', pato: 'AH AI AJ', angola: 'AL AM AN', ganso: 'AP AQ AR', faisao: 'AT AU AV AW',
+  // the NRC's 2026 tables, which are not in the workbook (tools/nrc-aves-2026.mjs)
+  peru26: 'AZ BA BB BC BD BE BF BG', japonesa26: 'BH BI BJ', bobwhite26: 'BK BL BM', marreco26: 'BN BO BP', ganso26: 'BQ BR BS', faisao26: 'BT BU BV BW' }).map(([id, c]) => ({ id, cols: c.split(' ') }));
+const ex26 = (col) => exGroupOf(col).id.endsWith('26');
 const exGroupOf = (col) => EX_GROUPS.find((g) => g.cols.includes(col));
 const exoticas = bird({
   id: 'exoticas', hash: 'ex', Engine: Exoticas, top: 92, off: 34, chart: 4,
   GROUPS: EX_GROUPS, DEFAULT_SET: 'G', // the saved workbook: turkeys, 0 to 4 weeks
-  groupOf: exGroupOf, familyOf: (col) => exGroupOf(col).id, setLabel: (col, get, L) => `${L.g[exGroupOf(col).id]}, ${L.sets[col]}`,
+  groupOf: exGroupOf, familyOf: (col) => exGroupOf(col).id.replace('26', ''), setLabel: (col, get, L) => `${L.g[exGroupOf(col).id]}, ${L.sets[col]}`, notInExcel: ex26,
   famTag: { peru: 'pink', japonesa: 'yellow', bobwhite: 'orange', marreco: 'teal', pato: 'blue', angola: 'purple', ganso: 'green', faisao: 'orange' },
-  source: (get, col, L) => L.sources[exGroupOf(col).id === 'angola' ? 'own' : 'nrc'],
-  noteFor: (col, L) => (exGroupOf(col).id === 'angola' ? L.noteCholine : ''),
+  source: (get, col, L) => L.sources[ex26(col) ? 'nrc26' : exGroupOf(col).id === 'angola' ? 'own' : 'nrc'],
+  noteFor: (col, L) => (exGroupOf(col).id === 'angola' ? L.noteCholine : ex26(col) ? L.noteNrc : ''),
   unitCol: 'F', maxIngs: 25, free: [163, 317], nutSlots: listTo(5, 93), nutRows: [8, 97], // this workbook has no spare nutrient: five rows added below its last one, as for beef
 });
 

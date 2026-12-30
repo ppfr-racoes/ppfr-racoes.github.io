@@ -4,17 +4,18 @@
 // 3. the saved Solver case; 4. energy paste; 5. every requirement set solves, judged by the workbook's own formulas;
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
-// Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 89 sets, phytase search, yolk colour, energy, links.
+// Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 119 sets, phytase search, yolk colour, energy, links.
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
 // Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 35 tables, inputs, costs, added items.
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
 // Swine, the tables of the NRC, 2012: 37. every figure as printed, the total amino acids and STTD phosphorus held, the other tables untouched, labels, all solved.
+// Poultry, the tables of the NRC, 2026: 38. every figure as printed, labels, sources and notes in three languages, all solved, the laying tables per day and per cent alike.
 // Swine, the tables of Rostagno et al., 2024: 22. every figure of the book, the book's own sums, the misprints corrected, all 88 tables solved.
 // Dogs and cats (engine/pet.json): 19. formulas, the saved case, all 41 tables, inputs, energy by animal, names, costs, links, added items.
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 225 tables, the forage share, names, costs, added items.
 // Horses, the NRC's 2007 tables: 23. every printed figure, the misprints corrected, the calculated minerals and vitamins against other sources.
 // Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, the corrections, all tables, names, missing data, costs, added items.
-// Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 37 tables, names, notes, costs, added items.
+// Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 61 tables, names, notes, costs, added items.
 // Mineral and vitamin supplements (engine/mineral.json, vitaminico.json): 27. Formulas, the saved cases, every table and inclusion, the user's own levels, names, added items.
 // The Z-score feeds of tools/zscore.mjs, every animal: 29. the table's mean at 50%, the broiler workbook's own shift at other probabilities, solving, links.
 // The Z-score of an ingredient the user chooses: 30. the workbook's own corn repeated from its deviations, the library's feeds, solving, links.
@@ -351,7 +352,7 @@ if (part(15)) {
   const eu = ['CO', 'CQ', 'CR', 'CS', 'CT'], fixed = pings.map((x) => (x.max === 0 ? { ...x, max: 1000 } : x)).concat([{ index: 273, cost: 20, min: 0, max: 1000 }]);
   if ([...infeas].join() !== eu.join()) b2.push('infeasible: ' + [...infeas].join());
   for (const col of eu) { const { s } = run(pj, highs, { ...pbase, set: col, ingredients: fixed, maxIntake: PO.intakeOf(pj, col) }); if (s.status !== 'Optimal' || s.check.length) b2.push(`${col} with isoleucine: ${s.status}`); }
-  report('hens: all 89 sets x 2 energies', !b2.length, `${ok} optimal with no violations; ${eu.join(', ')} need L-isoleucine and the quail premixes, and solve with them${b2.length ? '; ' + b2.slice(0, 5).join(', ') : ''}`);
+  report('hens: all 119 sets x 2 energies', !b2.length, `${ok} optimal with no violations; ${eu.join(', ')} need L-isoleucine and the quail premixes, and solve with them${b2.length ? '; ' + b2.slice(0, 5).join(', ') : ''}`);
   // The phytase level: no level on a dense grid gives a cheaper feed than the one found. Yolk colour: the minimum is met
   // (the workbook's own CorGema!G85), and a higher minimum never costs less.
   const b3 = [];
@@ -792,7 +793,7 @@ for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 1
   { const i = site.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3 && ings[k].max > 0), gen = enteringPrice(qj, highs, base, i, guessPrice(site.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} feeds, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 14).join(', ') : ''}`);
 }
-if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 4, 176], ['exoticas', 29, 97, 33, 155]]) { // ostrich, exotic birds: % of a complete feed
+if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 4, 176], ['exoticas', 29, 97, 57, 155]]) { // ostrich, exotic birds: % of a complete feed
   const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
   const wb = new Book(qj), get = (s, a) => wb.get(s, a), N = qj.sheets.Nutrientes;
   for (const [s, cells] of Object.entries(qj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
@@ -1315,6 +1316,50 @@ if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagn
     const s = p.solve(); how[s.status] = (how[s.status] ?? 0) + 1; if (s.check?.length) viol++; if (s.status !== 'Optimal') (how.sets ??= []).push(set + '/' + energy);
   }
   report('swine: Rostagno et al., 2024 tables', k === 88 && cols.length === 88 && !bad.length && !viol && fixed === 2, `${n} figures, ${fixed} misprints corrected besides phosphorus, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 12).join(', ') : ''}`);
+}
+if (part(38)) { // the NRC's 2026 poultry tables, written by tools/nrc-aves-2026.mjs
+  const { hens, birds } = JSON.parse(read('./fixtures/nrc-aves-2026.json')), { tr } = await import('../js/i18n.js'), low = (v) => (typeof v === 'string' ? Number(v.split('-')[0]) : v);
+  for (const [id, tables] of [['poedeiras', hens], ['exoticas', birds]]) {
+    const S = SPECIES[id], qj = JSON.parse(read(`../${S.book}`)), wb = new Book(qj), get = (s, a) => wb.get(s, a), bad = [], how = {}; let n = 0;
+    const groups = S.GROUPS.filter((g) => (id === 'poedeiras' ? g.id.startsWith('nrc_') : g.id.endsWith('26')));
+    // Formular rows and the words of their names, so that no figure sits in a neighbour's row
+    const ROW = id === 'poedeiras'
+      ? { ME: [9, /^EM/], CP: [10, /^Prote/], Ca: [11, /Ca\)/], aP: [12, /P Disp/], K: [13, /\(K\)/], Na: [14, /\(Na\)/], Cl: [15, /\(Cl\)/], LA: [16, /Linol/], dLys: [18, /^Lisina D/], dMet: [19, /^Metionina D/], dMetCys: [20, /^Met \+ Cis D/], dThr: [21, /^Treonina D/], dTrp: [22, /^Triptofano D/], dArg: [23, /^Arginina D/], dVal: [25, /^Valina D/], dIle: [26, /^Isoleucina D/], dLeu: [27, /^Leucina D/], dHis: [28, /^Histidina D/], dPhe: [29, /^Fenilalanina D/], dPheTyr: [30, /^Fen \+ Tir D/],
+        Mg: [59, /\(Mg\)/], Cu: [61, /\(Cu\)/], Fe: [62, /\(Fe\)/], Mn: [63, /\(Mn\)/], Se: [64, /\(Se\)/], Zn: [65, /\(Zn\)/], I: [66, /\(I\)/], A: [75, /Vitamina A/], D3: [76, /D3/], E: [77, /Vitamina E/], K3: [78, /K3/], B1: [79, /B1/], B2: [80, /B2/], B6: [81, /B6/], B12: [82, /B12/], pantothenic: [83, /Pantot/], niacin: [84, /Nicot/], folic: [85, /Fólico/], biotin: [86, /Biotina/], choline: [87, /Colina/] }
+      : { ME: [8, /^Energia Met/], CP: [9, /^Prote/], Ca: [10, /^C[áa]lcio/], aP: [11, /P Disp/], K: [12, /^Pot/], Na: [13, /^S[óo]dio/], Cl: [14, /^Cloro/], LA: [15, /Linol/], Lys: [28, /^Lisina T/], Met: [29, /^Metionina T/], MetCys: [30, /Cistina T/], Trp: [31, /^Triptofano T/], Thr: [32, /^Treonina T/], Arg: [33, /^Arginina T/], GlySer: [34, /Serina T/], Val: [35, /^Valina T/], Ile: [36, /^Isoleucina T/], Leu: [37, /^Leucina T/], His: [38, /^Histidina T/], Phe: [39, /^Fenilalanina T/], PheTyr: [40, /Tirosina T/],
+        Mg: [60, /^Magn/], Mn: [61, /^Mang/], Fe: [62, /^Ferro/], Cu: [63, /^Cobre/], Zn: [64, /^Zinco/], Se: [65, /^Sel/], I: [67, /^I/], choline: [74, /COLINA/i], A: [75, /Vitamina A/], D3: [76, /D3/], E: [77, /Vitamina E/], K3: [78, /K3/], B1: [79, /B1/], B2: [80, /B2/], niacin: [81, /Nicot/], pantothenic: [82, /Pantot/], B6: [83, /B6/], B12: [84, /B12/], folic: [85, /F[óo]lico/], biotin: [86, /Biotina/] };
+    for (const [q, [r, x]] of Object.entries(ROW)) if (!x.test(String(get('Formular', 'H' + r)).trim())) bad.push(`row of ${q}: ${get('Formular', 'H' + r)}`);
+    const ings = []; for (let r = 5; r <= (id === 'poedeiras' ? 34 : 29); r++) { const i = get('Ingredientes', 'B' + r); if (i > 1) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: 0, max: id === 'poedeiras' ? 1000 : 100 }); }
+    const base = { species: id, calc: {}, ingredients: ings, ...S.defaults(get), batch: 500 }, cost = {};
+    let k = 0;
+    for (const t of tables) for (const daily of t.basis === 'day' ? [true, false] : [false]) { const g = groups[k++]; t.cols.forEach((h, i) => {
+      const set = g.cols[i], R = t.rows, day = t.basis === 'day', intake = day ? h.intake ?? (1000 * R.MEI[i]) / R.ME[i] : 100, seen = new Set();
+      if (g.cols.length !== t.cols.length) bad.push(`${g.id}: ${g.cols.length} columns`);
+      const { p, s } = run(qj, highs, { ...base, set, ...(id === 'poedeiras' ? { yolk: 0, maxIntake: daily ? S.intakeOf(qj, set) : 100, energy: /^(f|mr)/.test(t.id) ? 'aves' : 'galinhas' } : {}) });
+      const want = (q, v) => { if (v == null) return; n++; seen.add(ROW[q][0]); const x = p.num('Nutrientes', 'C' + (ROW[q][0] - (id === 'poedeiras' ? 1 : 2))); if (Math.abs(x / v - 1) > 1e-5) bad.push(`${set} ${q}: ${x}, NRC ${v}`); };
+      const MICRO = new Set(['Cu', 'Fe', 'Mn', 'Se', 'Zn', 'I', 'A', 'D3', 'E', 'K3', 'B1', 'B2', 'B6', 'B12', 'pantothenic', 'niacin', 'folic', 'biotin', 'choline']);
+      for (const q of Object.keys(ROW)) {
+        const v = low(t.perKg?.[q]?.[i] ?? R[q]?.[i]);
+        if (id === 'exoticas') want(q, v);
+        else if (q === 'ME') want(q, daily ? (R.ME[i] * intake) / 1000 : v / 10); else if (q === 'CP') want(q, daily ? (v * intake) / 100 : v);
+        else if (q === 'LA' && t.perKg?.LApct) want(q, daily ? (t.perKg.LApct[i] * intake) / 100 : t.perKg.LApct[i]);
+        else if (v == null) continue;
+        else if (MICRO.has(q)) want(q, !day || t.perKg?.[q]?.[i] != null ? v : (v / intake) * 1000);
+        else want(q, day ? (daily ? v / 1000 : v / 10 / intake) : q === 'Mg' ? v / 10000 : v);
+      }
+      for (let r = 8; r <= (id === 'poedeiras' ? 167 : 92); r++) if (!seen.has(r) && p.num('Nutrientes', 'C' + (r - (id === 'poedeiras' ? 1 : 2))) && !(id === 'poedeiras' && r === 8)) bad.push(`${set} asks for row ${r}, not an NRC figure`);
+      how[s.status] = (how[s.status] ?? 0) + 1; if (s.status !== 'Optimal' || s.check.length) bad.push(`${set} ${s.status} ${s.check?.[0] ?? ''}`);
+      cost[g.id + i] = [s.cost, intake, daily];
+    }); }
+    if (k !== groups.length) bad.push(`${k} tables, ${groups.length} groups`);
+    // per day and per 100 g ask for the same feed: a day's cost is at most that of the day's intake of the other (1%: the workbook's phytase maximum is an
+    // amount a day, so at a breeder's 154 g a kg of feed holds less phytase than at 100 g)
+    for (const [a, [c, x, d]] of Object.entries(cost)) if (d) { const c100 = cost[a.replace('_d', '_p')][0]; if (c > ((c100 * x) / 100) * 1.01) bad.push(`${a}: ${c} a day against ${(c100 * x) / 100}`); }
+    for (const l of ['pt', 'en', 'es']) { const T = tr(l, id), cols = groups.flatMap((g) => g.cols), lab = cols.map((c) => `${T.g[S.groupOf(c).id]} ${S.setLabel(c, (a) => get('Nutrientes', a), T, 'pt-BR')}`);
+      if (new Set(lab).size !== cols.length || lab.some((x) => /undefined|NaN/.test(x)) || cols.some((c) => S.source((a) => get('Nutrientes', a), c, T) !== 'NRC, 2026' || !S.notInExcel(c) || !S.setNote(c, T, get, l).includes(T.noteNrc))) bad.push('labels ' + l);
+      if (S.GROUPS.some((g) => !groups.includes(g) && g.cols.some((c) => S.notInExcel(c) || /2026/.test(S.source((a) => get('Nutrientes', a), c, T))))) bad.push('a table of the workbook taken for the NRC’s'); }
+    report(`${id}: NRC, 2026 tables`, !bad.length, `${groups.flatMap((g) => g.cols).length} tables, ${n} figures, ${JSON.stringify(how)}${bad.length ? '; ' + bad.slice(0, 14).join(', ') : ''}`);
+  }
 }
 if (part(37)) { // the NRC's 2012 swine tables, written by tools/nrc-suinos-2012.mjs
   const S = SPECIES.suinos, { tables } = JSON.parse(read('./fixtures/nrc-suinos-2012.json')), { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.startsWith('nrc_')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);
