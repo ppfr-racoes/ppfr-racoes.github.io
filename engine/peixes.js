@@ -2,7 +2,7 @@
 // June 2012) and Suplemento Vitamínico (v2.0, August 2012): each workbook's own formulas (via xl.js) + its saved Solver
 // model, solved with HiGHS. Amounts are % of the feed (Solver: total = 100) and the Solver minimises K1, the cost of 100 kg.
 // Every limit comes from Nutrientes alone, so the model is linear and one solve gives the optimum.
-import { PPFR } from './ppfr.js?v=20261229f';
+import { PPFR } from './ppfr.js?v=20261229g';
 
 const F = 'Formular';
 
@@ -13,6 +13,9 @@ export class Peixes extends PPFR {
   useRequirementColumn(col) {
     const N = this.json.sheets.Nutrientes, [a, b] = this.reqRows;
     for (let r = a; r <= b; r++) this.book.set('Nutrientes', 'C' + r, N[col + r]?.[0] ?? null);
+    const own = this.json.own ?? {}, mine = own[col]; // tables added to the workbook's, with maximums and Solver rows of their own (tools/coelhos-avestruz.mjs)
+    for (const r of new Set(Object.values(own).flatMap((t) => Object.keys(t.max)))) this.book.set('Nutrientes', 'D' + r, mine?.max[r] ?? N['D' + r][0]);
+    this.extra = mine?.cons ?? [];
   }
   // {index (drop-down position in the library), cost per kg, min %, max %}; the unused slots get index 1, a blank row.
   useIngredients(list) {

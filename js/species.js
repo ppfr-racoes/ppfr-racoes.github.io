@@ -2,32 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20261229f';
-import { Frango } from '../engine/frango.js?v=20261229f';
-import { Lucro } from '../engine/lucro.js?v=20261229f';
-import { STRAINS } from '../engine/cortes.js?v=20261229f';
-import { Poedeiras } from '../engine/poedeiras.js?v=20261229f';
-import { Leite, nextCol } from '../engine/leite.js?v=20261229f';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229f';
-import { feedName, BANNED } from './names-leite.js?v=20261229f';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229f';
-import * as BEEF from './names-corte.js?v=20261229f';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229f';
-import * as PET from './names-pet.js?v=20261229f';
-import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229f';
-import * as HORSE from './names-equinos.js?v=20261229f';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229f';
-import * as FISH from './names-peixes.js?v=20261229f';
-import * as RABBIT from './names-coelhos.js?v=20261229f';
-import * as BIRD from './names-aves.js?v=20261229f';
-import * as SUPP from './names-suplementos.js?v=20261229f';
-import { colNum, colStr } from '../engine/xl.js?v=20261229f';
-import { RISK, RISK_CV, okRisk } from './zscore.js?v=20261229f';
-import * as SW from './sets.js?v=20261229f';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229f';
-import * as SHEET_SW from './sheet.js?v=20261229f';
-import * as SHEET_FR from './sheet-frango.js?v=20261229f';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20261229f';
+import { PPFR } from '../engine/ppfr.js?v=20261229g';
+import { Frango } from '../engine/frango.js?v=20261229g';
+import { Lucro } from '../engine/lucro.js?v=20261229g';
+import { STRAINS } from '../engine/cortes.js?v=20261229g';
+import { Poedeiras } from '../engine/poedeiras.js?v=20261229g';
+import { Leite, nextCol } from '../engine/leite.js?v=20261229g';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20261229g';
+import { feedName, BANNED } from './names-leite.js?v=20261229g';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20261229g';
+import * as BEEF from './names-corte.js?v=20261229g';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20261229g';
+import * as PET from './names-pet.js?v=20261229g';
+import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20261229g';
+import * as HORSE from './names-equinos.js?v=20261229g';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20261229g';
+import * as FISH from './names-peixes.js?v=20261229g';
+import * as RABBIT from './names-coelhos.js?v=20261229g';
+import * as BIRD from './names-aves.js?v=20261229g';
+import * as SUPP from './names-suplementos.js?v=20261229g';
+import { colNum, colStr } from '../engine/xl.js?v=20261229g';
+import { RISK, RISK_CV, okRisk } from './zscore.js?v=20261229g';
+import * as SW from './sets.js?v=20261229g';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20261229g';
+import * as SHEET_SW from './sheet.js?v=20261229g';
+import * as SHEET_FR from './sheet-frango.js?v=20261229g';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20261229g';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -780,14 +780,20 @@ const peixes = {
 };
 
 // ---------- rabbits ----------
-const RA_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }];
+// the last three groups are not in the workbook (tools/coelhos-avestruz.mjs)
+const RA_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }, { id: 'br19', cols: ['AB', 'AC'] }, { id: 'int10', cols: ['AD', 'AE', 'AF'] }, { id: 'pet10', cols: ['AG'] }];
+const raGroupOf = (col) => RA_GROUPS.find((g) => g.cols.includes(col));
+// what an added table does not ask for, by name; rows: the Formular rows to look at
+const lacking = (rows, get, col, names) => rows.filter((fr) => !num(get('Nutrientes', col + (fr - 2)))).map((fr) => names[fr - 8].replace(/^Total | total$/, '').toLowerCase().replace(/(?<=^vitamina? ).*/, (v) => v.toUpperCase())).join(', ');
+const NO_LIMIT = [100, 1000, 10000, 100000], placeholder = (get, fr) => NO_LIMIT.includes(num(get('Nutrientes', 'D' + (fr - 2)))); // the workbooks' figures for "no maximum"
 const coelhos = {
   ...peixes, id: 'coelhos', Engine: Coelhos, book: 'engine/coelhos.json', hash: 'co',
   store: 'ppfr-coelhos-v1', saved: 'ppfr-coelhos-saved',
   GROUPS: RA_GROUPS, DEFAULT_SET: 'J', // the saved workbook: lactation
-  groupOf: () => RA_GROUPS[0], familyOf: (col) => ({ G: 'grow', H: 'keep', I: 'gest', J: 'lac' })[col],
-  famTag: { grow: 'green', keep: 'blue', gest: 'orange', lac: 'pink' },
-  source: (get, col, L) => L.sources.all, setNote: undefined, gaps: undefined,
+  groupOf: raGroupOf, familyOf: (col) => ({ G: 'grow', H: 'keep', I: 'gest', J: 'lac', AB: 'grow', AC: 'breed', AD: 'breed', AE: 'grow', AF: 'mixed', AG: 'keep' })[col], notInExcel: (col) => raGroupOf(col).id !== 'all',
+  famTag: { grow: 'green', keep: 'blue', gest: 'orange', lac: 'pink', breed: 'pink', mixed: 'yellow' },
+  source: (get, col, L) => L.sources[raGroupOf(col).id], gaps: undefined,
+  setNote: (col, L, get, lang) => (raGroupOf(col).id === 'all' ? '' : `${L.notes[raGroupOf(col).id]} ${L.noteNoneNew.replace('{x}', lacking([12, 14, 17, 19, 20, 21, 23, 24, 25, 26, 28, 30, 40], get, col, RABBIT.NUTRIENTS[lang]))}`),
   unitCol: 'E', maxIngs: 24,
   fatLeast: true, isFeed: (i) => i > 1 && !RABBIT.LEFT_OUT.has(i),
   lib: (get) => listTo(185, 2).filter((i) => !RABBIT.LEFT_OUT.has(i) && get('Ingredientes', 'G' + (51 + i)) !== '?' && trim(get('Ingredientes', 'B' + (51 + i)))),
@@ -795,7 +801,7 @@ const coelhos = {
   libMax: (get, index) => get('Ingredientes', 'E' + (51 + index)) ?? 100,
   rowOf: (index) => 51 + index, free: [187, 350], nutSlots: [78, 79, 80],
   nutName: (get, fr, lang) => RABBIT.NUTRIENTS[lang][fr - 8],
-  shown: undefined, noMax: (get, fr) => fr !== 32 && fr !== 43, // starch and copper; the other maximums are placeholders
+  shown: undefined, noMax: placeholder, // the workbook holds starch and copper only
   batchCell: 'D5', nutRows: [8, 80],
   chartOff: 3, chartLists: [[5, 6, 26, 27, ...listTo(8, 29)], listTo(13, 13), [...listTo(5, 7), ...listTo(8, 37)], listTo(5, 45), listTo(13, 50), [12, 28, ...listTo(12, 63)]],
   chartRows: Array(6).fill([5, 77]),
@@ -807,8 +813,8 @@ const bird = ({ id, top, off, chart, extras, ...own }) => ({
   ...peixes, id, book: `engine/${id}.json`, store: `ppfr-${id}-v1`, saved: `ppfr-${id}-saved`,
   setNote(col, L, get, lang) { // what the table does not ask for: the formula has no minimum of it
     const asks = [11, 12, 15, ...listTo(13, 28), 60, 61, 62, 63, 64, 65, 67, ...listTo(13, 74)]; // available P, K, linoleic acid, total amino acids, minerals, vitamins
-    const none = asks.filter((fr) => !num(get('Nutrientes', col + (fr - 2)))).map((fr) => BIRD.NUTRIENTS[lang][fr - 8].replace(/^Total | total$/, '').toLowerCase().replace(/(?<=^vitamina? ).*/, (v) => v.toUpperCase()));
-    return [none.length && (own.notInExcel?.(col) ? L.noteNone26 : L.noteNone).replace('{x}', none.join(', ')), own.noteFor?.(col, L)].filter(Boolean).join(' ');
+    const none = lacking(num(get('Nutrientes', col + 55)) ? asks.slice(1) : asks, get, col, BIRD.NUTRIENTS[lang]); // (55: a table in total phosphorus)
+    return [none && (own.notInExcel?.(col) ? L.noteNone26 ?? L.noteNoneNew : L.noteNone).replace('{x}', none), own.noteFor?.(col, L)].filter(Boolean).join(' ');
   },
   isFeed: (i) => i > 1 && !BIRD.LEFT_OUT[id].has(i),
   lib: (get) => listTo(own.free[0] - 2, 2).filter((i) => !BIRD.LEFT_OUT[id].has(i) && trim(get('Ingredientes', 'B' + (off + i)))),
@@ -830,14 +836,17 @@ const bird = ({ id, top, off, chart, extras, ...own }) => ({
   chartLists: [[8, 9, ...listTo(6, 41), ...listTo(9, 48), 58, 59], listTo(25, 16), [...listTo(5, 10), 57, ...listTo(8, 60)], listTo(6, 68), listTo(13, 74), [15, 47, ...listTo(top - 86, 87)]].map((l) => l.map((fr) => fr - chart)),
   ...own,
 });
-const OS_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }];
+// the last two groups are not in the workbook (tools/coelhos-avestruz.mjs)
+const OS_GROUPS = [{ id: 'all', cols: ['G', 'H', 'I', 'J'] }, { id: 'za14', cols: ['BF', 'BG', 'BH', 'BI', 'BJ', 'BK', 'BL'] }, { id: 'ia97', cols: ['BM', 'BN', 'BO', 'BP', 'BQ'] }];
+const osGroupOf = (col) => OS_GROUPS.find((g) => g.cols.includes(col));
 const avestruz = bird({
   id: 'avestruz', hash: 'av', fatLeast: true, Engine: Avestruz, top: 97, off: 49, chart: 3,
   GROUPS: OS_GROUPS, DEFAULT_SET: 'I', // the saved workbook: finishing and maintenance
-  groupOf: () => OS_GROUPS[0], familyOf: (col) => ({ G: 'start', H: 'grow', I: 'finish', J: 'breed' })[col],
-  famTag: { start: 'yellow', grow: 'green', finish: 'orange', breed: 'pink' }, source: (get, col, L) => L.sources.all,
+  groupOf: osGroupOf, familyOf: (col) => ({ G: 'start', H: 'grow', I: 'finish', J: 'breed', BF: 'start', BG: 'start', BH: 'grow', BI: 'finish', BJ: 'finish', BK: 'keep', BL: 'breed', BM: 'start', BN: 'grow', BO: 'finish', BP: 'keep', BQ: 'breed' })[col],
+  notInExcel: (col) => osGroupOf(col).id !== 'all', noteFor: (col, L) => L.notes[osGroupOf(col).id],
+  famTag: { start: 'yellow', grow: 'green', finish: 'orange', keep: 'blue', breed: 'pink' }, source: (get, col, L) => L.sources[osGroupOf(col).id],
   unitCol: 'E', maxIngs: 30, free: [183, 251], nutSlots: listTo(7, 98), nutRows: [8, 104],
-  noMax: (get, fr) => fr !== 44, // fat, 10%; the other maximums are placeholders
+  noMax: (get, fr) => fr !== 44 && placeholder(get, fr), // fat, 10%
 });
 const EX_GROUPS = Object.entries({ peru: 'G H J K L M O P Q R T U', japonesa: 'W X', bobwhite: 'Z AA AB', marreco: 'AD AE AF', pato: 'AH AI AJ', angola: 'AL AM AN', ganso: 'AP AQ AR', faisao: 'AT AU AV AW',
   // the NRC's 2026 tables, which are not in the workbook (tools/nrc-aves-2026.mjs)

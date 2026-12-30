@@ -1,0 +1,30 @@
+{
+  "note": "Figures as printed; ranges as [low, high]. tools/coelhos-avestruz.mjs turns them into tables.",
+  "rabbits": {
+    "source": "Machado et al., Manual de formulação de ração e suplementos para coelhos, 3rd ed., ACBC, 2019 (ISBN 978-85-912388-1-1): tables 01, 02, 03, 07 and 08. Feed with 90% dry matter.",
+    "tables": [
+      { "id": "br19", "cols": ["growth", "breeding"], "rows": { "DE": [2600, [2600, 2800]], "CP": [[16, 18], 17], "ADF": [17, 17], "Lys": [[0.8, 0.9], [0.8, 0.9]], "MetCys": [[0.35, 0.6], [0.35, 0.6]], "Ca": [0.5, 0.5], "P": [0.36, 0.36], "K": [0.52, 0.52], "Na": [0.5, 0.5] }, "MetCysText": 0.46, "premix": ["growth", "breeding"] },
+      { "id": "int10", "cols": ["breeding", "growth", "mixed"], "rows": { "DE": [2560, 2440, 2440], "ADF": [[16.5, 18.5], [18, 20], [16, 18]], "starch": [[16, 18], [14, 16], [15, 17]], "CP": [[16.5, 18.5], [14.2, 16], [15.4, 16.2]], "Lys": [0.81, 0.73, 0.78], "MetCys": [0.63, 0.52, 0.59], "Thr": [0.67, 0.62, 0.65], "Ca": [1.05, 0.6, 1], "P": [0.6, 0.4, 0.57], "Na": [0.23, 0.22, 0.22], "Cl": [0.29, 0.28, 0.28] }, "premix": ["breeding", "growth", "mixed"] },
+      { "id": "pet10", "cols": ["pet"], "rows": { "DE": [[2150, 2500]], "ADF": [17], "starchMax": [14], "CP": [[12, 16]], "Lys": [0.5], "MetCys": [0.5], "fat": [[2, 5]], "Ca": [[0.5, 1]], "Pprinted": [0.8] }, "premix": ["mixed"] }
+    ],
+    "premix": {
+      "breeding": { "Co": 0.3, "Cu": 10, "Fe": 50, "I": 1.1, "Mn": 15, "Se": 0.05, "Zn": 60, "A": 10000, "D3": 900, "E": 50, "K3": 2, "B1": 1, "B2": 5, "B6": 1.5, "B12": 0.012, "folic": 1.5, "niacin": 35, "pantothenic": 15, "biotin": 0.1, "choline": 200 },
+      "growth": { "Co": 0.3, "Cu": 6, "Fe": 30, "I": 0.4, "Mn": 8, "Se": 0.05, "Zn": 35, "A": 6000, "D3": 900, "E": 15, "K3": 1, "B1": 0.8, "B2": 3, "B6": 0.5, "B12": 0.009, "folic": 0.1, "niacin": 35, "pantothenic": 8, "biotin": 0.01, "choline": 100 },
+      "mixed": { "Co": 0.3, "Cu": 10, "Fe": 45, "I": 1, "Mn": 12, "Se": 0.05, "Zn": 60, "A": 10000, "D3": 900, "E": 40, "K3": 2, "B1": 1, "B2": 5, "B6": 1.5, "B12": 0.012, "folic": 1.5, "niacin": 35, "pantothenic": 15, "biotin": 0.1, "choline": 200 }
+    }
+  },
+  "ostrich": {
+    "za14": {
+      "source": "Brand, T. S., Ostrich nutrition guidelines, in: Ostrich Manual, Western Cape Department of Agriculture (Elsenburg), 2014, table 3.1 (Act 36 of 1947), g/kg; ages from table 3.5a. \"Roughage\" is the crude fibre of the Act's labels.",
+      "cols": ["pre-starter", "starter", "grower", "finisher", "slaughter bird", "maintenance", "breeder"],
+      "rows": { "CP": [190, 170, 150, 120, 100, 100, 120], "Lys": [10, 9, 7.5, 5.5, 4, 3, 5.8], "fat": [25, 25, 25, 25, 25, 20, 25], "CFmax": [100, 100, 175, 225, 250, 300, 240], "Ca": [[12, 15], [12, 15], [10, 16], [9, 18], [8, 18], [8, 18], [25, 30]], "P": [6, 6, 5, 5, 5, 5, 5] },
+      "restOf": ["starter", "grower", "grower", "finisher", "finisher", "holding", "breeder"]
+    },
+    "ia97": {
+      "source": "Scheideler, S. E. and Sell, J. L., Nutrition guidelines for ostriches and emus, Iowa State University Extension, table III. Poultry metabolizable energy; vitamins and trace minerals per lb.",
+      "cols": ["starter", "grower", "finisher", "holding", "breeder"],
+      "rows": { "ME": [2465, 2450, 2300, [1980, 2090], 2300], "CP": [22, 19, 16, 16, [20, 21]], "MetCys": [0.7, 0.68, 0.6, 0.6, 0.7], "Met": [0.37, 0.37, 0.35, 0.35, 0.38], "Lys": [0.9, 0.85, 0.75, 0.75, 1], "CF": [[6, 8], [9, 11], [12, 14], [15, 17], [12, 14]], "NDF": [[14, 16], [17, 20], [19, 22], [24, 27], [22, 24]], "Ca": [1.5, 1.2, 1.2, 1.2, [2.4, 3.5]], "aP": [0.75, 0.6, 0.6, 0.6, 0.7], "Na": [0.2, 0.2, 0.2, 0.2, 0.2] },
+      "perLb": { "A": [5000, 4000, 4000, 4000, 5000], "D3": [1200, 1000, 1000, 1000, 1000], "E": [55, 25, 25, 25, 50], "B12ug": [18, 9, 9, 9, 18], "choline": [1000, 1000, 860, 860, 860], "Cu": [15, 15, 15, 15, 20], "Zn": [55, 55, 40, 40, 40], "Mn": [70, 70, 70, 70, 70], "I": [0.5, 0.5, 0.4, 0.4, 0.5] }
+    }
+  }
+}

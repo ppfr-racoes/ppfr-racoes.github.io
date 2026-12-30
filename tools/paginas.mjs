@@ -130,8 +130,8 @@ const PAGES = [
       { id: 'avestruz', title: 'Fibra e minerais', first: 'Fase', nuts: [['FDN (%)', 50, 'fdn', 0], ['Cálcio (%)', 10, 'cálcio', 2], ['Fósforo disponível (%)', 11, 'fósforo', 2], ['Sódio (%)', 13, 'sódio', 2]], sets, src: `${src} FDN: fibra em detergente neutro.` }]; },
     steps: ['Selecione a fase: inicial, crescimento, terminação e manutenção ou reprodução.', FEEDS(30), LIMITS, out('o custo por 100 kg')],
     notes: [PRICE, 'A energia dos ingredientes é a energia metabolizável para aves (Rostagno et al., 2005), como na planilha do autor.', 'A gordura é limitada a 10% da ração.'],
-    faq: [FREE, ['Por que a ração do avestruz exige fibra?', 'A tabela utilizada pelo programa exige no mínimo 24% de fibra em detergente neutro em todas as fases. Por isso, a lista deve conter uma fonte de fibra.'], OWN, PRIVATE],
-    credit: 'Avestruz: versão 2.0, agosto de 2010, com as exigências reunidas pelo autor e os alimentos de Rostagno et al., 2005.' },
+    faq: [FREE, ['Por que a ração do avestruz exige fibra?', 'A tabela original do programa exige no mínimo 24% de fibra em detergente neutro em todas as fases. Por isso, a lista deve conter uma fonte de fibra.'], OWN, PRIVATE],
+    credit: 'Avestruz: versão 2.0, agosto de 2010, com as exigências reunidas pelo autor e os alimentos de Rostagno et al., 2005. As tabelas de Brand, 2014 (África do Sul) e de Scheideler e Sell, 1997 (Estados Unidos) foram acrescentadas nesta versão web.' },
 
   { slug: 'racao-para-vacas-leiteiras', link: 'Vacas leiteiras', id: 'leite', color: 'green', name: 'Bovinos de leite', h1: 'Dieta para vacas leiteiras', progs: [['leite', 'Custo mínimo'], ['leitelucro', 'Lucro máximo']], cta: 'Formular dieta para vacas',
     title: 'Ração para vacas leiteiras: dieta de custo mínimo ou de lucro máximo',
@@ -225,9 +225,9 @@ const PAGES = [
       { id: 'coelhos', title: 'Energia, proteína e aminoácidos', first: 'Fase', nuts: [['Energia digestível (kcal/kg)', 8, 'energia', 0], ['Proteína bruta (%)', 9, 'proteína bruta', 0], ['Lisina (%)', 16, 'lisina', 2], ['Metionina + cistina (%)', 18, 'metionina + cistina', 2]], sets, src },
       { id: 'coelhos', title: 'Fibra, gordura e minerais', first: 'Fase', nuts: [['FDA (%)', 35, 'fda', 0], ['Gordura (%)', 30, 'gordura', 0], ['Cálcio (%)', 10, 'cálcio', 1], ['Fósforo total (%)', 11, 'fósforo', 1]], sets, src: `${src} FDA: fibra em detergente ácido.` }]; },
     steps: ['Selecione a fase: crescimento, manutenção, gestação ou lactação.', FEEDS(24), LIMITS, out('o custo por 100 kg')],
-    notes: [PRICE, 'A ração deve ter no mínimo 17% de fibra em detergente ácido (FDA) e no máximo 17% de amido. Por isso, mantenha na lista uma fonte de fibra, como o feno de alfafa.', 'Os ingredientes sem valor de energia digestível para coelhos não constam na lista.'],
-    faq: [FREE, ['Qual é a proteína da ração de coelhos em crescimento?', 'A tabela utilizada pelo programa exige no mínimo 16% de proteína bruta de 4 a 12 semanas. Na lactação, são 17%.'], OWN, PRIVATE],
-    credit: 'Coelhos: versão 2.0, abril de 2013, com as exigências reunidas pelo autor (Lebas, 1979, entre outras fontes) e os alimentos de Rostagno et al., 2005 e de estudos com coelhos.' },
+    notes: [PRICE, 'Nas tabelas originais, a ração deve ter no mínimo 17% de fibra em detergente ácido (FDA) e no máximo 17% de amido. Por isso, mantenha na lista uma fonte de fibra, como o feno de alfafa.', 'Os ingredientes sem valor de energia digestível para coelhos não constam na lista.'],
+    faq: [FREE, ['Qual é a proteína da ração de coelhos em crescimento?', 'A tabela original do programa exige no mínimo 16% de proteína bruta de 4 a 12 semanas. Na lactação, são 17%.'], ['Há exigências para coelhos de companhia?', 'Sim. A tabela de coelhos de companhia exige de 12 a 16% de proteína bruta e no mínimo 17% de FDA.'], OWN, PRIVATE],
+    credit: 'Coelhos: versão 2.0, abril de 2013, com as exigências reunidas pelo autor (Lebas, 1979, entre outras fontes) e os alimentos de Rostagno et al., 2005 e de estudos com coelhos. As tabelas do Manual de formulação de ração e suplementos para coelhos (Machado et al., 2019) foram acrescentadas nesta versão web.' },
 
   { slug: 'suplemento-mineral-e-vitaminico', link: 'Suplementos', id: 'minvit', color: 'red', name: 'Suplementos', h1: 'Suplemento mineral e vitamínico', cta: 'Formular suplemento', progs: [['mineral', 'Mineral'], ['vitaminico', 'Vitamínico'], ['minvit', 'Mineral e vitamínico']],
     note: 'Para aves, suínos e bovinos, com níveis de garantia por kg',

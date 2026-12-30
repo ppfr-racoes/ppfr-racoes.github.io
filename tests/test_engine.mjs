@@ -15,7 +15,7 @@
 // Horses (engine/equinos.json): 20. formulas, the saved case, all 225 tables, the forage share, names, costs, added items.
 // Horses, the NRC's 2007 tables: 23. every printed figure, the misprints corrected, the calculated minerals and vitamins against other sources.
 // Fish (engine/peixes.json): 24. Rabbits (engine/coelhos.json): 25. Formulas, the saved case, the corrections, all tables, names, missing data, costs, added items.
-// Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 61 tables, names, notes, costs, added items.
+// Ostrich and exotic birds (engine/avestruz.json, exoticas.json): 26. Formulas, the saved cases, all 73 tables, names, notes, costs, added items.
 // Mineral and vitamin supplements (engine/mineral.json, vitaminico.json): 27. Formulas, the saved cases, every table and inclusion, the user's own levels, names, added items.
 // The Z-score feeds of tools/zscore.mjs, every animal: 29. the table's mean at 50%, the broiler workbook's own shift at other probabilities, solving, links.
 // The Z-score of an ingredient the user chooses: 30. the workbook's own corn repeated from its deviations, the library's feeds, solving, links.
@@ -707,7 +707,7 @@ if (part(20)) { // horses
   { const i = now.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3), gen = enteringPrice(qj, highs, base, i, guessPrice(now.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report('horses: all 225 tables, forage, names, links, added items', !b.length, `${JSON.stringify(how)}${b.length ? '; ' + b.slice(0, 12).join(', ') : ''}`);
 }
-for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 139], [25, 'coelhos', 5, 28, 107, 4, 118]]) if (part(no)) { // fish, rabbits: % of a complete feed
+for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 14, 139], [25, 'coelhos', 5, 28, 107, 10, 118]]) if (part(no)) { // fish, rabbits: % of a complete feed
   const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
   const asIs = structuredClone(qj); for (const [a, v] of qj.workbook) if (v == null) delete asIs.sheets.Ingredientes[a]; else asIs.sheets.Ingredientes[a] = [v]; // the workbook, before tools/correcoes-peixes-coelhos.mjs
   const wb = new Book(asIs), get = (s, a) => wb.get(s, a), fixedBook = new Book(qj), fixed = (c, i) => fixedBook.get('Ingredientes', c + S.rowOf(i));
@@ -793,7 +793,7 @@ for (const [no, id, E1, EN, last, nTables, nLib] of [[24, 'peixes', 5, 29, 92, 1
   { const i = site.s.E.findIndex((e, k) => e < 1e-9 && ings[k].cost > 0.3 && ings[k].max > 0), gen = enteringPrice(qj, highs, base, i, guessPrice(site.s, i, base)); let step; do step = gen.next(); while (!step.done); if (step.value != null && !(step.value < ings[i].cost)) b.push(`entering price ${step.value}`); }
   report(`${id}: all ${nTables} tables, names, added items`, !b.length, `${JSON.stringify(how)}, ${lib.length} feeds, ${cols.length} nutrients to enter${b.length ? '; ' + [...new Set(b)].slice(0, 14).join(', ') : ''}`);
 }
-if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 4, 176], ['exoticas', 29, 97, 57, 155]]) { // ostrich, exotic birds: % of a complete feed
+if (part(26)) for (const [id, EN, last, nTables, nLib] of [['avestruz', 34, 104, 16, 176], ['exoticas', 29, 97, 57, 155]]) { // ostrich, exotic birds: % of a complete feed
   const { tr } = await import('../js/i18n.js'), S = SPECIES[id], F = 'Formular', qj = JSON.parse(read(`../${S.book}`)), bad = [], b = []; let n = 0;
   const wb = new Book(qj), get = (s, a) => wb.get(s, a), N = qj.sheets.Nutrientes;
   for (const [s, cells] of Object.entries(qj.sheets)) for (const [a, [f, cached]] of Object.entries(cells)) {
@@ -1315,6 +1315,48 @@ if (part(40)) { // the NASEM 2021 dairy tables, written by tools/nasem-leite-202
     if (LE.source(null, set) !== 'NASEM, 2021' || !LE.notInExcel(set)) bad.push(`${set}: source`);
   });
   report('dairy: NASEM 2021 tables', cols.length === 10 && !bad.length, `${cols.length} tables, ${n} figures${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
+}
+if (part(41)) { // the newer rabbit and ostrich tables, written by tools/coelhos-avestruz.mjs: each printed figure in its row, and the maximums held
+  const fx = JSON.parse(read('./fixtures/coelhos-avestruz.json')), { tr } = await import('../js/i18n.js'), F = 'Formular', lo = (v) => (Array.isArray(v) ? v[0] : v);
+  const { za14: Z, ia97: A } = fx.ostrich, LB = 2.2046226;
+  // Formular row and the start of the workbook's name for it
+  const ROW = {
+    coelhos: { DE: [8, /^Energia Dig/], CP: [9, /^Prote/], Ca: [10, /^C[áa]lcio/], P: [11, /^F[óo]sforo Total/], K: [12, /^Pot/], Na: [13, /^S[óo]dio/], Cl: [14, /^Cloro/], Lys: [16, /^Lisina T/], MetCys: [18, /Cistina T/], Thr: [20, /^Treonina T/], fat: [30, /^Gordura/], starch: [32, /^Amido/], ADF: [35, /FDA/], Mn: [41, /^Mang/], Fe: [42, /^Ferro/], Cu: [43, /^Cobre/], Zn: [44, /^Zinco/], Se: [45, /^Sel/], Co: [46, /^Co/], I: [47, /^I/], choline: [53, /^Colina/], A: [54, /^Vitamina A/], D3: [55, /^Vitamina D/], E: [56, /^Vitamina E/], K3: [57, /K3/], B1: [58, /B1/], B2: [59, /B2/], niacin: [60, /Nicot/], pantothenic: [61, /Pantot/], B6: [62, /B6/], B12: [63, /B12/], folic: [64, /F[óo]lico/], biotin: [65, /Biotina/] },
+    avestruz: { ME: [8, /^Energia Met/], CP: [9, /^Prote/], Ca: [10, /^C[áa]lcio/], aP: [11, /P Disp/], Na: [13, /^S[óo]dio/], Lys: [28, /^Lisina T/], Met: [29, /^Metionina T/], MetCys: [30, /Cistina T/], fat: [44, /^Gordura$/], CF: [49, /^Fibra Bruta/], NDF: [50, /FDN/], P: [57, /Total/], Mn: [61, /^Mang/], Cu: [63, /^Cobre/], Zn: [64, /^Zinco/], I: [67, /^I/], choline: [74, /COLINA/i], A: [75, /Vitamina A/], D3: [76, /D3/], E: [77, /Vitamina E/], B12: [84, /B12/] } };
+  const iowa = (i) => ({ ME: lo(A.rows.ME[i]), Na: A.rows.Na[i], ...Object.fromEntries(['A', 'D3', 'E', 'choline', 'Cu', 'Zn', 'Mn', 'I'].map((q) => [q, A.perLb[q][i] * LB])), B12: (A.perLb.B12ug[i] * LB) / 1000 });
+  const want = { // [minimums, maximums] of each table, in the order of the site's groups
+    coelhos: fx.rabbits.tables.flatMap((t) => t.cols.map((c, i) => {
+      const v = Object.fromEntries(Object.entries(t.rows).map(([q, x]) => [q, x[i]])), max = {}, min = { ...fx.rabbits.premix[t.premix[i]] };
+      for (const q of ['DE', 'CP', 'ADF', 'Ca', 'P', 'K', 'Na', 'Cl', 'Lys', 'MetCys', 'Thr', 'fat']) if (v[q] != null) { min[q] = lo(v[q]); if (Array.isArray(v[q]) && q !== 'Lys' && q !== 'MetCys') max[q] = v[q][1]; }
+      if (t.id === 'br19') min.MetCys = 0.46; if (t.id === 'pet10') { min.P = 0.4; max.P = 0.8; max.starch = 14; } if (v.starch) max.starch = v.starch[1];
+      return [t.id, min, { starch: 17, Cu: 300, ...max }]; })),
+    avestruz: [...Z.cols.map((c, i) => ['za14', { ...iowa(A.cols.indexOf(Z.restOf[i])), CP: Z.rows.CP[i] / 10, Lys: Z.rows.Lys[i] / 10, fat: Z.rows.fat[i] / 10, P: Z.rows.P[i] / 10, Ca: Z.rows.Ca[i][0] / 10 }, { fat: 10, Ca: Z.rows.Ca[i][1] / 10, CF: Z.rows.CFmax[i] / 10 }]),
+      ...A.cols.map((c, i) => ['ia97', { ...iowa(i), ...Object.fromEntries(['CP', 'Lys', 'Met', 'MetCys', 'aP', 'Ca', 'CF', 'NDF'].map((q) => [q, lo(A.rows[q][i])])) }, { fat: 10, CF: A.rows.CF[i][1], ...(Array.isArray(A.rows.Ca[i]) ? { Ca: A.rows.Ca[i][1] } : {}) }])] };
+  for (const id of ['coelhos', 'avestruz']) {
+    const S = SPECIES[id], qj = JSON.parse(read(`../${S.book}`)), wb = new Book(qj), get = (s, a) => wb.get(s, a), bad = [], R = ROW[id], ings = []; let n = 0;
+    for (const [q, [r, x]] of Object.entries(R)) if (!x.test(String(get(F, 'H' + r)).trim())) bad.push(`row of ${q}: ${get(F, 'H' + r)}`);
+    for (let r = 5; r < 5 + S.maxIngs; r++) { const i = get('Ingredientes', 'B' + r); if (S.isFeed(i)) ings.push({ index: i, cost: get('Ingredientes', 'C' + r), min: get('Ingredientes', 'D' + r) ?? 0, max: get('Ingredientes', 'E' + r) ?? 100 }); }
+    const base = { species: id, calc: {}, ingredients: ings, ...S.defaults(get) }, sets = S.GROUPS.slice(1).flatMap((g) => g.cols.map((c) => [g.id, c]));
+    if (sets.length !== want[id].length) bad.push(`${sets.length} tables`);
+    const one = new S.Engine(qj, highs); // one engine that goes from table to table, as in the site: no maximum of one may stay in the next
+    want[id].forEach(([g, min, max], k) => {
+      const [gid, set] = sets[k], { p, s } = run(qj, highs, { ...base, set }); if (gid !== g) bad.push(`${set} in ${gid}`);
+      one.useRequirementColumn(set);
+      for (let r = 8; r <= S.nutRows[1]; r++) {
+        const q = Object.keys(R).find((x) => R[x][0] === r), x = p.num(F, 'I' + r), y = (q && min[q]) || 0; if (y) n++;
+        if (Math.abs(x - y) > 1e-5 * Math.max(y, 1e-9)) bad.push(`${set} row ${r}: ${x}, printed ${y}`);
+        const top = p.num(F, 'K' + r), t = q && max[q]; if (t) n++; if (t ? Math.abs(top - t) > 1e-9 : top && !S.noMax((a, b) => p.book.get(a, b), r)) bad.push(`${set} maximum ${r}: ${top}, printed ${t}`);
+        if (t && S.noMax((a, b) => p.book.get(a, b), r)) bad.push(`${set} hides the maximum ${r}`);
+        if (one.num(F, 'K' + r) !== top) bad.push(`${set} keeps another table's maximum ${r}`);
+        if (s.status === 'Optimal' && (p.num(F, 'J' + r) < x * (1 - 1e-7) - 1e-9 || (t && p.num(F, 'J' + r) > t * (1 + 1e-7)))) bad.push(`${set} out of limits in ${r}: ${p.num(F, 'J' + r)}`);
+      }
+      if (s.status !== 'Optimal' || s.check.length) bad.push(`${set} ${s.status} ${s.check?.[0] ?? ''}`);
+      if (!S.notInExcel(set) || ['pt', 'en', 'es'].some((l) => { const T = tr(l, id); return !T.g[g] || !T.sources[g] || !S.setNote(set, T, get, l).includes(T.notes[g]) || !/: [a-záéí]/.test(S.setNote(set, T, get, l)); })) bad.push(`texts of ${set}`);
+    });
+    const old = S.DEFAULT_SET; one.useRequirementColumn(old); const fresh1 = new S.Engine(qj, highs); fresh1.useRequirementColumn(old);
+    for (let r = 8; r <= S.nutRows[1]; r++) if (one.num(F, 'K' + r) !== fresh1.num(F, 'K' + r)) bad.push(`back to ${old}: maximum ${r}`); if (one.pairs().length !== fresh1.pairs().length || S.notInExcel(old)) bad.push('back to the workbook');
+    report(`${id}: newer tables`, !bad.length, `${sets.length} tables, ${n} figures${bad.length ? '; ' + bad.slice(0, 14).join(', ') : ''}`);
+  }
 }
 if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagno-2024.mjs
   const S = SPECIES.suinos, { tables, minerals: M } = JSON.parse(read('./fixtures/rostagno-2024.json')), F = 'Formular', { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.endsWith('24')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);
