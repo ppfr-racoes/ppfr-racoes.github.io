@@ -469,19 +469,21 @@ const leitelucro = {
 
 // ---------- beef cattle ----------
 // Macro1..Macro18 (engine/corte.js). The pairs AT..DY are empty slots for the user's own tables, and rows 59..128 hold older
-// tables that no button copies: neither is offered. From EA on: BR-CORTE 2023, added by tools/br-corte-2023.mjs, not in the workbook.
+// tables that no button copies: neither is offered. From EA on: BR-CORTE 2023 and, from FI on, NASEM 2016,
+// added by tools/br-corte-2023.mjs and tools/nasem-corte-2016.mjs, not in the workbook.
 const CO_GROUPS = [
   { id: 'nelConf23', fam: 'conf', cols: ['EA', 'EC', 'EE'] }, { id: 'nelPast23', fam: 'past', cols: ['EG', 'EI', 'EK'] },
   { id: 'cross23', fam: 'conf', cols: ['EM', 'EO', 'EQ'] }, { id: 'dairyCross23', fam: 'conf', cols: ['ES', 'EU', 'EW'] },
   { id: 'calf23', fam: 'calf', cols: ['FC'] }, { id: 'cows23', fam: 'cow', cols: ['EY', 'FA', 'FE', 'FG'] },
+  { id: 'calf16', fam: 'conf', cols: ['FI', 'FK', 'FM'] }, { id: 'year16', fam: 'conf', cols: ['FO', 'FQ', 'FS'] }, { id: 'cows16', fam: 'cow', cols: ['FU', 'FW', 'FY'] },
   { id: 'nelConf', fam: 'conf', cols: ['H', 'J', 'L'] }, { id: 'nelPast', fam: 'past', cols: ['N', 'P', 'R'] },
   { id: 'cross', fam: 'conf', cols: ['T', 'V', 'X'] }, { id: 'dairyCross', fam: 'conf', cols: ['AJ', 'AL', 'AN'] },
   { id: 'calf', fam: 'calf', cols: ['Z'] }, { id: 'cows', fam: 'cow', cols: ['AB', 'AF', 'AH'] },
   { id: 'fixed', fam: 'fixed', cols: ['AP', 'AR'] },
 ];
 const coGroupOf = (col) => CO_GROUPS.find((g) => g.cols.includes(col));
-const CO_2023 = (col) => coGroupOf(col).id.endsWith('23');
-const CO_LABEL = { EY: 'primi23', FA: 'multi23', FC: 'calves23', FE: 'pregnant23', FG: 'open23', Z: 'calfAge', AB: 'lactating', AF: 'pregnantCows', AH: 'openCows', AP: 'fixedHeifers', AR: 'fixedBulls' };
+const CO_2023 = (col) => coGroupOf(col).id.endsWith('23'), CO_2016 = (col) => coGroupOf(col).id.endsWith('16'), CO_ADDED = (col) => CO_2023(col) || CO_2016(col);
+const CO_LABEL = { EY: 'primi23', FA: 'multi23', FC: 'calves23', FE: 'pregnant23', FG: 'open23', FU: 'lact16', FW: 'dry16', FY: 'heifer16', Z: 'calfAge', AB: 'lactating', AF: 'pregnantCows', AH: 'openCows', AP: 'fixedHeifers', AR: 'fixedBulls' };
 // What each table asks for: the sheet's spinners. cell: where the starting value is; to: where it is written (default: the same cell).
 const CO_F = {
   weight: (col, min = 100, max = 500) => ({ id: 'bWeight', cell: col + '2', to: 'C2', min, max, unit: 'kg' }), // the table's own weight, then C2's spinner
@@ -489,9 +491,19 @@ const CO_F = {
   week: { id: 'bWeek', cell: 'E4', min: 1, max: 30, unit: 'week' },
   days: { id: 'bDays', cell: 'AX184', min: 1, max: 295, unit: 'days' }, ecc: { id: 'bEcc', cell: 'AX185', min: 1, max: 9, unit: '' },
   birth: { id: 'bBirth', cell: 'AX186', min: 25, max: 45, unit: 'kg' },
+  // NASEM 2016: below each table, in cells of its own (tools/nasem-corte-2016.mjs)
+  mature: (col) => ({ id: 'bMature', cell: col + '60', min: 350, max: 1000, unit: 'kg' }),
+  breed: (col) => ({ id: 'bBreed', cell: col + '61', wide: true, options: [[0.9, 'bZebu'], [0.95, 'bCross'], [1, 'bTaurine']] }),
+  peak: (col) => ({ id: 'bPeak', cell: col + '62', min: 3, max: 15, unit: 'kg' }),
+};
+const CO_FIELDS16 = (col) => {
+  const g = coGroupOf(col).id, grow = g !== 'cows16';
+  return [CO_F.weight(col, ...(g === 'calf16' ? [180, 450] : g === 'year16' ? [250, 700] : [300, 700])), ...(col === 'FU' || col === 'FW' ? [] : [{ ...CO_F.gain(grow ? 2000 : 1000), def: grow ? 1000 : 400 }]),
+    ...(col === 'FU' ? [CO_F.week, CO_F.peak(col)] : []), ...(col === 'FW' || col === 'FY' ? [CO_F.days, CO_F.birth] : []), ...(col === 'FU' || col === 'FW' ? [] : [CO_F.mature(col)]), CO_F.ecc, CO_F.breed(col)];
 };
 const CO_RANGE = { cows23: [[300, 650], 1000], calf23: [[50, 250], 1200] }; // 2023: weights and gains near those of the book; growing cattle below
 const CO_CALCS = Object.fromEntries(CO_GROUPS.filter((g) => g.id !== 'fixed').flatMap((g) => g.cols).map((col) => {
+  if (CO_2016(col)) return [col, { sheet: 'Nutrientes', fields: CO_FIELDS16(col) }];
   const [w, top] = CO_2023(col) ? CO_RANGE[coGroupOf(col).id] ?? [[100, 600], 2000] : [[]];
   return [col, { sheet: 'Nutrientes', fields: [
     CO_F.weight(col, ...w), CO_F.gain(top), ...(['Z', 'AB', 'EY', 'FA', 'FC'].includes(col) ? [CO_F.week] : []),
@@ -509,14 +521,14 @@ const corte = {
   GROUPS: CO_GROUPS, CALCS: CO_CALCS, DEFAULT_SET: 'AF', // the saved workbook: pregnant cows, 450 kg
   groupOf: coGroupOf, familyOf: (col) => coGroupOf(col).fam, isDaily: () => true,
   setLabel: (col, get, L) => L[CO_LABEL[col]] ?? L.sexes[coGroupOf(col).cols.indexOf(col)],
-  groupInLabel: (col) => CO_2023(col) || coGroupOf(col).cols.length === 3 && col !== 'AB' && col !== 'AF' && col !== 'AH', // 'Nellore · feedlot · Bulls' in the closed list
+  groupInLabel: (col) => CO_ADDED(col) || coGroupOf(col).cols.length === 3 && col !== 'AB' && col !== 'AF' && col !== 'AH', // 'Nellore · feedlot · Bulls' in the closed list
   savedName: (label, get, L, fmt) => `${label} · ${fmt(num(get('Nutrientes', 'C2')), 0)} kg · ${L.gainShort.replace('{v}', fmt(num(get('Nutrientes', 'C5')), 3))}`,
   famTag: { conf: 'orange', past: 'green', calf: 'pink', cow: 'blue', fixed: 'yellow' },
-  source: (get, col) => (CO_2023(col) ? 'Valadares Filho et al., 2023 (BR-CORTE)' : 'Valadares Filho et al., 2016 (BR-Corte)'), // Nutrientes H130 says 2010, but the equations are those of the 2016 edition
-  notInExcel: CO_2023, setNote: (col, L) => (CO_2023(col) ? (col === 'FE' || col === 'FG' ? L.note23cow : L.note23) : ''),
+  source: (get, col) => (CO_2016(col) ? 'NASEM, 2016' : CO_2023(col) ? 'Valadares Filho et al., 2023 (BR-CORTE)' : 'Valadares Filho et al., 2016 (BR-Corte)'), // Nutrientes H130 says 2010, but the equations are those of the 2016 edition
+  notInExcel: CO_ADDED, setNote: (col, L) => (CO_2016(col) ? (coGroupOf(col).id === 'cows16' ? L.note16cow : L.note16) : CO_2023(col) ? (col === 'FE' || col === 'FG' ? L.note23cow : L.note23) : ''),
   unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, atMean: ['G'], limitsFollowDiet: true, noSettings: true, noIntake: true, herd: true, maxIngs: 25,
   milk: MILK, milkSet: ['Z', CALF23], // the calf's own milk: on the list with the nursing calves' tables only (the workbook's slot 25)
-  extra: { index: 63, cost: 100, with: CO_2023 }, // sodium selenite, at an example price (the library has none)
+  extra: { index: 63, cost: 100, with: CO_ADDED }, // sodium selenite, at an example price (the library has none)
   isFeed: (i) => i > 1 && i !== MILK,
   lib(get) { // drop-down $B$40:$B$541 (index 1 = row 40, blank): the named rows
     const out = [];

@@ -84,7 +84,8 @@ const TABLES = [
 const MAX = { 17: 20, 19: 40 }; // potassium, g, and copper, mg, per kg of dry matter (the workbook has 30 and 100)
 const MIN = { 8: 'NDT', 9: 'PB', 10: 'Ca', 11: 'P', 12: 'PDR', 15: 'Mg', 16: 'Na', 17: 'K', 18: 'S', 19: 'Cu', 20: 'Zn', 21: 'Fe', 22: 'Mn', 24: 'Co', 25: 'Se' };
 
-for (const a in N) if (colNum(a.replace(/\d+/, '')) >= colNum('EA')) delete N[a]; // what an earlier run wrote (the workbook's sheet ends at DY)
+const MINE = (a) => { const c = colNum(a.replace(/\d+/, '')); return c >= colNum('EA') && c < colNum('FI'); }; // from FI on: tools/nasem-corte-2016.mjs
+for (const a in N) if (MINE(a)) delete N[a]; // what an earlier run wrote (the workbook's sheet ends at DY)
 const S = (json.sheets[NAME] = { A1: ['BR-CORTE 2023: Valadares Filho et al. (2023), Exigências Nutricionais de Zebuínos Puros e Cruzados, 4. ed.', null], A2: ['Benedeti et al. (2023), planilha BR-CORTE 2023, doi 10.5281/zenodo.8229833, CC BY 4.0', null] });
 for (const r of ROWS) { S['A' + rowOf[r]] = [r, null]; if (UNIT[r]) S['B' + rowOf[r]] = [UNIT[r], null]; }
 TABLES.forEach(([from, eq, title], t) => {
@@ -102,6 +103,6 @@ TABLES.forEach(([from, eq, title], t) => {
   for (const a of [lo, hi]) for (let r = 2; r <= 46; r++) if (/(^|[^$A-Z!])[A-Z]{1,3}\$?\d/.test(String(N[a + r]?.[0]).replace(/"[^"]*"/g, '')) && String(N[a + r][0]).startsWith('=')) throw new Error(`${a}${r}: a relative reference would move when pasted: ${N[a + r][0]}`);
 });
 const book = new Book(json); // the values for the saved workbook's animal, like those Excel saved in the other cells
-for (const [s, cells] of Object.entries(json.sheets)) for (const [a, x] of Object.entries(cells)) if (s === NAME || (s === 'Nutrientes' && colNum(a.replace(/\d+/, '')) >= colNum('EA'))) x[1] = typeof x[0] === 'string' && x[0].startsWith('=') ? book.get(s, a) : x[0];
+for (const [s, cells] of Object.entries(json.sheets)) for (const [a, x] of Object.entries(cells)) if (s === NAME || (s === 'Nutrientes' && MINE(a))) x[1] = typeof x[0] === 'string' && x[0].startsWith('=') ? book.get(s, a) : x[0];
 writeFileSync(file, JSON.stringify(json));
 console.log(TABLES.length, 'tables:', TABLES.map((_, t) => colStr(colNum('EA') + 2 * t)).join(' '), '| milk yield of the calf table:', `${NAME}!$${colStr(3 + 14)}$${rowOf.PL}`);

@@ -6,7 +6,7 @@
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 119 sets, phytase search, yolk colour, energy, links.
 // Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
-// Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 35 tables, inputs, costs, added items.
+// Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 44 tables, inputs, costs, added items.
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
 // Swine, the tables of the NRC, 2012: 37. every figure as printed, the total amino acids and STTD phosphorus held, the other tables untouched, labels, all solved.
 // Poultry, the tables of the NRC, 2026: 38. every figure as printed, labels, sources and notes in three languages, all solved, the laying tables per day and per cent alike.
@@ -520,7 +520,7 @@ if (part(18)) {
   for (let t = 0; t < 7; t++) for (const set of sets) {
     const st = structuredClone({ ...base, set });
     if (t) {
-      for (const f of CO.CALCS[set]?.fields ?? []) st.calc[set][f.id] = Math.round(f.min + rnd() * (f.id === 'bGain' ? Math.min(1500, f.max - f.min) : f.max - f.min));
+      for (const f of CO.CALCS[set]?.fields ?? []) st.calc[set][f.id] = f.options ? f.options[Math.floor(rnd() * f.options.length)][0] : Math.round(f.min + rnd() * (f.id === 'bGain' ? Math.min(1500, f.max - f.min) : f.max - f.min));
       for (const x of st.ingredients) x.cost *= 0.6 + 0.8 * rnd();
       for (let k = 0; k < 4 && st.ingredients.length < 23; k++) { const index = lib[Math.floor(rnd() * lib.length)]; if (!st.ingredients.some((x) => x.index === index)) st.ingredients.push({ index, cost: 0.05 + rnd() * 2, min: 0, max: 100 }); }
     }
@@ -538,12 +538,12 @@ if (part(18)) {
       const x = q.lp(m); if (x.ok && x.cost < (r.s.cost ?? Infinity) - 1e-6) bad.push(`${w}: ${r.s.cost} beaten by ${x.cost}`);
     }
   }
-  report('beef: all 35 tables, random cases', !bad.length, `${JSON.stringify(how)}, up to ${most} nodes; none beaten by ${slices} diets with TDN and concentrate held${bad.length ? '; ' + bad.slice(0, 5).join(', ') : ''}`);
+  report('beef: all 44 tables, random cases', !bad.length, `${JSON.stringify(how)}, up to ${most} nodes; none beaten by ${slices} diets with TDN and concentrate held${bad.length ? '; ' + bad.slice(0, 5).join(', ') : ''}`);
   // Each input moves its table; the milk enters the calves' diet only.
   const b3 = [], L = (l) => tr(l, 'corte');
   for (const set of sets) for (const f of CO.CALCS[set]?.fields ?? []) {
     const need = (v) => { const q = new Corte(cj, highs); CO.configure(q, { ...base, set, ingredients: [...ings, milk], calc: { ...calc, [set]: { ...calc[set], [f.id]: v } } }); return [...Array.from({ length: 40 }, (_, i) => q.num(F, 'I' + (8 + i))), q.num('Ingredientes', 'E29')].join(); };
-    if (need(f.min) === need(f.max)) b3.push(`${set}: ${f.id} changes nothing`);
+    if (need(f.options?.[0][0] ?? f.min) === need(f.options?.at(-1)[0] ?? f.max)) b3.push(`${set}: ${f.id} changes nothing`);
   }
   for (const set of ['Z', 'FC', 'H']) { const r = run(cj, highs, { ...base, set, ingredients: [...ings, milk] }), e = r.s.E[ings.length], top = r.p.num('Ingredientes', 'E41'); if (r.p.num(F, 'BK' + (7 + ings.length)) !== 0) b3.push('milk counted as concentrate'); if (set !== 'H' ? !(e > 0 && e <= top + 1e-6) : e !== 0) b3.push(`milk ${set}: ${e} of ${top}`); }
   // Costs, labels, names, what users add.
@@ -554,10 +554,10 @@ if (part(18)) {
   const all = CO.lib(get), wb = (i) => get('Ingredientes', 'B' + CO.rowOf(i));
   for (const l of ['pt', 'en', 'es']) {
     const labels = CO.GROUPS.flatMap((g) => g.cols.map((c) => `${L(l).g[g.id]} ${CO.setLabel(c, null, L(l))}`)), names = all.map((i) => CO.ingName(get, i, l)), nuts = Array.from({ length: 40 }, (_, i) => CO.nutName(get, 8 + i, l));
-    if (new Set(labels).size !== 35 || labels.some((x) => /undefined/.test(x))) b3.push(`labels ${l}`);
+    if (new Set(labels).size !== 44 || labels.some((x) => /undefined/.test(x))) b3.push(`labels ${l}`);
     if (names.some((x) => !x) || new Set(names).size !== names.length) b3.push(`feed names ${l}: ${names.filter((x, i) => !x || names.indexOf(x) !== i)}`);
     if (new Set(nuts).size !== 40 || nuts.includes(undefined)) b3.push(`nutrient names ${l}`);
-    if (!L(l).note23 || !L(l).note23cow) b3.push(`note ${l}`);
+    if (!L(l).note23 || !L(l).note23cow || !L(l).note16 || !L(l).note16cow || CO.GROUPS.some((g) => g.cols.some((c) => (CO.CALCS[c]?.fields ?? []).some((f) => !L(l)[f.id] || f.options?.some(([, k]) => !L(l)[k]))))) b3.push(`note ${l}`);
     for (const g of CO.GROUPS) if (!L(l).tagShort[g.fam]) b3.push(`tag ${l} ${g.fam}`);
     for (const c of Object.values(CO.CALCS)) for (const f of c.fields) if (!L(l)[f.id]) b3.push(`input ${l} ${f.id}`);
   }
@@ -1279,6 +1279,24 @@ if (part(21)) { // the BR-CORTE 2023 tables, written by tools/br-corte-2023.mjs
   if (Math.abs(early('Ca') - open('Ca')) > 1e-9 || Math.abs((late('Ca') - early('Ca')) / (0.2 * 11.7 * 0.45 / 0.568) - 1) > 1e-9 || early('CMS') !== open('CMS')) bad.push('minerals or intake from day 136');
   for (const set of ['EA', 'EK', 'FC', 'FG']) { const p = new Corte(cj, null); p.useRequirementColumn(set); for (const [r, v] of [[11, 44], [16, 4], [17, 65], [18, 20], [19, 4], [20, 40], [21, 500], [23, 1000], [24, 50], [26, 5]]) if (Math.abs(p.num(F, 'K' + r) / p.num(F, 'K8') / v - 1) > 1e-9) bad.push(`${set} maximum, row ${r}`); } // table 10.13, per kg of dry matter
   report('beef: BR-CORTE 2023 tables', rows.length === 65 && !bad.length, `${rows.length} animals of the book, ${n} figures${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
+}
+if (part(39)) { // the NASEM 2016 beef tables, written by tools/nasem-corte-2016.mjs, against the rows printed in MP391
+  const { Corte } = await import('../engine/corte.js'), cj = JSON.parse(read('../engine/corte.json')), { rows } = JSON.parse(read('./fixtures/nasem-corte-2016.json')), F = 'Formular', S = cj.sheets.NASEM2016, bad = [];
+  const colOf = (set) => Object.keys(S).find((a) => /^[A-Z]4$/.test(a) && S[a][0] === 'Nutrientes!' + set)[0], rowOf = (k) => Object.keys(S).find((a) => a[0] === 'A' && S[a][0] === k).slice(1), LB = 2.2, G = 454.54;
+  let n = 0;
+  for (const r of rows) {
+    const p = new Corte(cj, null), put = (a, v) => p.book.set('Nutrientes', a, v), v = (k) => p.num('NASEM2016', colOf(r.set) + rowOf(k)), w = `table ${r.table} ${r.set} ${r.lb} lb`;
+    p.useRequirementColumn(r.set); put('C2', r.lb / LB); put(r.set + '60', r.mature / LB); put(r.set + '61', 1); put('AX185', r.table === 4 ? 5 : 6); // MP391: condition 6 in tables 7 to 12
+    if (r.gain) put('E5', (r.gain / LB) * 1000); if (r.month) { put('E4', (r.month * 30) / 7); put(r.set + '62', r.peak / LB); } if (r.days) { put('AX184', r.days); put('AX186', r.birth); }
+    // MP391 takes the efficiency of the lightest animal of each block for the whole block; the site, the animal's own
+    const eff = (lb) => Math.max(0.492, 0.834 - (0.00114 * lb * 478) / r.mature), CP = (v('PMt') - v('PMg') + v('PLg') / (r.low ? eff(r.low) : v('k'))) / 0.67 / G;
+    if (Math.abs(v('k') - eff(r.lb)) > 1e-9 || Math.abs(p.num(F, 'I10') - v('PMt') / 0.67) > 1e-6) bad.push(`${w}: protein`);
+    const got = { TDN: (p.num(F, 'I9') * LB), CP, Ca: p.num(F, 'I11') / G, P: p.num(F, 'I12') / G, DMI: p.num(F, 'K8') * LB, pct: v('NDTpct') };
+    for (const k in r.want) { n++; const d = (r.want[k].split('.')[1] ?? '').length; if (!(Math.abs(got[k] - +r.want[k]) <= 0.5 * 10 ** -Math.max(d, { TDN: 2, CP: 2, Ca: 3, P: 3 }[k] ?? 1) + 0.006 * +r.want[k])) bad.push(`${w} ${k}: ${got[k].toFixed(3)}, printed ${r.want[k]}`); }
+  }
+  for (const set of ['FI', 'FS']) { const p = new Corte(cj, null); p.useRequirementColumn(set); p.book.set('Nutrientes', 'E5', 9000); if (!(p.num(F, 'I9') > 1.5 * p.num(F, 'K8'))) bad.push(`${set}: a gain out of reach has an answer`); }
+  for (const set of ['FI', 'FU', 'FW', 'FY']) { const p = new Corte(cj, null); p.useRequirementColumn(set); const top = p.num(F, 'K8'); for (const [r, side, x] of [[16, 'I', { FI: 1, FU: 2 }[set] ?? 1.2], [20, 'I', 10], [20, 'K', 40], [21, 'I', 30], [21, 'K', 500], [23, 'I', set === 'FI' ? 20 : 40], [26, 'I', 0.1], [18, 'I', set === 'FU' ? 7 : 6], [24, 'I', 0.5], [25, 'I', 0.15], [22, 'I', 50]]) if (Math.abs(p.num(F, side + r) / top / x - 1) > 1e-9) bad.push(`${set} ${side}${r}: ${p.num(F, side + r) / top}`); }
+  report('beef: NASEM 2016 tables', rows.length === 54 && !bad.length, `${rows.length} printed rows, ${n} figures${bad.length ? `; ${bad.length}: ` + bad.slice(0, 10).join(', ') : ''}`);
 }
 if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagno-2024.mjs
   const S = SPECIES.suinos, { tables, minerals: M } = JSON.parse(read('./fixtures/rostagno-2024.json')), F = 'Formular', { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.endsWith('24')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);
