@@ -5,8 +5,8 @@
 //         The deviations of the published tables (js/desvios.js) are taken off in the formulation's own copy of the library (adjust).
 //   feed: the Z-score of the whole feed. The feeds enter at their mean, and the margin is taken once, from the deviation of the mixture (engine/ppfr.js).
 //   mean: only for the comparison: every feed at its mean, whatever is on the list.
-import { normsinv, colStr } from '../engine/xl.js?v=20261229e';
-import { NUTS, CV, COLS, FEEDS } from './desvios.js?v=20261229e';
+import { normsinv, colStr } from '../engine/xl.js?v=20261229f';
+import { NUTS, CV, COLS, FEEDS } from './desvios.js?v=20261229f';
 
 export const RISK = { mode: 'none', p: 75 }, RISK_RANGE = [50, 99], RISK_P = [75, 84, 95];
 export const RISK_CV = 5, CV_RANGE = [0, 30];

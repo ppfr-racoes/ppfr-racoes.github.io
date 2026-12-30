@@ -2,7 +2,7 @@
 // the tables of Rostagno et al., 2024 (columns EA..HJ, written by tools/rostagno-2024.mjs, not in the workbook)
 // and of the NRC, 2012 (columns HW..II, written by tools/nrc-suinos-2012.mjs, not in the workbook either).
 // Weights, ages and litter data are read from the column headers (Nutrientes rows 2..4); only the grouping is written here.
-import { colNum, colStr } from '../engine/xl.js?v=20261229e';
+import { colNum, colStr } from '../engine/xl.js?v=20261229f';
 
 const span = (a, b) => Array.from({ length: colNum(b) - colNum(a) + 1 }, (_, i) => colStr(colNum(a) + i));
 const GROW = ['ini', 'cre1', 'cre2', 'ter1', 'ter2'];

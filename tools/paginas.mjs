@@ -97,7 +97,7 @@ const PAGES = [
 
   { slug: 'racao-para-poedeiras-e-codornas', link: 'Poedeiras e codornas', id: 'poedeiras', color: 'pink', h1: 'Ração para poedeiras e codornas',
     title: 'Ração para poedeiras e codornas: formulação de custo mínimo, da recria à postura',
-    desc: 'Programa gratuito para formular ração de custo mínimo para galinhas poedeiras, frangas, matrizes e codornas. 89 tabelas de exigência de Rostagno et al., 2024.',
+    desc: 'Programa gratuito para formular ração de custo mínimo para galinhas poedeiras, frangas, matrizes e codornas. Exigências de Rostagno et al., 2024 e do NRC, 2026.',
     lead: 'O PPFR é um programa gratuito que calcula a ração mais barata capaz de atender às exigências de frangas, galinhas poedeiras, matrizes pesadas, galos reprodutores e codornas.',
     tables: () => [
       { id: 'poedeiras', title: 'Exigências das poedeiras', first: 'Categoria', nuts: [kcal(9, 'em ', 10), ['Proteína bruta (%)', 10, 'proteína bruta', 2], ['Lisina digestível (%)', 18, 'lisina dig', 3], ['Cálcio (%)', 11, 'cálcio', 2]],
@@ -107,11 +107,11 @@ const PAGES = [
     steps: ['Selecione o grupo e a fase, de acordo com a idade, o peso ou a taxa de postura. Cada grupo tem uma tabela em gramas por ave por dia e outra em % da ração.', FEEDS(30), LIMITS, out('o custo')],
     notes: [PRICE, 'Nas tabelas de poedeiras leves e semipesadas, é possível definir a cor da gema, de 1 a 14. Para cores mais intensas, a lista deve conter fontes de carotenoides.', 'Nas exigências em gramas por ave por dia, o consumo máximo de ração pode ser ajustado ao do lote.'],
     faq: [FREE, ['O programa atende galinhas de ovos brancos e vermelhos?', 'Sim. Há tabelas para poedeiras leves (brancas) e semipesadas (vermelhas), desde a recria.'], ['É possível formular ração para codornas em postura?', 'Sim. Há tabelas para codornas japonesas em cria, recria e postura e para codornas europeias até 35 dias.'], PRIVATE],
-    credit: 'Poedeiras e codornas: versão 2, agosto de 2024, com as exigências de Rostagno et al., 2024.' },
+    credit: 'Poedeiras e codornas: versão 2, agosto de 2024, com as exigências de Rostagno et al., 2024. As tabelas do NRC, 2026, foram acrescentadas nesta versão web.' },
 
   { slug: 'racao-para-perus-patos-e-gansos', link: 'Perus, patos, gansos e outras aves', id: 'exoticas', color: 'pink', name: 'Aves exóticas', h1: 'Ração para perus, patos, gansos e outras aves',
     title: 'Ração para perus, patos, marrecos, gansos, angolas e faisões: formulação de custo mínimo',
-    desc: 'Programa gratuito para formular ração de custo mínimo para perus, patos, marrecos, gansos, galinhas-d’angola, faisões e codornas, por idade. Exigências do NRC, 1994.',
+    desc: 'Programa gratuito para formular ração de custo mínimo para perus, patos, marrecos, gansos, galinhas-d’angola, faisões e codornas, por idade. Exigências do NRC, 1994 e 2026.',
     lead: 'O PPFR é um programa gratuito que calcula a ração mais barata capaz de atender às exigências de perus, patos, marrecos, gansos, angolas, faisões e codornas, em cada idade.',
     tables: () => { const nuts = [kcal(8), ['Proteína bruta (%)', 9, 'proteína bruta', 0], ['Lisina (%)', 28, 'lisina', 2], ['Cálcio (%)', 10, 'cálcio', 2]]; return [
       { id: 'exoticas', title: 'Exigências dos perus', first: 'Categoria', nuts, sets: [['0 a 4 semanas', 'G'], ['4 a 8 semanas', 'H'], ['Machos, 8 a 12 semanas', 'J'], ['Machos, 12 a 16 semanas', 'K'], ['Machos, 16 a 20 semanas', 'L'], ['Machos, 20 a 24 semanas', 'M'], ['Fêmeas, 8 a 11 semanas', 'O'], ['Fêmeas, 11 a 14 semanas', 'P'], ['Fêmeas, 14 a 17 semanas', 'Q'], ['Fêmeas, 17 a 20 semanas', 'R'], ['Matrizes em postura', 'U']], src: 'Valores utilizados pelo programa, com base no NRC, 1994.' },
@@ -119,7 +119,7 @@ const PAGES = [
     steps: ['Selecione a espécie e a fase, de acordo com a idade.', FEEDS(25), LIMITS, out('o custo por 100 kg')],
     notes: [PRICE, 'Para algumas espécies, a planilha não informa a exigência de todos os nutrientes. Nesses casos, um aviso indica quais são, e a fórmula não tem mínimo para eles.', 'A energia dos ingredientes é a energia metabolizável para aves (Rostagno et al., 2005).'],
     faq: [FREE, ['Há tabelas para matrizes?', 'Sim. Há tabelas para matrizes ou reprodução de perus, codornas, marrecos, patos, gansos e faisões.'], OWN, PRIVATE],
-    credit: 'Aves exóticas: versão 2.0, agosto de 2010, com as exigências do NRC, 1994, conforme a planilha, exceto as de angolas, cuja fonte a planilha não informa, e os alimentos de Rostagno et al., 2005.' },
+    credit: 'Aves exóticas: versão 2.0, agosto de 2010, com as exigências do NRC, 1994, conforme a planilha, exceto as de angolas, cuja fonte a planilha não informa, e os alimentos de Rostagno et al., 2005. As tabelas do NRC, 2026, foram acrescentadas nesta versão web.' },
 
   { slug: 'racao-para-avestruz', link: 'Avestruz', id: 'avestruz', color: 'pink', h1: 'Ração de custo mínimo para avestruz',
     title: 'Ração para avestruz: formulação de custo mínimo, da fase inicial à reprodução',
@@ -142,12 +142,12 @@ const PAGES = [
       { id: 'leite', title: 'Vacas secas, novilhas e pré-parto', first: 'Animal de 680 kg', nuts, sets: [['Seca, 240 dias de gestação', 'BA'], ['Seca, 270 dias de gestação', 'BC'], ['Seca, 279 dias de gestação', 'BE'], ['Novilha, 270 dias de gestação', 'BG'], ['Pré-parto, dieta padrão', 'BI']], src }]; },
     steps: ['Selecione o objetivo, custo mínimo ou lucro máximo, e a tabela, de acordo com o peso da vaca e a produção de leite.', FEEDS(30, 'alimentos no custo mínimo (25 no lucro máximo)'), 'Defina, se necessário, a quantidade mínima e a máxima de cada alimento, em kg por vaca por dia.', out('o custo por vaca por dia')],
     notes: [PRICE, 'As quantidades são expressas em kg de alimento na matéria natural, por vaca por dia.', 'As farinhas e gorduras de origem animal não constam na lista, pois seu uso é proibido para ruminantes no Brasil.'],
-    faq: [FREE, ['Quais pesos e produções estão disponíveis?', 'As tabelas de lactação são para vacas de 400 a 700 kg, com produção de 10 a 60 kg de leite por dia.'], ['Como funciona o lucro máximo?', 'O programa define em conjunto a dieta e a quantidade de leite, com base no preço recebido por kg de leite e na produção máxima da vaca.'], PRIVATE],
-    credit: 'Bovinos de leite: versão 2.0, julho de 2012, com as exigências de Lana, 2007 e os alimentos do NRC, 2001. Lucro máximo: versão 1.1, julho de 2012, com as exigências de Lana, 2007 e, para mantença e leite, do NRC, 1989.' },
+    faq: [FREE, ['Quais pesos e produções estão disponíveis?', 'As tabelas de lactação de Lana, 2007 são para vacas de 400 a 700 kg, com produção de 10 a 60 kg de leite por dia. As do NRC, 2021 são para raças de grande porte, de 675 a 740 kg, com 35 a 55 kg de leite por dia.'], ['Como funciona o lucro máximo?', 'O programa define em conjunto a dieta e a quantidade de leite, com base no preço recebido por kg de leite e na produção máxima da vaca.'], PRIVATE],
+    credit: 'Bovinos de leite: versão 2.0, julho de 2012, com as exigências de Lana, 2007 e os alimentos do NRC, 2001. As tabelas do NRC de 2021 (NASEM, 2021), reproduzidas com permissão pelo Merck Veterinary Manual, foram acrescentadas nesta versão web. Lucro máximo: versão 1.1, julho de 2012, com as exigências de Lana, 2007 e, para mantença e leite, do NRC, 1989.' },
 
   { slug: 'racao-para-gado-de-corte', link: 'Gado de corte', id: 'corte', color: 'green', name: 'Bovinos de corte', h1: 'Dieta para gado de corte', cta: 'Formular dieta para gado',
     title: 'Ração para gado de corte: dieta de custo mínimo para confinamento e pasto',
-    desc: 'Programa gratuito para formular a dieta de custo mínimo de gado de corte, em confinamento ou a pasto, por peso e ganho diário. Exigências do BR-CORTE, 2016 e 2023.',
+    desc: 'Programa gratuito para formular a dieta de custo mínimo de gado de corte, em confinamento ou a pasto, por peso e ganho diário. Exigências do BR-CORTE, 2016 e 2023, e do NRC, 2016.',
     lead: 'O PPFR é um programa gratuito que calcula a dieta mais barata para Nelore e cruzados, em confinamento ou a pasto, vacas e bezerros, de acordo com o peso e o ganho desejado.',
     panels: () => [panel('Categorias disponíveis', tableHTML('Categoria', ['Sistema ou fase', 'Dados informados'], [['Nelore', 'Confinamento ou pasto', 'Peso e ganho diário'], ['Cruzado de corte', 'Confinamento', 'Peso e ganho diário'], ['Cruzado de leite', 'Confinamento', 'Peso e ganho diário'], ['Bezerros Nelore', 'Lactentes', BEEF('FC')], ['Vacas Nelore', 'Em lactação', BEEF('EY')], ['Vacas', 'Gestantes', BEEF('FE')], ['Vacas', 'Vazias', BEEF('FG')]], 'data') + '\n      <p class="src">Tabelas do BR-CORTE (Valadares Filho et al., 2023). Para Nelore e cruzados, há tabelas de machos inteiros, machos castrados e fêmeas.</p>'),
       panel('O que o programa calcula', `<p>A partir do peso e do ganho informados, o programa calcula a exigência diária de:</p>
@@ -160,9 +160,9 @@ const PAGES = [
       </ul>
       <p>Em seguida, determina a combinação de alimentos de menor custo que atende a essa exigência.</p>`)],
     steps: ['Selecione o tipo de animal e informe o peso vivo e o ganho de peso diário desejado.', FEEDS(24, 'alimentos'), 'Defina, se necessário, a quantidade mínima e a máxima de cada alimento, em kg por animal por dia.', out('o custo por animal por dia')],
-    notes: [PRICE, 'As tabelas com a indicação (2023) são da edição mais recente do BR-CORTE. As demais são as da planilha original.', 'As farinhas e gorduras de origem animal não constam na lista, pois seu uso é proibido para ruminantes no Brasil.'],
+    notes: [PRICE, 'As tabelas com a indicação (2023) são da edição mais recente do BR-CORTE. As do NRC usam as equações da edição de 2016. As demais são as da planilha original.', 'As farinhas e gorduras de origem animal não constam na lista, pois seu uso é proibido para ruminantes no Brasil.'],
     faq: [FREE, ['O programa atende gado a pasto?', 'Sim. Há tabelas para Nelore a pasto, de machos inteiros, machos castrados e fêmeas.'], ['É possível formular para bezerros?', 'Sim. Para bezerros lactentes, o leite materno é incluído automaticamente na lista, com custo zero.'], PRIVATE],
-    credit: 'Bovinos de corte: versão 2.1, 2021, com as exigências do BR-Corte (Valadares Filho et al., 2016) e os alimentos do Sistema Viçosa, do NRC, 2001 e do CQBAL. As tabelas de 2023, acrescentadas no site, são do BR-CORTE (Valadares Filho et al., 2023).' },
+    credit: 'Bovinos de corte: versão 2.1, 2021, com as exigências do BR-Corte (Valadares Filho et al., 2016) e os alimentos do Sistema Viçosa, do NRC, 2001 e do CQBAL. As tabelas de 2023, acrescentadas no site, são do BR-CORTE (Valadares Filho et al., 2023). As tabelas do NRC de 2016, também acrescentadas, usam as equações do NASEM (2016).' },
 
   { slug: 'racao-para-caes', link: 'Cães', id: 'caes', color: 'blue', h1: 'Dieta de custo mínimo para cães', cta: 'Formular dieta para cães',
     title: 'Ração e dieta caseira para cães: formulação de custo mínimo por peso e fase',
