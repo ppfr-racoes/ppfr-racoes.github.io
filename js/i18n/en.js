@@ -489,7 +489,9 @@ export default {
     chartGroups: ['Intake, energy, protein and fibre', 'Macrominerals', 'Trace minerals', 'Vitamins', 'Electrolytes, amino acids and others'],
     nutBasis: 'As in the original workbook, the minimum and the maximum apply to every requirement table and are compared with the total of the diet, per cow per day. The content in the ingredients is per kg of feed as fed.',
     milk: 'milk {v} kg/day', fat: 'fat {v}%', milkProtein: 'protein {v}%', pregnant: '{v} days pregnant', heifer: 'heifer', standardDiet: 'standard diet', anionic: 'anionic diet',
-    g: { l400: 'Lactating cows · 400 kg', l500: 'Lactating cows · 500 kg', l600: 'Lactating cows · 600 kg', l700: 'Lactating cows · 700 kg', fresh: 'Fresh cows · weeks 0 to 3 of lactation', dry: 'Dry cows', heifer: 'Heifers · late gestation', pre: 'Close-up cows · late gestation or transition' },
+    stages21: ['more than 30 days before calving', 'close-up', 'fresh', 'early lactation', 'mid lactation', 'late lactation', '6 months', '12 months', '18 months', '24 months, close-up'],
+    note21: 'Requirements of the NASEM (2021) for large breeds, as reprinted by the Merck Veterinary Manual. The book gives net or metabolizable energy, converted here to TDN. The trace minerals were calculated with the equations of the same edition, and the fat limits and the maximum values follow the original workbook. In early lactation the diet does not normally supply all the energy, and the cow loses weight.',
+    g: { l400: 'Lactating cows · 400 kg', l500: 'Lactating cows · 500 kg', l600: 'Lactating cows · 600 kg', l700: 'Lactating cows · 700 kg', fresh: 'Fresh cows · weeks 0 to 3 of lactation', dry: 'Dry cows', heifer: 'Heifers · late gestation', pre: 'Close-up cows · late gestation or transition', dry21: 'NRC · dry cows (2021)', lac21: 'NRC · lactating cows (2021)', heifer21: 'NRC · heifers (2021)' },
     tagShort: { lac: 'LACTATING', fresh: 'FRESH COWS', dry: 'DRY COWS', heifer: 'HEIFERS', pre: 'CLOSE-UP' },
   },
 };

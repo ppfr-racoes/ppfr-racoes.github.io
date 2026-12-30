@@ -5,7 +5,7 @@
 // 6. an infeasible case is diagnosed; 7. the Costs tab's figures hold when formulating again.
 // Broilers (engine/frango.json): 8. every formula; 9. the saved Solver case; 10. all 57 sets; 11. the Costs tab; 12. skin colour.
 // Hens and quails (engine/poedeiras.json): 15. formulas, the saved case, all 119 sets, phytase search, yolk colour, energy, links.
-// Dairy (engine/leite.json): 16. formulas, the saved case, all 28 tables, the degradable protein, costs, links, added items.
+// Dairy (engine/leite.json): 16. formulas, the saved case, all 38 tables, the degradable protein, costs, links, added items.
 // Dairy, maximum profit: 17. Beef (engine/corte.json): 18. formulas, the saved case, all 44 tables, inputs, costs, added items.
 // Beef, the BR-CORTE 2023 tables: 21. against rows of the book's own tables 17.3 to 17.16 and the figures of its chapter 11.
 // Swine, the tables of the NRC, 2012: 37. every figure as printed, the total amino acids and STTD phosphorus held, the other tables untouched, labels, all solved.
@@ -404,7 +404,7 @@ if (part(16)) {
     const st = { ...base, set, ingredients: list, maxIntake: LE.intakeOf(lj, set) }, r = run(lj, highs, st);
     if (r.s.status === 'Optimal') { opt++; if (r.s.check.length) bad.push(`${set}: ${r.s.check[0]}`); } else { none.push(set); if (!r.p.diagnose(r.s.model).rows?.length) bad.push(`${set}: no diagnosis`); }
   }
-  report('dairy: all 28 tables x 2 lists', !bad.length && none.every((x) => x === 'AW'), `${opt} optimal with no violations; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
+  report('dairy: all 38 tables x 2 lists', !bad.length && none.every((x) => x === 'AW'), `${opt} optimal with no violations; no diet: ${none.join(', ') || 'none'}${bad.length ? '; ' + bad.slice(0, 4).join(', ') : ''}`);
   // The degradable protein row. Random prices and extra feeds in every table, and six cases with a higher minimum: the workbook's
   // own J11 meets it, and wherever it binds no diet on a grid of the three intakes behind it, each solved exactly, is cheaper.
   const b2 = [], how = {}; let seed = 7, bind = 0;
@@ -431,7 +431,7 @@ if (part(16)) {
   if (step.value != null) { const at = (c) => run(lj, highs, { ...st, ingredients: st.ingredients.map((x, i) => (i === k ? { ...x, cost: c } : x)) }).s.E[k] > 1e-8; if (at(step.value * 1.02 + 0.01) || !at(step.value * 0.98 - 0.01)) b3.push(`entering price ${step.value}`); }
   if (JSON.stringify(LE.decode(JSON.parse(JSON.stringify(LE.encode(st))))) !== JSON.stringify({ maxIntake: st.maxIntake, risk: { mode: 'none', p: 75 }, prob: st.prob }) || LE.decode({ x: 500 })) b3.push('link');
   const { tr } = await import('../js/i18n.js');
-  for (const l of ['pt', 'en', 'es']) { const seen = new Set(LE.GROUPS.flatMap((g) => g.cols).map((c) => LE.setLabel(c, (a) => book.get('Nutrientes', a), tr(l, 'leite'), 'pt-BR'))); if (seen.size !== 28 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}: ${seen.size}`); }
+  for (const l of ['pt', 'en', 'es']) { const seen = new Set(LE.GROUPS.flatMap((g) => g.cols).map((c) => LE.setLabel(c, (a) => book.get('Nutrientes', a), tr(l, 'leite'), 'pt-BR'))); if (seen.size !== 38 || [...seen].some((x) => /undefined|NaN|\{v\}/.test(x))) b3.push(`labels ${l}: ${seen.size}`); }
   const cols = MINE.compCols(lj, LE), v = Object.fromEntries(cols.map(({ col }) => [col, get('Ingredientes', col + LE.rowOf(ings[2].index))]).filter(([, y]) => typeof y === 'number'));
   const own = { ings: [{ index: 200, name: 'Minha silagem', v }], nuts: [{ fr: 41, name: 'Teste', unit: 'g', min: 50, max: null, v: { 200: 3 } }] };
   if (!MINE.check(own, LE, cols)) b3.push('added items refused');
@@ -1297,6 +1297,24 @@ if (part(39)) { // the NASEM 2016 beef tables, written by tools/nasem-corte-2016
   for (const set of ['FI', 'FS']) { const p = new Corte(cj, null); p.useRequirementColumn(set); p.book.set('Nutrientes', 'E5', 9000); if (!(p.num(F, 'I9') > 1.5 * p.num(F, 'K8'))) bad.push(`${set}: a gain out of reach has an answer`); }
   for (const set of ['FI', 'FU', 'FW', 'FY']) { const p = new Corte(cj, null); p.useRequirementColumn(set); const top = p.num(F, 'K8'); for (const [r, side, x] of [[16, 'I', { FI: 1, FU: 2 }[set] ?? 1.2], [20, 'I', 10], [20, 'K', 40], [21, 'I', 30], [21, 'K', 500], [23, 'I', set === 'FI' ? 20 : 40], [26, 'I', 0.1], [18, 'I', set === 'FU' ? 7 : 6], [24, 'I', 0.5], [25, 'I', 0.15], [22, 'I', 50]]) if (Math.abs(p.num(F, side + r) / top / x - 1) > 1e-9) bad.push(`${set} ${side}${r}: ${p.num(F, side + r) / top}`); }
   report('beef: NASEM 2016 tables', rows.length === 54 && !bad.length, `${rows.length} printed rows, ${n} figures${bad.length ? `; ${bad.length}: ` + bad.slice(0, 10).join(', ') : ''}`);
+}
+if (part(40)) { // the NASEM 2021 dairy tables, written by tools/nasem-leite-2021.mjs
+  const { Leite } = await import('../engine/leite.js'), LE = SPECIES.leite, lj = JSON.parse(read('../engine/leite.json')), T = JSON.parse(read('./fixtures/nasem-leite-2021.json')), F = 'Formular', bad = []; let n = 0;
+  const cols = LE.GROUPS.filter((g) => g.id.endsWith('21')).flatMap((g) => g.cols), near = (x, y, t, w) => { n++; if (!(Math.abs(x - y) <= t)) bad.push(`${w}: ${x} vs ${y}`); };
+  const ROW = { CP: [10, 100], RDP: [11, 100], NDF: [12, 100], Ca: [14, 0.1], P: [15, 0.1], Mg: [16, 0.1], Na: [17, 0.1], K: [18, 0.1], S: [19, 0.1], A: [27, 1], D: [28, 1], E: [29, 1], Cl: [31, 0.1] }, TR = { Cu: 20, Zn: 21, Fe: 22, Mn: 23, I: 24, Co: 25, Se: 26 };
+  // the book's equations: absorbed requirement of the class (its intake, weight, milk and pregnancy), in % of the dry matter; Na, Cl and K are absorbed almost whole
+  const day = [240, 270, 0, 0, 0, 0, 0, 0, 0, 270];
+  cols.forEach((set, i) => {
+    const p = new Leite(lj, null); LE.configure(p, { set, maxIntake: LE.intakeOf(lj, set), ingredients: [] }); const v = (r) => p.num(F, 'I' + r), dm = T.intake[i], w = T.weight[i], m = T.milk[i], late = day[i] ? w / 715 : 0, g = i > 5 ? 0.85 : 0;
+    near(p.num(F, 'K8'), dm, 1e-9, `${set} intake`); near(p.num(F, 'K13'), 50 * dm, 1e-6, `${set} fat`); near(p.num(F, 'K32'), 0.03 * dm, 1e-6, `${set} NPN`);
+    for (const [k, [r, u]] of Object.entries(ROW)) near((v(r) / dm) * u, T[k][i], 1e-6 * T[k][i], `${set} ${k}`);
+    for (const [k, r] of Object.entries(TR)) { n++; const x = v(r) / dm; if (!(x >= T.trace[k][0] - 1e-6 && x <= T.trace[k][1] + 1e-6)) bad.push(`${set} ${k}: ${x}`); }
+    near(v(9) * 4.409 * 0.86 * (T.ME[i] ? 1 : 0.66), (T.ME[i] ?? T.NEL[i]) * dm, 1e-6 * dm, `${set} energy`);
+    near((1.45 * dm + 1.4 * g + 1.4 * late + 0.4 * m) / dm / 10, T.Na[i], 0.02, `${set} Na, equation`); near((1.11 * dm + g + late + m) / dm / 10 / 0.92, T.Cl[i], 0.045, `${set} Cl, equation`);
+    near(((m ? 0.2 : 0.07) * w + 2.5 * dm + 2.5 * g + 1.03 * late + 1.5 * m) / dm / 10, T.K[i], 0.08, `${set} K, equation`);
+    if (LE.source(null, set) !== 'NASEM, 2021' || !LE.notInExcel(set)) bad.push(`${set}: source`);
+  });
+  report('dairy: NASEM 2021 tables', cols.length === 10 && !bad.length, `${cols.length} tables, ${n} figures${bad.length ? '; ' + bad.slice(0, 8).join(', ') : ''}`);
 }
 if (part(22)) { // the tables of Rostagno et al., 2024, written by tools/rostagno-2024.mjs
   const S = SPECIES.suinos, { tables, minerals: M } = JSON.parse(read('./fixtures/rostagno-2024.json')), F = 'Formular', { tr } = await import('../js/i18n.js'), bad = [], cols = S.GROUPS.filter((g) => g.id.endsWith('24')).flatMap((g) => g.cols), b0 = new Book(json), get = (a) => b0.get('Nutrientes', a);

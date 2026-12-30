@@ -490,7 +490,9 @@ export default {
     chartGroups: ['Consumo, energía, proteína y fibra', 'Macrominerales', 'Microminerales', 'Vitaminas', 'Electrolitos, aminoácidos y otros'],
     nutBasis: 'Al igual que en la planilla original, el mínimo y el máximo se aplican a cualquier tabla de requerimiento y se comparan con el total de la dieta, por vaca por día. El contenido en los ingredientes es por kg del alimento tal como se ofrece.',
     milk: 'leche {v} kg/día', fat: 'grasa {v}%', milkProtein: 'proteína {v}%', pregnant: '{v} días de gestación', heifer: 'vaquillona', standardDiet: 'dieta estándar', anionic: 'dieta aniónica',
-    g: { l400: 'Vacas en lactancia · 400 kg', l500: 'Vacas en lactancia · 500 kg', l600: 'Vacas en lactancia · 600 kg', l700: 'Vacas en lactancia · 700 kg', fresh: 'Vacas recién paridas · 0 a 3 semanas de lactancia', dry: 'Vacas secas', heifer: 'Vaquillonas · fin de la gestación', pre: 'Preparto · fin de la gestación o transición' },
+    stages21: ['más de 30 días antes del parto', 'preparto', 'recién paridas', 'inicio de la lactancia', 'mitad de la lactancia', 'fin de la lactancia', '6 meses', '12 meses', '18 meses', '24 meses, preparto'],
+    note21: 'Requerimientos del NASEM (2021) para razas grandes, según los reproduce el Merck Veterinary Manual. El libro informa la energía neta o metabolizable, aquí convertida en NDT. Los microminerales se calcularon con las ecuaciones de la misma edición, y los límites de grasa y los máximos siguen la planilla original. Al inicio de la lactancia, la dieta normalmente no cubre toda la energía, y la vaca pierde peso.',
+    g: { l400: 'Vacas en lactancia · 400 kg', l500: 'Vacas en lactancia · 500 kg', l600: 'Vacas en lactancia · 600 kg', l700: 'Vacas en lactancia · 700 kg', fresh: 'Vacas recién paridas · 0 a 3 semanas de lactancia', dry: 'Vacas secas', heifer: 'Vaquillonas · fin de la gestación', pre: 'Preparto · fin de la gestación o transición', dry21: 'NRC · vacas secas (2021)', lac21: 'NRC · vacas en lactancia (2021)', heifer21: 'NRC · vaquillonas (2021)' },
     tagShort: { lac: 'LACTANCIA', fresh: 'RECIÉN PARIDAS', dry: 'VACAS SECAS', heifer: 'VAQUILLONAS', pre: 'PREPARTO' },
   },
 };

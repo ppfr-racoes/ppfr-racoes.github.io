@@ -354,8 +354,11 @@ const LE_GROUPS = [
   { id: 'l600', fam: 'lac', cols: ['Z', 'AB', 'AD', 'AF', 'AH'] }, { id: 'l700', fam: 'lac', cols: ['AJ', 'AL', 'AN', 'AP', 'AR'] },
   { id: 'fresh', fam: 'fresh', cols: ['AU', 'AW', 'AY'] }, { id: 'dry', fam: 'dry', cols: ['BA', 'BC', 'BE'] },
   { id: 'heifer', fam: 'heifer', cols: ['BG'] }, { id: 'pre', fam: 'pre', cols: ['BI', 'BK'] },
+  // NASEM 2021, added by tools/nasem-leite-2021.mjs in new columns: not in the workbook
+  { id: 'dry21', fam: 'dry', cols: ['DF', 'DH'] }, { id: 'lac21', fam: 'lac', cols: ['DJ', 'DL', 'DN', 'DP'] }, { id: 'heifer21', fam: 'heifer', cols: ['DR', 'DT', 'DV', 'DX'] },
 ];
 const leGroupOf = (col) => LE_GROUPS.find((g) => g.cols.includes(col));
+const LE_2021 = (col) => !!leGroupOf(col)?.id.endsWith('21');
 const LE_NUT = { // Formular rows 8..40 in English and Spanish: the workbook has the names in Portuguese only
   en: ['Dry matter intake', 'TDN', 'Crude protein', 'Rumen-degradable protein (RDP)', 'NDF', 'Ether extract', 'Ca', 'P', 'Mg', 'Na', 'K', 'S', 'Cu', 'Zn', 'Fe', 'Mn', 'I', 'Co', 'Se', 'Vitamin A', 'Vitamin D', 'Vitamin E', 'mEq (Na+K)-(Cl+S)', 'Cl', 'Crude protein from NPN', 'Digestible energy', 'ADF', 'Lysine', 'Methionine', 'Mo', 'Forage', 'Concentrate', 'Concentrate, dry matter'],
   es: ['Consumo de MS', 'NDT', 'PB', 'PDR', 'FDN', 'EE', 'Ca', 'P', 'Mg', 'Na', 'K', 'S', 'Cu', 'Zn', 'Fe', 'Mn', 'I', 'Co', 'Se', 'Vitamina A', 'Vitamina D', 'Vitamina E', 'mEq (Na+K)-(Cl+S)', 'Cl', 'PB del NNP', 'Energía digestible', 'FDA', 'Lisina', 'Metionina', 'Mo', 'Forraje', 'Concentrado', 'Concentrado, materia seca'],
@@ -364,6 +367,7 @@ const LE_NUT = { // Formular rows 8..40 in English and Spanish: the workbook has
 // Header text, Nutrientes rows 2..5: "500", "20", "4.3", "3.4" on the lactation tables; sentences on the others.
 function leLabel(col, get, t, locale) {
   const n = (v) => Number(String(v).replace(',', '.')).toLocaleString(locale), h = [2, 3, 4, 5].map((r) => trim(get(col + r)).replace(/\s+/g, ' '));
+  if (LE_2021(col)) return [t.stages21[LE_GROUPS.filter((g) => g.id.endsWith('21')).flatMap((g) => g.cols).indexOf(col)], `${n(h[0])} kg`, ...(Number(h[1]) ? [t.milk.replace('{v}', n(h[1]))] : [])].join(' · ');
   const fam = leGroupOf(col).fam, all = h.join(' '), find = (re) => re.exec(all)?.[1];
   const milk = fam === 'lac' ? h[1] : find(/Leite \(kg\/dia\) ([\d.,]+)/), fat = fam === 'lac' ? h[2] : find(/Gordura \(%\) ([\d.,]+)/), prot = fam === 'lac' ? h[3] : find(/Proteína \(%\) ([\d.,]+)/);
   const parts = fam === 'pre' ? [/Aniônica/.test(all) ? t.anionic : t.standardDiet] : fam === 'heifer' ? [t.heifer] : [];
@@ -381,7 +385,8 @@ const leite = {
   GROUPS: LE_GROUPS, CALCS: {}, DEFAULT_SET: 'R', // the table the saved workbook holds in C:D (500 kg, 20 kg of milk)
   groupOf: leGroupOf, familyOf: (col) => leGroupOf(col).fam, isDaily: () => true, setLabel: leLabel,
   famTag: { lac: 'green', fresh: 'orange', dry: 'yellow', heifer: 'pink', pre: 'blue' },
-  source: () => 'Lana, 2007 (Sistema Viçosa)', // Nutrientes H44
+  source: (get, col) => (LE_2021(col) ? 'NASEM, 2021' : 'Lana, 2007 (Sistema Viçosa)'), // Nutrientes H44
+  notInExcel: LE_2021, setNote: (col, L) => (LE_2021(col) ? L.note21 : ''),
   unit: 'kg', defMax: 100, priceScale: 1, nutOff: 1, atMean: ['G'], limitsFollowDiet: true, noSettings: true, herd: true, batchCell: 'E5',
   lib(get) { // drop-down $B$46:$B$300 (index 1 = row 46): the named rows
     const out = [];

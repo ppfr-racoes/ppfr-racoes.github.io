@@ -489,7 +489,9 @@ export default {
     chartGroups: ['Consumo, energia, proteína e fibra', 'Macrominerais', 'Microminerais', 'Vitaminas', 'Eletrólitos, aminoácidos e outros'],
     nutBasis: 'Assim como na planilha original, o mínimo e o máximo se aplicam a todas as tabelas de exigência e são comparados com o total da dieta, por vaca por dia. O teor nos ingredientes é expresso por kg de alimento na matéria natural.',
     milk: 'leite {v} kg/dia', fat: 'gordura {v}%', milkProtein: 'proteína {v}%', pregnant: '{v} dias de gestação', heifer: 'novilha', standardDiet: 'dieta padrão', anionic: 'dieta aniônica',
-    g: { l400: 'Vacas em lactação · 400 kg', l500: 'Vacas em lactação · 500 kg', l600: 'Vacas em lactação · 600 kg', l700: 'Vacas em lactação · 700 kg', fresh: 'Vacas recém-paridas · 0 a 3 semanas de lactação', dry: 'Vacas secas', heifer: 'Novilhas · fim da gestação', pre: 'Pré-parto · fim da gestação ou transição' },
+    stages21: ['mais de 30 dias antes do parto', 'pré-parto', 'recém-paridas', 'início da lactação', 'meio da lactação', 'fim da lactação', '6 meses', '12 meses', '18 meses', '24 meses, pré-parto'],
+    note21: 'Exigências do NASEM (2021) para raças de grande porte, conforme reproduzidas pelo Merck Veterinary Manual. O livro informa a energia líquida ou metabolizável, aqui convertida em NDT. Os microminerais foram calculados com as equações da mesma edição, e os limites de gordura e os máximos seguem a planilha original. No início da lactação, a dieta normalmente não supre toda a energia, e a vaca perde peso.',
+    g: { l400: 'Vacas em lactação · 400 kg', l500: 'Vacas em lactação · 500 kg', l600: 'Vacas em lactação · 600 kg', l700: 'Vacas em lactação · 700 kg', fresh: 'Vacas recém-paridas · 0 a 3 semanas de lactação', dry: 'Vacas secas', heifer: 'Novilhas · fim da gestação', pre: 'Pré-parto · fim da gestação ou transição', dry21: 'NRC · vacas secas (2021)', lac21: 'NRC · vacas em lactação (2021)', heifer21: 'NRC · novilhas (2021)' },
     tagShort: { lac: 'LACTAÇÃO', fresh: 'RECÉM-PARIDAS', dry: 'VACAS SECAS', heifer: 'NOVILHAS', pre: 'PRÉ-PARTO' },
   },
 };
