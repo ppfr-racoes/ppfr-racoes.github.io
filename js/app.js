@@ -1,16 +1,17 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20261230a';
-import { applyToBook } from './sheet.js?v=20261230a';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20261230a';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20261230a';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20261230a';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20261230a';
-import * as MINE from './mine.js?v=20261230a';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20261230a';
-import { withProfit } from '../engine/lucro.js?v=20261230a';
-import { batches } from './ficha.js?v=20261230a';
-import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20261230a';
-import { normsinv } from '../engine/xl.js?v=20261230a';
-import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20261230a';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101a';
+import { applyToBook } from './sheet.js?v=20270101a';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101a';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101a';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101a';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101a';
+import * as MINE from './mine.js?v=20270101a';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101a';
+import { withProfit } from '../engine/lucro.js?v=20270101a';
+import { batches } from './ficha.js?v=20270101a';
+import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101a';
+import * as UNIT from './unidade.js?v=20270101a';
+import { normsinv } from '../engine/xl.js?v=20270101a';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101a';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -20,6 +21,7 @@ const LANG = 'ppfr-lang';
 // SP: the species on this page (?a=suinos, ?a=frango, ?a=lucro, ?a=poedeiras, ?a=leite, ?a=leitelucro, ?a=corte, ?a=caes, ?a=gatos, ?a=equinos, ?a=peixes, ?a=coelhos, ?a=avestruz, ?a=exoticas, ?a=mineral, ?a=vitaminico or ?a=minvit; none: the choice screen). Its groups, cells and names: species.js.
 let SP = null, LIB = [], GROUPS, CALCS, groupOf, familyOf, isDaily, setLabel;
 let json, book, state, last = null, stale = true, lang;
+let loading; // the worker's start: the workbook, the Google Sheet and the solver
 let ready = false, working = false, edits = 0, runs = 0; // the solver has loaded; it is formulating; changes to the inputs; formulations asked for
 let fromSheet = []; // the workbook cells that the Google Sheet changed
 let base, mine, COMP; // the workbook as loaded (no user rows), what the user added (js/mine.js), the composition columns
@@ -158,6 +160,7 @@ async function formulate() { // the solving runs in the worker; the page stays u
 function shareURL() {
   const st = last.st, d = { ...(SP.hash ? { a: SP.hash } : {}), s: st.set, m: st.minerals, b: st.batch, i: st.ingredients.map((x) => [x.index, x.cost, x.min, x.max, ...(x.off ? [1] : [])]), ...SP.encode(st) };
   if (CALCS[st.set]) d.c = st.calc[st.set];
+  if (UNIT.converted(SP, st)) d.q = st.unit;
   if (st.custom) d.u = MINE.pack(st.custom, new Set(st.ingredients.map((x) => x.index)));
   return location.href.split('#')[0] + '#f=' + btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -181,7 +184,7 @@ function fromHash() { // null: no link; false: a damaged link; else the inputs i
   const ings = d.i.map(([index, cost, min, max, off]) => ({ index: added.map.get(index) ?? index, cost, min, max, ...(off === 1 ? { off: true } : {}) }));
   if (!ings.every((x) => SP.lib(baseCell).includes(x.index) || added.m.ings.some((y) => y.index === x.index))) return false;
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); }
-  const st = { set: d.s, minerals: d.m, ingredients: ings, ...extra };
+  const st = { set: d.s, unit: ['pct', 'amt'].includes(d.q) ? d.q : undefined, minerals: d.m, ingredients: ings, ...extra };
   if (okNum(d.b, 1e-9, 1e9)) st.batch = d.b;
   const calc = CALCS[d.s];
   if (calc) {
@@ -316,6 +319,7 @@ function renderAnimal() {
     <div class="field wide"><label class="label" for="set">${esc(L.requirement)}</label>
       <select id="set">${opts}</select>
       <p class="meta">${esc(daily ? L.basisDaily : L.basisDiet)} · ${esc(L.source)}: ${esc(SP.source(get, state.set, L))}${SP.notInExcel?.(state.set) ? '' : ` · Excel <span class="code">${esc(SP.excelRef?.(state.set) ?? `Nutrientes!${state.set}`)}</span>`}</p></div>
+    ${unitField()}
     ${profit}
     ${calc ? `<fieldset class="calc"><legend>${esc(SP.calcTitle?.(state.set, L) ?? L.calcInputs)}</legend><div class="grid">${fields}</div></fieldset>` : ''}
     ${(SP.setNote?.(state.set, L, cell, lang) || '').split('\n').filter(Boolean).map((x) => `<p class="note">${esc(x)}</p>`).join('')}
@@ -325,6 +329,43 @@ function renderAnimal() {
     ${SP.yolkRange && SP.hasYolk(state.set) ? yolkFan() : ''}
     ${settings || probs ? `<details class="settings"><summary>${esc(settings ? L.settings : L.probTitle)}</summary>${settings}${probs}</details>` : ''}`;
   wholeText($('#animal')); checkFields();
+}
+// "Formular em": % of the feed or amounts (js/unidade.js).
+const amtText = (way) => (way === 'day' ? t().unitDay : t().unitKg);
+function unitField() {
+  const L = t(), now = UNIT.unitNow(SP, state), twin = UNIT.twinOf(SP, state.set), daily = isDaily(state.set);
+  return `<div class="field wide" id="unit"><span class="label" id="unit-l">${esc(L.unitTitle)}</span><div class="seg" role="radiogroup" aria-labelledby="unit-l" aria-describedby="unit-h">
+      ${segs('unit', [['pct', L.unitPct], ['amt', amtText(daily || twin ? 'day' : 'gkg')]], now)}</div>
+      <p class="meta" id="unit-h">${esc(twin ? L.unitTwin : now === 'pct' ? (daily && SP.herd ? L.unitHintDm : L.unitHint) : daily ? L.unitHintDay : L.unitHintKg)}</p></div>`;
+}
+// What the animal eats in a day, to turn amounts into percentages and back: from the formula shown, or from one made for it.
+async function feedADay() {
+  if (last && !stale && last.set === state.set && last.total > 0) return last.total;
+  try {
+    await loading;
+    const st = structuredClone(state); st.ingredients.forEach((x) => { x.cost ??= 0; }); if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
+    const { s, diag } = await call('solve', { st }), v = (s.E ?? diag?.E ?? []).slice(0, st.ingredients.length).reduce((a, b) => a + b, 0);
+    if (v > 0) return v;
+  } catch (e) { console.error(e); }
+  return state.maxIntake ?? num(new SP.Engine(json, null).book.get('Formular', 'K8'));
+}
+let turning = 0, turned = null; // turned: the limits before and after the last change of unit, so that going back gives the very figures typed
+async function setUnit(unit) {
+  if (unit === UNIT.unitNow(SP, state)) return;
+  const job = ++turning, twin = UNIT.twinOf(SP, state.set), fresh = last && !stale, set = state.set, was = { set, unit: UNIT.unitNow(SP, state), ings: structuredClone(state.ingredients) };
+  if (twin) Object.assign(state, withSet(state, twin, json, baseCell, true));
+  else {
+    const from = UNIT.wayOf(SP, state), to = UNIT.wayOf(SP, state, unit), total = isDaily(set) && UNIT.hasLimits(SP, state) ? await feedADay() : 1;
+    if (job !== turning || state.set !== set) return;
+    state.ingredients = state.ingredients.map((x) => UNIT.convert(SP, x, from, to, total));
+    if (unit === UNIT.own(SP, set)) delete state.unit; else state.unit = unit;
+  }
+  if (turned && turned.from.set === state.set && turned.from.unit === unit && turned.to.set === set) state.ingredients = state.ingredients.map((x, i) => {
+    const now = was.ings[i], k = turned.to.ings.findIndex((y) => y.index === now?.index && y.min === now.min && y.max === now.max), y = k >= 0 && x.index === now.index && turned.from.ings[k]; return y ? { ...x, min: y.min, max: y.max } : x;
+  });
+  turned = { from: was, to: { set: state.set, ings: structuredClone(state.ingredients) } };
+  renderAnimal(); renderIngredients(); renderUnits(); touch(); $('input[name="unit"]:checked').focus();
+  if (ready && fresh) formulate(); // the same question in another unit: the result follows
 }
 // The way of formulating. With a Z-score, one probability for the whole formulation, and what has a standard deviation.
 function riskField() {
@@ -387,7 +428,7 @@ function checkFields() {
 function fieldsOk() { return !document.querySelector('#animal [aria-invalid="true"]'); }
 
 function renderIngredients() {
-  const L = t(), n = state.ingredients.length;
+  const L = t(), n = state.ingredients.length, way = UNIT.wayOf(SP, state), lim = (v) => plain(UNIT.shortLimit(UNIT.shownLimit(way, v)));
   $('#ing-count').textContent = fill(L.of30, { n, m: maxIngs() });
   $('#ing-body').innerHTML = state.ingredients.map((x, i) => {
     const name = ingName(x.index), gaps = SP.gaps?.(cell, x.index, state.set, L, lang);
@@ -395,8 +436,8 @@ function renderIngredients() {
     return `<tr data-i="${i}"${x.off ? ' class="is-off"' : ''}>
       <th scope="row">${use}<span class="ing-name">${esc(name)}</span>${mineIng(x.index) ? ` <span class="chip">${esc(L.yours)}</span>` : ''}${gaps?.length ? `<span class="gap">${esc(fill(L.gap, { x: gaps.join(', ') }))}</span>` : ''}</th>
       <td><input inputmode="decimal" data-k="cost" value="${esc(plain(x.cost))}" aria-label="${esc(L.price + ' ' + L.perKg + ': ' + name)}" placeholder="${fmt(0, 2)}"></td>
-      <td><input inputmode="decimal" data-k="min" value="${esc(plain(x.min))}" aria-label="${esc(`${L.min} ${limitUnit()}: ${name}`)}"></td>
-      <td><input inputmode="decimal" data-k="max" value="${esc(plain(x.max))}" aria-label="${esc(`${L.max} ${limitUnit()}: ${name}`)}"></td>
+      <td><input inputmode="decimal" data-k="min" value="${esc(lim(x.min))}" aria-label="${esc(`${L.min} ${limitUnit()}: ${name}`)}"></td>
+      <td><input inputmode="decimal" data-k="max" value="${esc(lim(x.max))}" aria-label="${esc(`${L.max} ${limitUnit()}: ${name}`)}"></td>
       <td><button class="icon" data-remove="${i}" aria-label="${esc(fill(L.remove, { x: name }))}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></td></tr>`;
   }).join('');
   if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); // what of the list has a deviation
@@ -418,7 +459,7 @@ function search(q) {
 }
 function pick(index) {
   if (state.ingredients.length >= maxIngs()) return;
-  state.ingredients.push({ index, cost: null, min: 0, max: SP.libMax(cell, index) });
+  state.ingredients.push({ index, cost: null, min: 0, max: UNIT.libLimit(SP, state, SP.libMax(cell, index)) });
   $('#add').value = ''; search(''); renderIngredients(); touch();
   const rows = document.querySelectorAll('#ing-body tr'); rows[rows.length - 1]?.querySelector('input')?.focus();
 }
@@ -670,7 +711,7 @@ function saveZ(form) {
     mine.ings.push({ index, name: 'Z-score', v: {}, z }); // shown by its ingredient's name (ingName)
     const at = $('#ed-use').checked && !$('#ed-use').disabled ? state.ingredients.findIndex((x) => x.index === from) : null;
     if (at >= 0 && at !== null) state.ingredients[at] = { ...state.ingredients[at], index };
-    else if (at === -1) { state.ingredients.push({ index, cost: null, min: 0, max: SP.libMax(baseCell, from) }); toast(fill(L.zPrice, { x: ingName(index) })); }
+    else if (at === -1) { state.ingredients.push({ index, cost: null, min: 0, max: UNIT.libLimit(SP, state, SP.libMax(baseCell, from)) }); toast(fill(L.zPrice, { x: ingName(index) })); }
   }
   ed().close(); commitMine();
 }
@@ -768,6 +809,11 @@ function constraintRows(p) {
   }
   return m;
 }
+// A nutrient's factor and unit as shown in the last result (js/unidade.js). The user's own nutrients keep the unit typed.
+const feedOf = () => (SP.herd ? num(cell('Formular', 'J8')) * 1000 : last.total); // in g; cattle and horses: the dry matter
+const meas = (fr) => { const u = trim(cell('Formular', 'L' + fr)); return mine.nuts.some((n) => n.fr === fr) ? { k: 1, u } : UNIT.measure(SP, last.st, fr, u, String(json.sheets.Formular['J' + fr]?.[0] ?? ''), feedOf(), t().dm); };
+const noTop = (fr, K, m = meas(fr)) => SP.noMax?.(cell, fr) || UNIT.overWhole(trim(cell('Formular', 'L' + fr)), m, K);
+const bare = (u) => u.replace(/^-$/, '');
 const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
 
@@ -844,11 +890,14 @@ function renderResult(r) {
   }
 }
 
+// The result's amounts in the unit chosen: for each way, the heading and the figure of an amount e of a formula that adds up to total.
+const wayNow = (st) => UNIT.wayOf(SP, st);
+const figure = (way, e, total) => (way === 'pct' ? fmt((e / total) * 100, 3) : way === 'gkg' ? fmt((e / total) * 1000, 2) : amount(e));
 const amount = (v) => (SP.unit === 'kg' && v < 1 ? `${auto(v * 1000)} <small>g</small>` : SP.unit === 'kg' ? `${fmt(v, 3)} <small>kg</small>` : auto(v)); // dairy: kg, and grams below 1 kg as in the Ficha de Mistura
 let compareId = null;
 const signed = (v, d) => (Math.abs(v) < 0.5 * 10 ** -d ? fmt(0, d) : (v > 0 ? '+' : '−') + fmt(Math.abs(v), d));
 function formulaTable({ s, st, daily, total }) {
-  const L = t(), J8 = total, saved = readSaved(), cmp = saved.find((f) => f.id === compareId), amt = SP.unit !== '%'; // broilers: amounts are already %
+  const L = t(), J8 = total, saved = readSaved(), cmp = saved.find((f) => f.id === compareId), way = wayNow(st), amt = way === 'gkg' || SP.unit !== '%', first = way !== 'pct'; // broilers: amounts are already %. first: the amount comes before the percentage
   const rows = st.ingredients.map((x, i) => ({ x, i, e: s.E[i] })).filter((o) => o.e > 1e-9).sort((a, b) => b.e - a.e);
   const lo = s.model.lo, hi = s.model.hi;
   const maxPct = Math.max(...rows.map((o) => o.e / J8 * 100), 1);
@@ -857,16 +906,16 @@ function formulaTable({ s, st, daily, total }) {
   const cmpCells = (index, pct) => (cmp ? `<td class="n fig was">${fmt(was.get(index) ?? 0, 3)}</td><td class="n fig diff${Math.abs(pct - (was.get(index) ?? 0)) < 5e-4 ? ' zero' : ''}">${signed(pct - (was.get(index) ?? 0), 3)}</td>` : '');
   const select = saved.length ? `<div class="field inline compare"><label class="label" for="compare">${esc(L.compareWith)}</label>
       <select id="compare"><option value="">${esc(L.compareNone)}</option>${saved.map((f) => `<option value="${esc(f.id)}"${f.id === compareId ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>` : '';
+  const two = (pct, q) => (!amt ? pct : first ? q + pct.replace('class="n', 'class="opt alt n') : pct + q.replace('class="n', 'class="opt alt n')), qty = (e) => (way === 'gkg' ? figure(way, e, J8) : amount(e));
   const per100 = num(cell('Formular', 'I1'));
-  return `${select}<table class="data formula${cmp ? ' cmp' : ''}"><thead><tr><th scope="col">${esc(L.ingredient)}</th><th scope="col" class="n">${esc(L.inclusion)}</th>
-    ${amt ? `<th scope="col" class="n opt">${esc(L.amount)} <small>${esc(daily ? L.amountUnitDay : L.amountUnitDiet)}</small></th>` : ''}<th scope="col" class="n opt">${esc(L.perKg)}</th>
+  return `${select}<table class="data formula${cmp ? ' cmp' : ''}"><thead><tr><th scope="col">${esc(L.ingredient)}</th>${two(`<th scope="col" class="n">${esc(L.inclusion)}</th>`, `<th scope="col" class="n">${esc(L.amount)} <small>${esc(way === 'gkg' ? 'g/kg' : daily ? L.amountUnitDay : L.amountUnitDiet)}</small></th>`)}<th scope="col" class="n opt">${esc(L.perKg)}</th>
     ${cmp ? `<th scope="col" class="n">${esc(L.savedCol)} <small>%</small></th><th scope="col" class="n">${esc(L.diffCol)}</th>` : ''}</tr></thead>
     <tbody>${rows.map(({ x, i, e }) => {
-      const pct = e / J8 * 100, bound = hi[i] < Infinity && near(e, hi[i]) ? L.atMax : lo[i] > 0 && near(e, lo[i]) ? L.atMin : '';
+      const pct = e / J8 * 100, [a, b] = daily && way === 'pct' ? [x.min / 100 * J8, x.max < 100 ? x.max / 100 * J8 : Infinity] : [lo[i], hi[i]], bound = b < Infinity && near(e, b) ? L.atMax : a > 0 && near(e, a) ? L.atMin : '';
       return `<tr><th scope="row">${esc(ingName(x.index))}${bound ? ` <span class="chip">${esc(bound)}</span>` : ''}<span class="incl" style="--w:${(pct / maxPct * 100).toFixed(2)}" aria-hidden="true"></span></th>
-        <td class="n fig">${fmt(pct, 3)}</td>${amt ? `<td class="n fig opt">${amount(e)}</td>` : ''}<td class="n fig opt">${fmt(x.cost, 2)}</td>${cmpCells(x.index, pct)}</tr>`;
-    }).join('')}${gone.map(([index]) => `<tr class="gone"><th scope="row">${esc(ingName(index))}</th><td class="n fig">${fmt(0, 3)}</td>${amt ? '<td class="opt"></td>' : ''}<td class="opt"></td>${cmpCells(index, 0)}</tr>`).join('')}</tbody>
-    <tfoot><tr><th scope="row">${esc(L.total)}</th><td class="n fig">${fmt(100, 3)}</td>${amt ? `<td class="n fig opt">${amount(J8)}</td>` : ''}<td class="opt"></td>${cmp ? `<td class="n fig">${fmt(100, 3)}</td><td></td>` : ''}</tr></tfoot></table>
+        ${two(`<td class="n fig">${fmt(pct, 3)}</td>`, `<td class="n fig">${qty(e)}</td>`)}<td class="n fig opt">${fmt(x.cost, 2)}</td>${cmpCells(x.index, pct)}</tr>`;
+    }).join('')}${gone.map(([index]) => `<tr class="gone"><th scope="row">${esc(ingName(index))}</th>${two(`<td class="n fig">${fmt(0, 3)}</td>`, '<td class="n"></td>')}<td class="opt"></td>${cmpCells(index, 0)}</tr>`).join('')}</tbody>
+    <tfoot><tr><th scope="row">${esc(L.total)}</th>${two(`<td class="n fig">${fmt(100, 3)}</td>`, `<td class="n fig">${qty(J8)}</td>`)}<td class="opt"></td>${cmp ? `<td class="n fig">${fmt(100, 3)}</td><td></td>` : ''}</tr></tfoot></table>
     ${cmp ? `<p class="legend cost-vs">${esc(fill(L.costVs, { a: fmt(per100, costDec()), b: fmt(cmp.per100, costDec()), n: cmp.name, d: signed(per100 - cmp.per100, costDec()) }))}</p>` : ''}`;
 }
 function refreshCompare() { // the saved list changed: redraw the Formula tab if a result is showing
@@ -905,14 +954,14 @@ function useAnimals() { const M = mixState(), v = M.n * (M.kg || (last?.daily ? 
 const tableTotal = () => GROUPS.reduce((n, g) => n + g.cols.length, 0);
 const extras = { now: null, coming: null };
 const theApp = { // what js/extras.js sees of this page
-  $, esc, fmt, auto, plain, parseNum, fill, num, trim: (v) => trim(v), ingName, nutName, signed: (v, d) => signed(v, d), shown: (fr) => shown(fr), constraintRows, costUnit: (s) => costUnit(s), limitUnit: () => limitUnit(), costOf, toast, call, touch, save, t, ed: () => ed(), wholeText: (el) => wholeText(el), cell, batchKg,
+  $, esc, fmt, auto, plain, parseNum, fill, num, trim: (v) => trim(v), ingName, nutName, signed: (v, d) => signed(v, d), shown: (fr) => shown(fr), meas: (fr) => meas(fr), noTop: (fr, K) => noTop(fr, K), way: (st) => wayNow(st), figureOf: (r) => ({ pct: 100 / r.total, gkg: 1000 / r.total, day: 1 })[wayNow(r.st)], constraintRows, costUnit: (s) => costUnit(s), limitUnit: () => limitUnit(), costOf, toast, call, touch, save, t, ed: () => ed(), wholeText: (el) => wholeText(el), cell, batchKg,
   isDaily: (s) => isDaily(s), groupOf: (s) => groupOf(s), renderIngredients: () => renderIngredients(), renderMarket: () => renderMarket(), use: (r) => { book = r.p.book; }, setBefore: (b) => { before = b; }, setName: (c) => setLabel(c, (a) => cell('Nutrientes', a), t(), loc()), programName: () => id2name(t()),
   nutRows: () => SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i),
   openSet(c) { const el = $('#set'); el.value = c; el.dispatchEvent(new Event('change', { bubbles: true })); if (ready) $('#setup').requestSubmit(); },
   get SP() { return SP; }, get lang() { return lang; }, get state() { return state; }, get last() { return last; }, get json() { return json; }, get GROUPS() { return GROUPS; }, get CALCS() { return CALCS; },
 };
 async function withExtras(go) {
-  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20261230a').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101a').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(extras.now);
 }
 function openExtra(id) { const r = last, p = $('#panel-' + id); if (p && !extras.now) p.innerHTML = `<p class="legend" role="status">${esc(t().loading)}</p>`; return withExtras((X) => X[id](r)); }
@@ -926,11 +975,11 @@ function nutrientTable({ p, s, st }) {
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
     const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
     const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J) - (mg?.[fr] ?? 0), num(I)), bindMax = c.max && near(num(J), num(K));
-    const active = bindMin || bindMax || !!stars;
+    const active = bindMin || bindMax || !!stars, m = meas(fr);
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
-    rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(trim(cell('Formular', 'L' + fr)))}</td>
-      <td class="n fig ${c.min ? '' : 'info'}">${auto(vI)}</td><td class="n fig prov">${auto(vJ)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}${c.min && mg?.[fr] ? `<small class="mg-in">${esc(L.riskCol)}: ${auto(num(J) - mg[fr])}</small>` : ''}</td>${mg ? `<td class="n fig mg">${c.min && mg[fr] ? auto(num(J) - mg[fr]) : ''}</td>` : ''}
-      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX || SP.noMax?.(cell, fr) ? '—' : auto(vK)}</td><td class="n stars">${esc(stars)}</td>
+    rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(m.u)}</td>
+      <td class="n fig ${c.min ? '' : 'info'}">${auto(vI * m.k)}</td><td class="n fig prov">${auto(vJ * m.k)}${bindMin || bindMax ? `<span class="mark" title="${esc(L.binding)}"><span class="sr">${esc(L.binding)}</span></span>` : ''}${c.min && mg?.[fr] ? `<small class="mg-in">${esc(L.riskCol)}: ${auto((num(J) - mg[fr]) * m.k)}</small>` : ''}</td>${mg ? `<td class="n fig mg">${c.min && mg[fr] ? auto((num(J) - mg[fr]) * m.k) : ''}</td>` : ''}
+      <td class="n fig ${c.max ? '' : 'info'}">${num(K) >= MINE.NO_MAX || noTop(fr, K, m) ? '—' : auto(vK * m.k)}</td><td class="n stars">${esc(stars)}</td>
       ${SP.perKgFeed ? `<td class="n fig per">${typeof N === 'number' ? `${auto(N)} <small>${esc(O === '-' ? '' : O)}</small>` : ''}</td>` : ''}</tr>`);
   }
   return `<div class="filter seg" role="radiogroup" aria-label="${esc(L.tabNutrients)}">
@@ -953,14 +1002,14 @@ function charts({ p, s }) {
       const c = cons.get(fr) || {};
       const stars = starsOf(fr), lim = own ?? ['I', 'J', 'K'].map((k) => num(cell('Formular', k + fr)));
       const bound = (c.min && near(Q - (s.margins?.[fr] ?? 0), lim[0])) || (c.max && near(Q, lim[2]));
-      const state = stars ? 'short' : bound ? 'bound' : 'ok', u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
+      const state = stars ? 'short' : bound ? 'bound' : 'ok', { k, u: raw } = meas(fr), u = bare(raw);
       const w = Math.min(P, CHART_MAX) / CHART_MAX * 100;
       const status = state === 'short' ? `${stars} ${L.chartShort}` : state === 'bound' ? L.chartBound : '';
       rows.push(`<li class="cbar is-${state}" tabindex="0">
         <span class="cname">${esc(nutName(fr))}</span>
         <span class="ctrack"><span class="cfill" style="width:${w.toFixed(2)}%"></span>${P > CHART_MAX ? '<span class="cover" aria-hidden="true">›</span>' : ''}</span>
         <span class="cval fig">${fmt(P, 1)}%${gr === SP.chartMaxRow ? ` <small>${esc(L.ofMax)}</small>` : ''}${status ? ` <span class="cstate">${esc(status)}</span>` : ''}</span>
-        <span class="ctip" role="tooltip">${esc(L.provided)} ${auto(Q)} ${esc(u)} · ${esc(gr === SP.chartMaxRow ? L.maximum : L.requirementCol)} ${auto(R)} ${esc(u)}</span></li>`);
+        <span class="ctip" role="tooltip">${esc(L.provided)} ${auto(Q * k)} ${esc(u)} · ${esc(gr === SP.chartMaxRow ? L.maximum : L.requirementCol)} ${auto(R * k)} ${esc(u)}</span></li>`);
     }
     return rows.length ? `<figure class="chart"><figcaption>${esc(L.chartGroups[g])}</figcaption>
       <div class="cplot"><span class="cref" aria-hidden="true"><span>100%</span></span><ul>${rows.join('')}</ul></div></figure>` : '';
@@ -1056,10 +1105,10 @@ async function computeCosts(r) {
   for (const [fr, c] of constraintRows(p)) {
     if (SP.skipCost.includes(fr)) continue; // swine intake: its limits come from the requirement table's consumption row
     if (st.skin && (fr === 100 || fr === 101)) continue; // pigment minimums come from the skin colour lookup, not the table
-    const J = g('Formular', 'J' + fr), unit = trim(p.book.get('Formular', 'L' + fr)).replace(/^-$/, '');
+    const J = g('Formular', 'J' + fr), { k, u } = meas(fr), unit = bare(u);
     for (const side of ['min', 'max']) {
       const lim = g('Formular', (side === 'min' ? 'I' : 'K') + fr);
-      if (c[side] && near(side === 'min' ? J - (s.margins?.[fr] ?? 0) : J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: SP.shown ? shown(fr)[side === 'min' ? 0 : 2] : lim, unit });
+      if (c[side] && near(side === 'min' ? J - (s.margins?.[fr] ?? 0) : J, lim) && g('Nutrientes', (side === 'min' ? 'C' : 'D') + (fr - nutOff(SP))) !== 0) jobs.push({ fr, side, limit: (SP.shown ? shown(fr)[side === 'min' ? 0 : 2] : lim) * k, unit });
     }
   }
   const outs = st.ingredients.map((x, i) => ({ i, index: x.index, cost: x.cost })).filter(({ i }) => s.E[i] <= 1e-9 && s.model.lo[i] === 0 && s.model.hi[i] > 0);
@@ -1084,9 +1133,10 @@ const MODE_AT = { none: 'mean', ing: 'ing', feed: 'feed' };
 function riskPanel(r) {
   const L = t(), c = r.modes, { mode, p } = r.st.risk;
   if (!c) return `<p class="legend" id="risk-wait" role="status">${esc(L.riskWait)}</p>`;
-  const unit = SP.unit === '%' ? '%' : r.daily ? L.amountUnitDay : L.amountUnitDiet, dec = r.daily && !SP.noCosts ? (SP.unit === 'kg' ? 3 : 4) : 2;
+  const way = wayNow(r.st), unit = way === 'pct' ? '%' : way === 'gkg' ? 'g/kg' : L.amountUnitDay, dec = r.daily && !SP.noCosts ? (SP.unit === 'kg' ? 3 : 4) : 2;
   const lucro = c.some((x) => x.profit != null), val = (x) => (lucro ? x.profit : x.cost), by = Object.fromEntries(c.map((x) => [x.mode, x])), all = Object.entries(MODE_AT).map(([m, k]) => ({ m, x: by[k], ok: by[k].status === 'Optimal' })), ref = all[0];
   const same = r.st.ingredients.map((x) => SP.zFeeds.find(([, z]) => z === x.index)?.[0] ?? mineIng(x.index)?.z?.from ?? x.index), rows = [...new Set(same)].map((index) => ({ index, v: all.map(({ x, ok }) => (ok ? x.E.reduce((t, e, i) => t + (same[i] === index ? e : 0), 0) : null)) })).filter((o) => o.v.some((v) => v > 1e-9)).sort((a, b) => Math.max(...b.v) - Math.max(...a.v));
+  const sums = all.map(({ x, ok }) => (ok ? x.E.slice(0, r.st.ingredients.length).reduce((a, b) => a + b, 0) : 1));
   const manual = mode === 'none' && r.st.ingredients.some((x, i) => (isZFeed(x.index) || mineIng(x.index)?.z) && r.s.E[i] > 1e-9);
   return `<h3 class="costs-h">${esc(L.riskCompare)}</h3><p class="legend lead">${esc(fill(L.riskCompareNote, { p: plain(p) }))}${manual ? ' ' + esc(L.riskManual) : ''}</p>
     <table class="data risk-t"><thead><tr><th scope="col">${esc(L.riskTitle)}</th><th scope="col" class="n">${esc(lucro ? L.profitPer1000 : r.daily ? L.costDay : costUnit(r.set))}</th><th scope="col" class="n opt">${esc(L.diffCol)}</th><th scope="col" class="n">${esc(L.riskLow)}</th></tr></thead>
@@ -1095,7 +1145,7 @@ function riskPanel(r) {
     <p class="legend">${esc(L.riskLowNote)}</p>
     <h3 class="costs-h">${esc(L.riskFormulas)}</h3>
     <table class="data risk-f"><thead><tr><th scope="col">${esc(L.ingredient)} <small>${esc(unit)}</small></th>${all.map(({ m }) => `<th scope="col" class="n">${esc(L.riskShort[m])}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((o) => `<tr><th scope="row">${esc(ingName(o.index))}</th>${o.v.map((v) => `<td class="n fig">${v == null ? '–' : SP.unit === '%' ? fmt(v, 3) : amount(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    <tbody>${rows.map((o) => `<tr><th scope="row">${esc(ingName(o.index))}</th>${o.v.map((v, k) => `<td class="n fig">${v == null ? '–' : figure(way, v, sums[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 async function computeModes(r) {
   if (r.modes || r.asking) return;
@@ -1117,9 +1167,9 @@ function diagnosis({ diag, s, st }) {
   else if (diag?.rows) {
     // with a Z-score, or broilers: rows without a limit of their own (the phytase dose, the phytic phosphorus it can release) are not nutrients that lack or exceed
     const all = diag.rows.filter((fr) => { if (!SP.zFeeds || (SP.cvs && !(st?.risk?.mode !== 'none')) || (SP.zEnergy && diag.margins?.[fr] == null)) return true; const [I, J, K] = shown(fr); return J - (diag.margins?.[fr] ?? 0) < I || J > K; }).map((fr) => {
-      const [I, mean, K] = shown(fr), J = mean > K ? mean : mean - (diag.margins?.[fr] ?? 0), u = trim(cell('Formular', 'L' + fr)).replace(/^-$/, '');
+      const [I, mean, K] = shown(fr), J = mean > K ? mean : mean - (diag.margins?.[fr] ?? 0), { k, u: raw } = meas(fr), u = bare(raw);
       const low = J < I, rel = low ? (I - J) / Math.max(Math.abs(I), 1e-9) : (J - K) / Math.max(Math.abs(K), 1e-9);
-      const txt = low ? fill(L.needs, { a: `${auto(I)} ${u}`, b: `${auto(J)} ${u}` }) : fill(L.exceeds, { a: `${auto(K)} ${u}`, b: `${auto(J)} ${u}` });
+      const txt = low ? fill(L.needs, { a: `${auto(I * k)} ${u}`, b: `${auto(J * k)} ${u}` }) : fill(L.exceeds, { a: `${auto(K * k)} ${u}`, b: `${auto(J * k)} ${u}` });
       return { rel, html: `<li><strong>${esc(nutName(fr))}</strong>: ${esc(txt)}</li>` };
     }).sort((a, b) => b.rel - a.rel); // worst first
     const more = all.length - 10;
@@ -1137,7 +1187,7 @@ function markStale() {
 function renderChrome() {
   const L = t();
   document.documentElement.lang = loc();
-  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = fill(L[el.dataset.t] + (el.dataset.t === 'unitsNote' ? ' ' + L.pricesNote : ''), { x: '', n: '' }).trim(); });
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = fill(L[el.dataset.t], { x: '', n: '' }).trim(); });
   if (SP) $('#h-animal').textContent = `${L.animal} (${spName(L, /lucro$/.test(SP.id) ? progOf(SP.id).id : SP.id)})`; // which animal, beside the panel's title
   $('#langs').innerHTML = Object.entries(LANGS).map(([k, name]) => `<button lang="${LOCALE[k]}" aria-pressed="${k === lang}" data-lang="${k}" title="${name}">${k.toUpperCase()}</button>`).join('');
   $('#tagline').textContent = SP ? L.tagline : L.taglineAll;
@@ -1147,17 +1197,23 @@ function renderChrome() {
       + (many ? `<div class="sp-progs">${a.progs.map((p) => `<a href="?a=${p.id}"${p === pr ? ' aria-current="page"' : ''}>${esc(spName(L, p.id))}</a>`).join('')}</div>` : '');
   } else $('#species').innerHTML = '';
   $('#species').hidden = !SP;
-  document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = SP ? limitUnit() : ''; });
+  renderUnits();
   document.title = SP ? `PPFR ${id2name(L)}: ${L.tagline.toLowerCase()}` : L.homeTitle;
   if (SP) setBusy(working);
 }
 const id2name = (L) => spName(L, SP.id);
 const costDec = () => SP.costDec ?? 2; // dogs and cats: cents per animal per day
-const limitUnit = () => SP.limitUnit ?? SP.unit;
+const limitUnit = () => ({ pct: '%', gkg: 'g/kg', day: SP.unit })[wayNow(state)];
+function renderUnits() { // the heading of the limits and the note under the list
+  if (!SP || !state) return;
+  const L = t(), way = wayNow(state);
+  document.querySelectorAll('[data-unit]').forEach((el) => { el.textContent = limitUnit(); });
+  $('#units-note').textContent = [way === 'pct' ? (SP.herd ? L.limitsPctFed : L.limitsPct) : way === 'gkg' ? L.limitsKg : L.limitsDay, L.unitsNote, L.pricesNote].filter(Boolean).join(' ');
+}
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20261230a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1175,7 +1231,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20261230a'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20270101a'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1262,14 +1318,15 @@ function bind() {
     if (e.target.closest('#market-undo')) { undoMarket(); return; }
     if (e.target.closest('#mine-export')) { exportMine(); return; }
     if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
-    if (e.target.closest('#reset')) { const d = defaults(); state.ingredients = d.ingredients; if (riskOn()) plainFeeds(); if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); return; }
+    if (e.target.closest('#reset')) { const d = defaults(), { unit } = state; delete state.unit; state.ingredients = d.ingredients; if (riskOn()) plainFeeds(); if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); if (unit) setUnit(unit); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.closest('.sel')) wholeText(el.closest('.sel'));
-    if (el.id === 'set') { Object.assign(state, withSet(state, el.value, json, baseCell)); renderAnimal(); renderIngredients(); touch(); return; }
+    if (el.id === 'set') { turning++; const st = withSet(state, el.value, json, baseCell); Object.assign(state, { unit: undefined }, st); renderAnimal(); renderIngredients(); renderUnits(); touch(); return; }
+    if (el.name === 'unit') { setUnit(el.value); return; }
     if (el.dataset.use) { const x = state.ingredients[+el.dataset.use]; if (el.checked) delete x.off; else x.off = true; el.closest('tr').classList.toggle('is-off', !el.checked); if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); touch(); return; }
     if (el.id === 'mix-step') { mixState().step = +el.value; save(); reMix(el); return; }
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
@@ -1312,7 +1369,7 @@ function bind() {
       const x = state.ingredients[+row.dataset.i], k = el.dataset.k;
       const bad = v === null ? k === 'cost' : Number.isNaN(v) || v < 0 || (k === 'max' && v < (x.min ?? 0));
       el.setAttribute('aria-invalid', bad);
-      x[k] = v === null ? (k === 'cost' ? null : k === 'min' ? 0 : SP.defMax) : v;
+      x[k] = v === null ? (k === 'cost' ? null : k === 'min' ? 0 : UNIT.libLimit(SP, state, SP.defMax)) : v;
       touch(); return;
     }
     if (el.dataset.calc && el.type !== 'radio' && el.tagName !== 'SELECT') {
@@ -1378,9 +1435,9 @@ function openSaved(id) {
   if (!added) { toast(t().mineFull); return; }
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); renderMine(); }
   st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
-  Object.assign(state, SP.upgrade?.(st) ?? st, { species: SP.id });
+  Object.assign(state, { unit: undefined }, SP.upgrade?.(st) ?? st, { species: SP.id });
   before = null; renderMarket();
-  save(); renderAnimal(); renderIngredients(); touch();
+  save(); renderAnimal(); renderIngredients(); renderUnits(); touch();
   if (ready) $('#setup').requestSubmit();
 }
 
@@ -1395,7 +1452,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20261230a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20261230a', 'vendor/highs.mjs?v=20261230a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101a', 'vendor/highs.mjs?v=20270101a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1418,9 +1475,9 @@ async function start() {
   if (new URLSearchParams(location.search).get('a') !== id) history.replaceState(null, '', `?a=${id}${location.hash}`);
   startSolver();
   renderChrome(); // the header and the titles, before the data arrive
-  const loading = call('init', { species: id });
+  loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20261230a')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20270101a')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -1441,7 +1498,7 @@ async function start() {
     toast(st ? t().fromLink : t().linkBad);
     if (!st) return;
     before = null; renderMarket();
-    Object.assign(state, st); save(); renderAnimal(); renderIngredients(); touch();
+    Object.assign(state, st); save(); renderAnimal(); renderIngredients(); renderUnits(); touch();
     if (ready) $('#setup').requestSubmit();
   });
   // The worker reads the species' Google Sheet (the author's data) over the embedded Excel copy and says which cells differ.

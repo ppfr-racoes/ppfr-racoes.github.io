@@ -3,7 +3,7 @@ export const LANGS = { pt: 'Português', en: 'English', es: 'Español' };
 export const LOCALE = { pt: 'pt-BR', en: 'en-US', es: 'es-ES' };
 // The page downloads only the language in use (js/i18n/pt.js, en.js, es.js); load() must have brought it before tr() is asked for it.
 export const T = {};
-export const load = async (lang) => { T[lang] ??= (await import(`./i18n/${lang}.js?v=20261230a`)).default; };
+export const load = async (lang) => { T[lang] ??= (await import(`./i18n/${lang}.js?v=20270101a`)).default; };
 
 // The texts for one species: the swine texts above, with the broiler (or hens) overrides on top.
 const cache = {};

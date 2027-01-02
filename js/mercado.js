@@ -1,7 +1,7 @@
 // The "Preços de mercado" window: market prices by Brazilian state, quoted or estimated, and in the United States, China, Europe and Asia (dados/mercado.json,
 // written every week by tools/mercado.py), over the user's own list. The supplements have one international reference instead of the states (`imported` in the same file).
 // Nothing here changes a price by itself: the user sees the old and the new one and confirms.
-import { PRICE_KEYS } from './precos.js?v=20261230a';
+import { PRICE_KEYS } from './precos.js?v=20270101a';
 
 const KEYS = ['milho', 'fareloSoja', 'oleoSoja', 'sojaGrao', 'trigo', 'cascaSoja', 'gluten', 'caroco', 'fareloAlgodao', 'sorgo']; // the ingredients some state or region quotes
 export const REGIONS = ['US', 'CN', 'EU', 'AS']; // besides Brazil; the last two are the means of their countries

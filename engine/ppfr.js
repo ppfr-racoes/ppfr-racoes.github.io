@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20261230a';
-import { solveLP } from './lp.js?v=20261230a';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270101a';
+import { solveLP } from './lp.js?v=20270101a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 
@@ -112,7 +112,20 @@ export class PPFR {
     if (fixed) cons.push({ r: 8, sense: '=', coef: P.z, rhs: J8g });
     return { cost: P.cost, lo: P.lo, hi: P.hi, cons };
   }
+  // Limits in % of the feed on a table per day (js/unidade.js): shares = [{ i, lo, hi }], fractions of the whole. Each is a row of the model,
+  // amount - share x the sum of the amounts >= 0 (or <= 0), so they are exact whatever the animal eats.
+  addShares({ cons }) {
+    if (!this.shares || cons.some((c) => c.share)) return;
+    const row = (i, p, sense) => cons.push({ r: 0, sense, coef: this.shares.map((_, j) => (j === i ? 1 - p : -p)), rhs: 0, hard: true, share: true });
+    for (const { i, lo, hi } of this.shares) { if (lo > 0) row(i, lo, '>='); if (hi > 0 && hi < 1) row(i, hi, '<='); }
+  }
+  sharesFault() { // percentages that no formula can have: a minimum above its maximum, or a sum that cannot be 100%
+    const s = this.shares; if (!s) return null;
+    const bounds = s.filter((x) => x.lo > x.hi).map((x) => x.i), sum = (k) => s.reduce((t, x) => t + x[k], 0) * 100;
+    return bounds.length ? { bounds } : sum('lo') > 100 + 1e-7 ? { total: sum('lo') } : sum('hi') < 100 - 1e-7 ? { total: sum('hi') } : null;
+  }
   solveModel(model) {
+    this.addShares(model);
     if (!this.risk) return solveLP(this.highs, model);
     this.knownCuts(model);
     let res = solveLP(this.highs, model), E;
@@ -247,6 +260,8 @@ export class PPFR {
   // When no feed meets every constraint: the same model with one slack per nutrient constraint, minimising the
   // (scaled) total violation. The amounts found are written back so Excel's formulas show how close the feed gets.
   diagnose(model) {
+    const fault = this.sharesFault(); if (fault) return fault;
+    this.addShares(model);
     if (this.risk) this.knownCuts(model);
     let d = this.slack(model);
     if (!this.risk || !d.E) return d;

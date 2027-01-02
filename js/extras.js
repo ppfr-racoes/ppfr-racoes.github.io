@@ -1,11 +1,12 @@
 // What the page loads only when it is wanted: the Curves and Phases tabs, the price list (change by %, bring from a spreadsheet) and the
 // result as an Excel file. js/app.js gives it `app`: the state, the last result and the page's own ways of writing numbers and names.
-import { steps, needs } from './curvas.js?v=20261230a';
-import { batches } from './ficha.js?v=20261230a';
-import * as FILE from './planilha.js?v=20261230a';
-import { match, columnsOf, unitOf, KG } from './lista.js?v=20261230a';
-import { X as TEXT } from './extras-textos.js?v=20261230a';
-import { RISK_RANGE } from './zscore.js?v=20261230a';
+import { steps, needs } from './curvas.js?v=20270101a';
+import { shownLimit } from './unidade.js?v=20270101a';
+import { batches } from './ficha.js?v=20270101a';
+import * as FILE from './planilha.js?v=20270101a';
+import { match, columnsOf, unitOf, KG } from './lista.js?v=20270101a';
+import { X as TEXT } from './extras-textos.js?v=20270101a';
+import { RISK_RANGE } from './zscore.js?v=20270101a';
 
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']; // in this order always; the eye tells them apart in the usual kinds of colour blindness
 const nice = (raw) => { const mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw * (1 - 1e-9)) * mag; };
@@ -14,7 +15,7 @@ const decimals = (step) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) 
 export function setup(app) {
   const { $, esc, fmt, auto, plain, parseNum, fill, num, trim, ingName, nutName, toast, call } = app, x = () => TEXT[app.lang], L = () => app.t();
   const costText = (r) => ({ profit: r.s.profit?.value != null, unit: r.s.profit?.value != null ? L().profitPer1000 : app.isDaily(r.set) ? L().costDay : app.costUnit(r.set), d: app.isDaily(r.set) && !app.SP.noCosts ? (app.SP.unit === 'kg' ? 3 : 4) : 2 });
-  const valueOf = (p) => p.profit ?? p.cost, limitScale = () => app.SP.limitScale ?? 1, sign = (v, d) => app.signed(v, d);
+  const valueOf = (p) => p.profit ?? p.cost, unitOfWay = { pct: '%', gkg: 'g/kg' }, limitText = (st) => unitOfWay[app.way(st)] ?? app.SP.unit, sign = (v, d) => app.signed(v, d);
 
   /* ---------- the Curves tab ---------- */
   const ui = { kind: 'price', item: {}, range: {}, mcal: false, set: null }; // what is chosen stays from one formulation to the next
@@ -25,16 +26,16 @@ export function setup(app) {
       const pct = (i) => (s.E[i] / r.total) * 100;
       st.ingredients.forEach((g, i) => {
         if (g.off || (kind === 'price' && !(g.cost > 0))) return;
-        const amt = s.E[i] * limitScale(), name = ingName(g.index), whole = r.total * limitScale();
+        const amt = s.E[i] * app.figureOf(r), name = ingName(g.index), whole = r.total * app.figureOf(r);
         out.push(kind === 'price' ? { id: g.index, i, pct: pct(i), name, q: { kind, i }, here: g.cost, a: g.cost * 0.5, b: g.cost * 1.5, k: 1, unit: L().perKg }
-          : { id: g.index, i, pct: pct(i), name, q: { kind, i }, here: amt, a: 0, b: Math.min(whole, amt > 0 ? amt * 1.5 : whole * 0.1), k: 1, unit: app.limitUnit(), max: g.max, min: g.min });
+          : { id: g.index, i, pct: pct(i), name, q: { kind, i }, here: amt, a: 0, b: Math.min(whole, amt > 0 ? amt * 1.5 : whole * 0.1), k: 1, unit: limitText(st), max: g.max, min: g.min });
       });
       return out.sort((a, b) => b.pct - a.pct || a.name.localeCompare(b.name, app.lang));
     }
     if (kind === 'need') return needs(app.json, st, r.p).map(({ fr, side, limit }) => {
-      const J = num(app.cell('Formular', 'J' + fr)), unit = trim(app.cell('Formular', 'L' + fr)).replace(/^-$/, ''), name = trim(nutName(fr));
-      return { id: fr + side, name: fill(side === 'max' ? T.maxOf : side === 'both' ? T.bothOf : T.minOf, { x: name }), short: name, q: { kind, fr, side }, here: 1, a: 0.8, b: 1.2, k: SP.shown ? app.shown(fr)[side === 'max' ? 2 : 0] : limit, unit, tight: Math.abs(J - (s.margins?.[fr] ?? 0) - limit) <= 1e-6 * Math.max(1, limit),
-        mcal: side !== 'max' && (!SP.shown || Math.abs(app.shown(fr)[0] - limit) <= 1e-9 * limit) && !app.isDaily(r.set) && !SP.herd && s.profit?.value == null && { kcal: 1, mcal: 1000 }[/^(k|m)cal\/kg/i.exec(unit)?.[0].slice(0, 4).toLowerCase()] };
+      const J = num(app.cell('Formular', 'J' + fr)), raw = trim(app.cell('Formular', 'L' + fr)), m = app.meas(fr), unit = m.u.replace(/^-$/, ''), name = trim(nutName(fr));
+      return { id: fr + side, name: fill(side === 'max' ? T.maxOf : side === 'both' ? T.bothOf : T.minOf, { x: name }), short: name, q: { kind, fr, side }, here: 1, a: 0.8, b: 1.2, k: (SP.shown ? app.shown(fr)[side === 'max' ? 2 : 0] : limit) * m.k, unit, tight: Math.abs(J - (s.margins?.[fr] ?? 0) - limit) <= 1e-6 * Math.max(1, limit),
+        mcal: side !== 'max' && (!SP.shown || Math.abs(app.shown(fr)[0] - limit) <= 1e-9 * limit) && !app.isDaily(r.set) && !SP.herd && s.profit?.value == null && { kcal: 1, mcal: 1000 }[/^(k|m)cal\/kg/i.exec(raw)?.[0].slice(0, 4).toLowerCase()] };
     }).filter((o) => o.k > 0);
     // the figures of the form
     const add = (id, name, q, here, min, max, unit) => { if (!(typeof here === 'number' && Number.isFinite(here)) || max <= min) return; let a = Math.max(min, here * 0.7), b = Math.min(max, here > 0 ? here * 1.3 : min + (max - min) / 10); if (q.step) { a = Math.floor(a / q.step + 1e-9) * q.step; b = Math.ceil(b / q.step - 1e-9) * q.step; } out.push({ id, name, q: { kind: 'field', ...q }, here, a, b: Math.max(b, a + (q.step ? 2 * q.step : 0)), k: 1, unit, min, max }); };
@@ -184,7 +185,7 @@ export function setup(app) {
   }
   let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { const box = $('#cv-out'); if (box?.clientWidth && shown && app.last === shown.r && $('.cv', box)) { const open = $('.pc-table', box)?.open; app.use(shown.r); showCurve(box, shown.r, shown.c); if (open) $('.pc-table', box).open = true; } }, 150); });
   function takeRange(r) {
-    const { it } = chosen(r), A = $('#cv-a'), B = $('#cv-b'), a = parseNum(A.value), b = parseNum(B.value), low = it.q.kind === 'field' ? it.min : 0, high = it.q.kind === 'field' ? it.max : it.q.kind === 'incl' ? r.total * limitScale() : Infinity;
+    const { it } = chosen(r), A = $('#cv-a'), B = $('#cv-b'), a = parseNum(A.value), b = parseNum(B.value), low = it.q.kind === 'field' ? it.min : 0, high = it.q.kind === 'field' ? it.max : it.q.kind === 'incl' ? r.total * app.figureOf(r) : Infinity;
     const bad = [!(a >= low - 1e-9) || (it.q.kind === 'need' && !(a > 0)), !(b > a) || b > high * (1 + 1e-9)]; [A, B].forEach((el, k) => el.setAttribute('aria-invalid', bad[k]));
     $('#cv-err').textContent = bad.some(Boolean) ? x().badRange + (it.q.kind === 'field' || it.q.kind === 'incl' ? ` (${unitText(it, low)} – ${unitText(it, high)})` : '') : '';
     if (bad.some(Boolean)) return (bad[0] ? A : B).focus();
@@ -306,16 +307,16 @@ export function setup(app) {
   /* ---------- Excel ---------- */
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function give(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); }
-  function priceSheet(st) { const T = x(), u = app.limitUnit(); return { name: T.xPrices, rows: [[L().ingredient, T.xPrice, `${T.xMin} (${u})`, `${T.xMax} (${u})`, T.xUsed], ...st.ingredients.map((g) => [ingName(g.index), g.cost, g.min, g.max, g.off ? T.xNo : T.xYes])] }; }
+  function priceSheet(st) { const T = x(), u = limitText(st), lim = (v) => shownLimit(app.way(st), v); return { name: T.xPrices, rows: [[L().ingredient, T.xPrice, `${T.xMin} (${u})`, `${T.xMax} (${u})`, T.xUsed], ...st.ingredients.map((g) => [ingName(g.index), g.cost, lim(g.min), lim(g.max), g.off ? T.xNo : T.xYes])] }; }
   async function priceFile() { give(await FILE.write([priceSheet(app.state)]), `ppfr-${app.SP.id}-${x().xPriceFile}-${today()}.xlsx`); toast(x().xDone); }
   function sheets(r) {
     app.use(r); const T = x(), { st, s } = r, ct = costText(r), round = (v) => (typeof v === 'number' ? +v.toPrecision(10) : v), out = [];
-    const used = st.ingredients.map((g, i) => ({ g, e: s.E[i], pct: (s.E[i] / r.total) * 100 })).filter((o) => o.e > 1e-9).sort((a, b) => b.e - a.e), daily = app.isDaily(r.set), amt = app.SP.unit !== '%', per = `${L().amount} (${daily ? L().amountUnitDay : L().amountUnitDiet})`;
+    const used = st.ingredients.map((g, i) => ({ g, e: s.E[i], pct: (s.E[i] / r.total) * 100 })).filter((o) => o.e > 1e-9).sort((a, b) => b.e - a.e), daily = app.isDaily(r.set), way = app.way(st), amt = way === 'gkg' || app.SP.unit !== '%', per = `${L().amount} (${way === 'gkg' ? 'g/kg' : daily ? L().amountUnitDay : L().amountUnitDiet})`, qty = way === 'gkg' ? 1000 / r.total : 1;
     const head = [[T.source], [T.xProgram, app.programName()], [T.xNeed, `${L().g[app.groupOf(r.set).id]} · ${setName(r.set)}`], ...(st.risk && st.risk.mode !== 'none' ? [[T.xWay, `${L().risk[st.risk.mode]}, ${plain(st.risk.p)}%`]] : []), [ct.profit ? T.profit : T.cost, round(r.s.profit?.value ?? app.costOf(r, st)), ct.unit], [T.xDate, today()], []];
     out.push({ name: T.xFormula, rows: [...head, [L().ingredient, T.xPct, ...(amt ? [per] : []), T.xPrice], ...used.map((o) => [ingName(o.g.index), round(o.pct), ...(amt ? [round(o.e)] : []), o.g.cost]), [T.phTotal, 100, ...(amt ? [round(r.total)] : [])]], heads: [0, head.length, head.length + 1 + used.length] });
     { const kgs = used.map((o) => (app.batchKg(r) * o.pct) / 100), m = app.state.mix ?? {}, b = batches(kgs, m.cap, (m.step ?? 0) / 1000);
       out.push({ name: T.xMix, rows: [[L().ingredient, T.xEach, T.xTotal, '%'], ...used.map((o, k) => [ingName(o.g.index), round(b.rows[k].kg), round(b.rows[k].kg * b.n), round(o.pct)]), [T.phTotal, round(b.each), round(b.each * b.n), 100], [], [T.xBatches, b.n]], heads: [0, used.length + 1] }); }
-    { const cons = app.constraintRows(r.p), rows = []; for (const fr of app.nutRows()) { const name = nutName(fr); if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; const [I, J, K] = app.shown(fr), c = cons.get(fr) || {}; rows.push([trim(name), trim(app.cell('Formular', 'L' + fr)), c.min ? round(I) : null, round(J), c.max && K < 1e9 && !app.SP.noMax?.(app.cell, fr) ? round(K) : null]); }
+    { const cons = app.constraintRows(r.p), rows = []; for (const fr of app.nutRows()) { const name = nutName(fr); if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; const [I, J, K] = app.shown(fr), c = cons.get(fr) || {}; const { k, u } = app.meas(fr); rows.push([trim(name), u, c.min ? round(I * k) : null, round(J * k), c.max && K < 1e9 && !app.noTop(fr, K) ? round(K * k) : null]); }
       out.push({ name: T.xNutrients, rows: [[L().nutrient, T.xUnit, T.xMin, T.xGiven, T.xMax], ...rows] }); }
     if (r.costs) out.push({ name: T.xCosts, rows: [[L().nutrient, T.xLimit, T.xUnit, `${T.xUp} (${ct.unit})`], ...r.costs.rows.map((c) => [trim(nutName(c.fr)), round(c.limit), c.unit, c.delta == null ? T.noFeed : round(c.delta)]), [], [L().ingredient, T.xNowPrice, T.xEnters], ...r.costs.out.map((c) => [ingName(c.index), c.cost, c.price == null ? '–' : round(c.price)])], heads: [0, r.costs.rows.length + 2] });
     let n = 0; for (const c of r.curves?.values() ?? []) { const v = view(r, c); if (++n > 20) break; out.push({ name: `${T.xCurve} ${n}`, rows: [[v.x, ...v.top.map((q) => (v.top.length > 1 ? `${q.name} (${v.y})` : v.y)), ...v.shares.map((q) => `${q.name} (%)`)], ...v.xs.map((q, k) => [round(q), ...(v.ok[k] || c.key === 'all' ? [...v.top, ...v.shares].map((z) => (z.ys[k] == null ? null : round(z.ys[k]))) : [T.noFeed])])] }); }

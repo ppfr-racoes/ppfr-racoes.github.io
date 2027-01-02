@@ -387,8 +387,8 @@ table.data { font-size: 14px; }
 .noscript { padding: 20px; }
 
 /* ---------- smaller screens ---------- */
+@media (min-width: 900px) and (max-width: 1340px) { .actions { position: static; flex-wrap: wrap; margin: 10px 0 14px; } } /* own line: beside the title they would cover it */
 @media (min-width: 900px) and (max-width: 1240px) {
-  .actions { position: static; flex-wrap: wrap; margin: 10px 0 14px; } /* own line: beside the title they would cover it */
   .data thead th, .data thead th.n { white-space: normal; vertical-align: bottom; } .data th, .data td { padding: 6px 6px; } /* tables as wide as half the page */
 }
 @media (min-width: 900px) and (max-width: 1079px) { .costs .opt, .formula.cmp .opt, .nutrients .per { display: none; } .costs .never { white-space: normal; } }
@@ -634,7 +634,8 @@ button.link.danger:hover { color: var(--bad); }
 /* Price list */
 .pr-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 16px; } .pr-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 14px; font-size: 14px; overflow-wrap: anywhere; }
 #pr-text { width: 100%; padding: 8px 10px; border: 1px solid #BFC4BD; border-radius: var(--r); font: 400 14px/1.45 var(--font); color: var(--ink); background: var(--paper); resize: vertical; } .pr-t tbody th { overflow-wrap: anywhere; } .ed-body .data thead th { position: static; }
+@media (max-width: 420px) { .formula .alt { display: none; } } /* on a phone, only the unit chosen in "Formular em" */
 @media (max-width: 520px) { .cv-small, .ph-t, .pr-t, .data.mix { font-size: 13px; } .data.mix th, .data.mix td { padding-left: 3px; padding-right: 3px; } .data.mix thead th { white-space: normal; font-size: 11.5px; vertical-align: bottom; } .ph-in { width: 6ch; padding: 6px 5px; } .cv-range .num input { width: 10.5ch; } .data.mix .opt { display: none; } .ing .use { margin-right: 5px; } .ing td input { width: 6.1ch; padding: 6px 4px; } .ed-foot { flex-wrap: wrap; } }
-@media (max-width: 374px) { .ing .use { display: block; margin: 0 0 4px; } }
+@media (max-width: 374px) { .ing .use { display: block; margin: 0 0 4px; } .formula th, .formula td { padding-left: 4px; padding-right: 4px; } .formula tbody th { overflow-wrap: anywhere; } }
 @media print { .cv-form, .ph-pick, .ph-t .link, .mix-calc, .mix-top .field:has(#mix-step), #panel-curves > .legend.lead, #panel-phases > .field { display: none; } .cv, .cv-small tr { break-inside: avoid; } }
 #ph-buy .costs-h { margin-top: 26px; } .data tfoot th { text-align: left; }

@@ -1,7 +1,8 @@
 // The Curves tab and the Phases tab: the same formulation solved again for each value of what the person varies, or for each table of a group.
 // Like the Costs tab (js/run.js), every point is a new formulation with the workbook's own formulas; nothing is estimated between them.
-import { run, costOf, speciesOf, scaleLimit, configure, nutOff } from './run.js?v=20261230a';
-import { NO_MAX } from './mine.js?v=20261230a';
+import { run, costOf, speciesOf, scaleLimit, configure, nutOff } from './run.js?v=20270101a';
+import { moveUnit } from './unidade.js?v=20270101a';
+import { NO_MAX } from './mine.js?v=20270101a';
 
 // q: what varies. { kind: 'price', i } the price of the ingredient in place i; { kind: 'incl', i } its amount, held; { kind: 'need', fr, side } a requirement (side: min, max, or both
 // when they are the same figure), as a multiple of the table's; { kind: 'field', at, id, scale, step } a figure of the form: at = 'calc' (animal data), 'profit', 'intake' or 'risk' (probability).
@@ -49,13 +50,14 @@ export function* sweep(json, highs, st, q, xs, warm) {
 }
 
 // The state with another requirement table, as the page's list leaves it when one is chosen: the data that go with the table, the calf's milk and the selenium source.
-export function withSet(state, set, json, lib) {
+export function withSet(state, set, json, lib, exact) { // exact: every limit goes to the other table's unit (js/unidade.js)
   if (set === state.set) return state;
   const S = speciesOf(state), from = state.set, st = { ...state, set, calc: { ...state.calc }, ingredients: state.ingredients.slice() }, daily = S.isDaily(set);
   if (S.keepCalc === true || S.keepCalc?.(from, set)) st.calc[set] = { ...state.calc[from] };
   if (S.intakeOf && daily) st.maxIntake = S.intakeOf(json, set); // hens: each table's own intake (its button writes K7)
   else if (S.id === 'suinos' && daily && !S.CALCS[set]) st.maxIntake = Math.max(st.maxIntake, json.sheets.Nutrientes[set + '6'][0]);
   if (S.milkOf) st.profit = { ...st.profit, milk: S.milkOf(json, set) };
+  moveUnit(S, state, st, json, exact);
   syncMilk(S, st, lib); syncExtra(S, st, from);
   return st;
 }

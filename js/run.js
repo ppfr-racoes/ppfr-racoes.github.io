@@ -1,8 +1,9 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20261230a';
-import { apply } from './mine.js?v=20261230a';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20261230a';
+import { SPECIES } from './species.js?v=20270101a';
+import { apply } from './mine.js?v=20270101a';
+import { native } from './unidade.js?v=20270101a';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101a';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -11,8 +12,8 @@ export const speciesOf = (st) => SPECIES[st.species ?? 'suinos'];
 // An ingredient set aside keeps its place in the list, and the formula has none of it.
 export const live = (st) => (st.ingredients.some((x) => x.off) ? { ...st, ingredients: st.ingredients.map((x) => (x.off ? { ...x, cost: x.cost ?? 0, min: 0, max: 0 } : x)) } : st);
 export const configure = (p, all) => {
-  const asked = live(all), S = speciesOf(asked), st = arrange(asked, S); // the ingredients as the way of formulating wants them (js/zscore.js)
-  S.configure(p, st); if (st.custom) apply(p, S, st.custom);
+  const asked = live(all), S = speciesOf(asked), { st, shares } = native(S, arrange(asked, S)); // the ingredients as the way of formulating wants them (js/zscore.js), their limits in the table's unit (js/unidade.js)
+  p.shares = shares; S.configure(p, st); if (st.custom) apply(p, S, st.custom);
   if (asked.risk?.mode === 'ing' && S.zFeeds) S.cvs ? lower(p, asked, S) : adjust(p, S, st);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
 };
