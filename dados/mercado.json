@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-28",
+ "checked": "2027-01-02",
  "states": {
   "PR": {
    "source": "Deral/SEAB-PR",
@@ -1381,8 +1381,8 @@
   }
  },
  "world": {
-  "dollar": 5.65,
-  "fx": "2026-12-24",
+  "dollar": 5.72,
+  "fx": "2026-12-31",
   "regions": {
    "US": {
     "sources": [
@@ -1395,7 +1395,7 @@
      "milho": {
       "cur": "US$",
       "value": 4.3,
-      "kg": 0.96,
+      "kg": 0.97,
       "unit": "bushel",
       "level": "nacional",
       "date": "2026-12-18"
@@ -1403,7 +1403,7 @@
      "sojaGrao": {
       "cur": "US$",
       "value": 12.58,
-      "kg": 2.61,
+      "kg": 2.64,
       "unit": "bushel",
       "level": "nacional",
       "date": "2026-12-18"
@@ -1411,7 +1411,7 @@
      "fareloSoja": {
       "cur": "US$",
       "value": 352.08,
-      "kg": 2.19,
+      "kg": 2.22,
       "unit": "ton",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1419,7 +1419,7 @@
      "oleoSoja": {
       "cur": "US¢",
       "value": 58.45,
-      "kg": 7.28,
+      "kg": 7.37,
       "unit": "lb",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1427,7 +1427,7 @@
      "cascaSoja": {
       "cur": "US$",
       "value": 181.56,
-      "kg": 1.13,
+      "kg": 1.14,
       "unit": "ton",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1435,7 +1435,7 @@
      "gluten": {
       "cur": "US$",
       "value": 566.0,
-      "kg": 3.52,
+      "kg": 3.57,
       "unit": "ton",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1443,7 +1443,7 @@
      "caroco": {
       "cur": "US$",
       "value": 397.75,
-      "kg": 2.48,
+      "kg": 2.51,
       "unit": "ton",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1451,7 +1451,7 @@
      "fareloAlgodao": {
       "cur": "US$",
       "value": 342.5,
-      "kg": 2.13,
+      "kg": 2.16,
       "unit": "ton",
       "level": "regioes",
       "date": "2026-12-18"
@@ -1460,20 +1460,20 @@
     "sales": {
      "frangoVivo": {
       "cur": "US¢",
-      "value": 118.64,
-      "kg": 8.97,
+      "value": 118.66,
+      "kg": 9.08,
       "unit": "lb",
       "level": "nacional",
       "of": "carcass",
-      "date": "2026-12-25"
+      "date": "2027-01-01"
      },
      "boiGordo": {
       "cur": "US$",
-      "value": 346.21,
-      "kg": 43.12,
+      "value": 343.41,
+      "kg": 43.29,
       "unit": "cwt",
       "level": "nacional",
-      "date": "2026-12-20"
+      "date": "2026-12-27"
      },
      "ovo": {
       "cur": "US$",
@@ -1485,20 +1485,20 @@
      },
      "suino": {
       "cur": "US$",
-      "value": 58.79,
-      "kg": 5.49,
+      "value": 57.19,
+      "kg": 5.41,
       "unit": "cwt",
       "level": "nacional",
       "of": "carcass",
-      "date": "2026-12-23"
+      "date": "2026-12-30"
      },
      "leite": {
       "cur": "US$",
-      "value": 17.75,
-      "kg": 2.21,
+      "value": 17.07,
+      "kg": 2.15,
       "unit": "cwt",
       "level": "minimo",
-      "date": "2026-11-30"
+      "date": "2026-12-31"
      }
     }
    },
@@ -1512,7 +1512,7 @@
     "prices": {
      "milho": {
       "value": 2.38,
-      "kg": 2.01,
+      "kg": 2.04,
       "cur": "¥",
       "unit": "kg",
       "level": "nacional",
@@ -1520,7 +1520,7 @@
      },
      "fareloSoja": {
       "value": 3.35,
-      "kg": 2.83,
+      "kg": 2.87,
       "cur": "¥",
       "unit": "kg",
       "level": "nacional",
@@ -1528,7 +1528,7 @@
      },
      "leite": {
       "value": 3.15,
-      "kg": 2.66,
+      "kg": 2.7,
       "cur": "¥",
       "unit": "kg",
       "level": "provincias",
@@ -1538,7 +1538,7 @@
     "sales": {
      "suino": {
       "value": 10.25,
-      "kg": 8.67,
+      "kg": 8.79,
       "cur": "¥",
       "unit": "kg",
       "level": "nacional",
@@ -1546,7 +1546,7 @@
      },
      "ovo": {
       "value": 8.78,
-      "kg": 7.43,
+      "kg": 7.53,
       "cur": "¥",
       "unit": "kg",
       "level": "provincias",
@@ -1554,7 +1554,7 @@
      },
      "boiGordo": {
       "value": 32.37,
-      "kg": 50.7,
+      "kg": 51.41,
       "cur": "¥",
       "unit": "kg",
       "level": "provincias",
@@ -1563,7 +1563,7 @@
      },
      "leite": {
       "value": 3.15,
-      "kg": 2.66,
+      "kg": 2.7,
       "cur": "¥",
       "unit": "kg",
       "level": "provincias",
@@ -1571,7 +1571,7 @@
      },
      "frangoVivo": {
       "value": 6.56,
-      "kg": 5.55,
+      "kg": 5.63,
       "cur": "¥",
       "unit": "kg",
       "level": "nacional",
@@ -1588,13 +1588,13 @@
     ],
     "prices": {
      "milho": {
-      "kg": 1.46,
-      "value": 241.96,
+      "kg": 1.47,
+      "value": 242.4,
       "cur": "€",
       "unit": "t",
       "level": "paises",
       "start": "2026-12-13",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "parts": {
        "AT": {
         "kg": 0.246,
@@ -1604,12 +1604,12 @@
        "BE": {
         "kg": 0.2592,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "BG": {
         "kg": 0.1987,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "DE": {
         "kg": 0.2645,
@@ -1622,9 +1622,9 @@
         "date": "2026-12-13"
        },
        "ES": {
-        "kg": 0.2501,
+        "kg": 0.25,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "FR": {
         "kg": 0.275,
@@ -1637,9 +1637,9 @@
         "date": "2026-12-20"
        },
        "HR": {
-        "kg": 0.2207,
+        "kg": 0.2218,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "HU": {
         "kg": 0.2229,
@@ -1662,30 +1662,30 @@
         "date": "2026-12-13"
        },
        "PL": {
-        "kg": 0.2136,
+        "kg": 0.2151,
         "cur": "EUR",
-        "date": "2026-12-13"
+        "date": "2026-12-20"
        },
        "PT": {
-        "kg": 0.2433,
+        "kg": 0.2475,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "RO": {
-        "kg": 0.2162,
+        "kg": 0.2166,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        }
       }
      },
      "trigo": {
       "kg": 1.31,
-      "value": 217.11,
+      "value": 215.88,
       "cur": "€",
       "unit": "t",
       "level": "paises",
       "start": "2026-12-06",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "parts": {
        "AT": {
         "kg": 0.2275,
@@ -1695,12 +1695,12 @@
        "BE": {
         "kg": 0.2079,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "BG": {
         "kg": 0.187,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "CZ": {
         "kg": 0.1985,
@@ -1718,14 +1718,14 @@
         "date": "2026-12-13"
        },
        "ES": {
-        "kg": 0.2554,
+        "kg": 0.2556,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "FI": {
-        "kg": 0.187,
+        "kg": 0.185,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "GR": {
         "kg": 0.235,
@@ -1738,19 +1738,19 @@
         "date": "2026-12-13"
        },
        "IE": {
-        "kg": 0.2703,
+        "kg": 0.2687,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "LT": {
-        "kg": 0.1874,
+        "kg": 0.1888,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "LV": {
-        "kg": 0.1827,
+        "kg": 0.1805,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "NL": {
         "kg": 0.2525,
@@ -1758,30 +1758,30 @@
         "date": "2026-12-13"
        },
        "PL": {
-        "kg": 0.2177,
+        "kg": 0.2183,
         "cur": "EUR",
-        "date": "2026-12-13"
+        "date": "2026-12-20"
        },
        "PT": {
         "kg": 0.263,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "RO": {
-        "kg": 0.1864,
+        "kg": 0.1692,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        }
       }
      },
      "sojaGrao": {
-      "kg": 3.21,
-      "value": 531.84,
+      "kg": 3.08,
+      "value": 509.22,
       "cur": "€",
       "unit": "t",
       "level": "paises",
       "start": "2026-12-13",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "parts": {
        "AT": {
         "kg": 0.58,
@@ -1794,9 +1794,9 @@
         "date": "2026-12-20"
        },
        "HR": {
-        "kg": 0.5062,
+        "kg": 0.4891,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "HU": {
         "kg": 0.5151,
@@ -1807,22 +1807,27 @@
         "kg": 0.532,
         "cur": "EUR",
         "date": "2026-12-20"
+       },
+       "RO": {
+        "kg": 0.4132,
+        "cur": "EUR",
+        "date": "2026-12-27"
        }
       }
      },
      "fareloSoja": {
-      "kg": 3.04,
-      "value": 503.57,
+      "kg": 3.16,
+      "value": 522.75,
       "cur": "€",
       "unit": "t",
       "level": "paises",
       "start": "2026-12-13",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "parts": {
        "AT": {
-        "kg": 0.5474,
+        "kg": 0.6625,
         "cur": "EUR",
-        "date": "2026-12-13"
+        "date": "2026-12-27"
        },
        "DE": {
         "kg": 0.475,
@@ -1832,7 +1837,7 @@
        "ES": {
         "kg": 0.462,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "FR": {
         "kg": 0.473,
@@ -1852,13 +1857,13 @@
       }
      },
      "oleoSoja": {
-      "kg": 8.19,
+      "kg": 8.21,
       "value": 1355.77,
       "cur": "€",
       "unit": "t",
       "level": "paises",
       "start": "2026-12-20",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "parts": {
        "DE": {
         "kg": 1.315,
@@ -1868,7 +1873,7 @@
        "ES": {
         "kg": 1.4073,
         "cur": "EUR",
-        "date": "2026-12-20"
+        "date": "2026-12-27"
        },
        "IT": {
         "kg": 1.345,
@@ -1878,7 +1883,7 @@
       }
      },
      "leite": {
-      "value": 47.44,
+      "value": 47.46,
       "kg": 2.87,
       "cur": "€",
       "unit": "100 kg",
@@ -1888,38 +1893,38 @@
     },
     "sales": {
      "frangoVivo": {
-      "value": 287.41,
-      "kg": 6.6,
+      "value": 290.03,
+      "kg": 6.67,
       "cur": "€",
       "unit": "100 kg",
       "level": "uniao",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "of": "carcass"
      },
      "suino": {
-      "value": 141.7,
-      "kg": 6.59,
+      "value": 141.96,
+      "kg": 6.62,
       "cur": "€",
       "unit": "100 kg",
       "level": "uniao",
-      "date": "2026-12-20",
+      "date": "2026-12-27",
       "of": "carcass"
      },
      "boiGordo": {
-      "value": 649.83,
-      "kg": 39.26,
+      "value": 650.4,
+      "kg": 39.36,
       "cur": "€",
       "unit": "100 kg",
       "level": "uniao",
-      "date": "2026-12-20"
+      "date": "2026-12-27"
      },
      "ovo": {
-      "value": 255.86,
-      "kg": 15.46,
+      "value": 256.37,
+      "kg": 15.52,
       "cur": "€",
       "unit": "100 kg",
       "level": "uniao",
-      "date": "2026-12-20"
+      "date": "2026-12-27"
      }
     }
    },
@@ -1944,8 +1949,8 @@
     ],
     "prices": {
      "milho": {
-      "kg": 1.96,
-      "value": 347.42,
+      "kg": 1.98,
+      "value": 346.59,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -1975,8 +1980,8 @@
       }
      },
      "fareloSoja": {
-      "kg": 2.83,
-      "value": 500.63,
+      "kg": 2.86,
+      "value": 499.85,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -2001,8 +2006,8 @@
       }
      },
      "trigo": {
-      "kg": 1.91,
-      "value": 337.94,
+      "kg": 1.93,
+      "value": 336.85,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -2024,8 +2029,8 @@
     },
     "sales": {
      "suino": {
-      "kg": 10.74,
-      "value": 1900.78,
+      "kg": 10.85,
+      "value": 1897.7,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -2045,8 +2050,8 @@
       }
      },
      "ovo": {
-      "kg": 9.9,
-      "value": 1752.45,
+      "kg": 10.0,
+      "value": 1748.91,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -2071,8 +2076,8 @@
       }
      },
      "boiGordo": {
-      "kg": 46.02,
-      "value": 8146.57,
+      "kg": 46.54,
+      "value": 8140.42,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
@@ -2092,8 +2097,8 @@
       }
      },
      "frangoVivo": {
-      "kg": 7.16,
-      "value": 1267.15,
+      "kg": 7.24,
+      "value": 1266.03,
       "cur": "US$",
       "unit": "t",
       "level": "paises",
