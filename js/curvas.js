@@ -1,8 +1,8 @@
 // The Curves tab and the Phases tab: the same formulation solved again for each value of what the person varies, or for each table of a group.
 // Like the Costs tab (js/run.js), every point is a new formulation with the workbook's own formulas; nothing is estimated between them.
-import { run, costOf, speciesOf, scaleLimit, configure, nutOff } from './run.js?v=20270101c';
-import { moveUnit } from './unidade.js?v=20270101c';
-import { NO_MAX } from './mine.js?v=20270101c';
+import { run, costOf, speciesOf, scaleLimit, configure, nutOff } from './run.js?v=20270102a';
+import { moveUnit } from './unidade.js?v=20270102a';
+import { NO_MAX } from './mine.js?v=20270102a';
 
 // q: what varies. { kind: 'price', i } the price of the ingredient in place i; { kind: 'incl', i } its amount, held; { kind: 'need', fr, side } a requirement (side: min, max, or both
 // when they are the same figure), as a multiple of the table's; { kind: 'field', at, id, scale, step } a figure of the form: at = 'calc' (animal data), 'profit', 'intake' or 'risk' (probability).

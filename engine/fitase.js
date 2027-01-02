@@ -1,5 +1,5 @@
 // The phytases as their makers recommend: contents, energy and range of doses from the makers' tables that the workbooks carry.
-import { equation } from './resposta.js?v=20270101c';
+import { equation } from './resposta.js?v=20270102a';
 
 // The phytases of the swine, broiler and hen workbooks: each nutrient's library cell points to a polynomial in the FTU per kg of feed, fitted by the author to the
 // maker's table. Here they come out as text in x. The range is that of each table, by library index.

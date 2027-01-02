@@ -1,18 +1,19 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101c';
-import { applyToBook } from './sheet.js?v=20270101c';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101c';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101c';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101c';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101c';
-import * as MINE from './mine.js?v=20270101c';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101c';
-import { withProfit } from '../engine/lucro.js?v=20270101c';
-import { batches } from './ficha.js?v=20270101c';
-import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101c';
-import * as UNIT from './unidade.js?v=20270101c';
-import { normsinv } from '../engine/xl.js?v=20270101c';
-import { okCurves } from '../engine/resposta.js?v=20270101c';
-import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101c';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20270102a';
+import { applyToBook } from './sheet.js?v=20270102a';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270102a';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20270102a';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20270102a';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270102a';
+import * as MINE from './mine.js?v=20270102a';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270102a';
+import { withProfit } from '../engine/lucro.js?v=20270102a';
+import { ROWS as SAFE } from './limites-dados.js?v=20270102a';
+import { batches } from './ficha.js?v=20270102a';
+import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270102a';
+import * as UNIT from './unidade.js?v=20270102a';
+import { normsinv } from '../engine/xl.js?v=20270102a';
+import { okCurves } from '../engine/resposta.js?v=20270102a';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270102a';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -170,6 +171,7 @@ function shareURL() {
   const st = last.st, d = { ...(SP.hash ? { a: SP.hash } : {}), s: st.set, m: st.minerals, b: st.batch, i: st.ingredients.map((x) => [x.index, x.cost, x.min, x.max, ...(x.off ? [1] : [])]), ...SP.encode(st) };
   if (CALCS[st.set]) d.c = st.calc[st.set];
   if (UNIT.converted(SP, st)) d.q = st.unit;
+  if (st.safe) d.y = (st.safe.n ? 1 : 0) + (st.safe.i ? 2 : 0);
   if (st.custom) d.u = MINE.pack(st.custom, new Set(st.ingredients.map((x) => x.index)));
   const rc = curvesOn(st); if (rc.length) d.w = rc;
   return location.href.split('#')[0] + '#f=' + btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -196,7 +198,7 @@ function fromHash() { // null: no link; false: a damaged link; else the inputs i
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); }
   const bring = goodCurves((Array.isArray(d.w) ? d.w : []).map((c) => c && { ...c, off: undefined, index: added.map.get(c.index) ?? c.index }), (i) => LIB.includes(i) || added.m.ings.some((y) => y.index === i));
   if (Array.isArray(d.w) && bring.length !== d.w.length) return false;
-  const st = { set: d.s, resp: takeCurves(bring), unit: ['pct', 'amt'].includes(d.q) ? d.q : undefined, minerals: d.m, ingredients: ings, ...extra };
+  const st = { set: d.s, resp: takeCurves(bring), unit: ['pct', 'amt'].includes(d.q) ? d.q : undefined, safe: [1, 2, 3].includes(d.y) ? { n: d.y & 1, i: d.y >> 1 } : undefined, minerals: d.m, ingredients: ings, ...extra };
   if (okNum(d.b, 1e-9, 1e9)) st.batch = d.b;
   const calc = CALCS[d.s];
   if (calc) {
@@ -745,6 +747,7 @@ function saveZ(form) {
 function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-invalid', Number.isNaN(v)); return v === null ? undefined : v; }
 function saveEditor(form) {
   if (form.dataset.kind === 'market') { applyMarket(); return; }
+  if (form.dataset.kind === 'stock') return; // js/estoque.js takes it
   if (form.dataset.kind === 'resp') { resps.now.save(); return; }
   if (form.dataset.kind === 'enz') { resps.now.addMarket(); return; }
   if (form.dataset.kind === 'prices') { extras.now.savePrices(); return; }
@@ -893,10 +896,10 @@ function renderResult(r) {
     </dl>` : '';
   let body = '';
   if (!optimal) body = diagnosis(r);
-  else body = `
+  else body = `${SAFE[SP.id] ? '<div id="safe-banner" hidden></div>' : ''}
     <div class="tabs" role="tablist" aria-label="${esc(L.result)}">
-      ${[['formula', L.tabFormula], ['mix', L.tabMix], ['nutrients', L.tabNutrients], ['charts', L.tabCharts], pf?.sold && ['income', L.tabIncome], pf?.curve.length > 1 && ['profit', L.tabProfit], ['curves', L.tabCurves], tableTotal() > 1 && ['phases', L.tabPhases], !SP.noCosts && ['costs', L.tabCosts], r.st.risk && ['risk', 'Z-score']].filter(Boolean).map(([id, s], k) =>
-        `<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${k === 0}" tabindex="${k === 0 ? 0 : -1}">${esc(s)}</button>`).join('')}
+      ${[['formula', L.tabFormula], ['mix', L.tabMix], ['nutrients', L.tabNutrients], ['charts', L.tabCharts], pf?.sold && ['income', L.tabIncome], pf?.curve.length > 1 && ['profit', L.tabProfit], ['curves', L.tabCurves], tableTotal() > 1 && ['phases', L.tabPhases], !SP.noCosts && ['costs', L.tabCosts], SAFE[SP.id] && ['safe', L.tabSafe], r.st.risk && ['risk', 'Z-score']].filter(Boolean).map(([id, s], k) =>
+        `<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${k === 0}" tabindex="${k === 0 ? 0 : -1}">${esc(s)}${id === 'safe' ? ' <b class="safe-n" id="safe-n" hidden></b>' : ''}</button>`).join('')}
     </div>
     <section role="tabpanel" id="panel-formula" aria-labelledby="tab-formula">${formulaPanel(r)}</section>
     <section role="tabpanel" id="panel-mix" aria-labelledby="tab-mix" hidden>${mixTable(r)}</section>
@@ -907,6 +910,7 @@ function renderResult(r) {
     <section role="tabpanel" id="panel-curves" aria-labelledby="tab-curves" hidden data-pending></section>
     ${tableTotal() > 1 ? '<section role="tabpanel" id="panel-phases" aria-labelledby="tab-phases" hidden data-pending></section>' : ''}
     ${SP.noCosts ? '' : `<section role="tabpanel" id="panel-costs" aria-labelledby="tab-costs" hidden${r.costs ? '' : ' data-pending'}>${costsPanel(r)}</section>`}
+    ${SAFE[SP.id] ? '<section role="tabpanel" id="panel-safe" aria-labelledby="tab-safe" hidden data-pending></section>' : ''}
     ${r.st.risk ? `<section role="tabpanel" id="panel-risk" aria-labelledby="tab-risk" hidden${r.modes ? '' : ' data-pending'}>${riskPanel(r)}</section>` : ''}`;
   const actions = optimal ? `<div class="actions">
       <button type="button" class="act" id="save"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h8v12.4l-4-3-4 3z"/></svg><span class="act-t">${esc(L.save)}</span></button>
@@ -915,7 +919,7 @@ function renderResult(r) {
       <button type="button" class="act" id="excel" title="${esc(L.excelHint)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11"/></svg><span class="act-t">Excel</span></button></div>` : '';
   box.innerHTML = `${actions}<div class="result-head">${tag}${facts}</div><p class="stale-note" aria-live="polite">${esc(L.stale)}</p>${body}
     <p class="print-only print-id">${esc(L.identification)}: ${esc(L.g[groupOf(set).id])} · ${esc(setName)} · ${esc(fill(L.printedOn, { d: new Date().toLocaleString(loc()) }))}</p>`;
-  wholeText(box); if (optimal && s.resp?.length) withResp((X) => X.result(r));
+  wholeText(box); if (optimal && SAFE[SP.id]) { if (safes.now) safes.now.show(r); else withSafes((X) => { if (last === r) X.show(r); }); } if (safeAt) backToSafe(); if (optimal) stocks.now?.mix(); if (optimal && s.resp?.length) withResp((X) => X.result(r));
   if (pf?.curve.length > 1) bindCurve($('.pcurve', box), pf);
   if (optimal) {
     const tg = $('.tag', box);
@@ -961,6 +965,10 @@ function refreshCompare() { // the saved list changed: redraw the Formula tab if
 const mixState = () => (state.mix ??= { cap: 0, step: 0, n: 0, kg: 0, days: 0 }); // the mixer, the scale and the animals: they belong to the farm, not to the formula
 const batchKg = (r) => (SP.herd ? state.batch * r.total : state.batch); // herds: the batch is a number of animals, for one day
 const MIX_STEPS = [0, 1, 5, 10, 50, 100, 500, 1000]; // the scale's division, in g
+function mixOf(r) { // the kg of each ingredient in the whole mixture, as the scale shows them (herds: for one day)
+  const total = r.s.E.reduce((a, b) => a + b, 0), B = batchKg({ total }), M = state.mix ?? {}, rows = r.st.ingredients.map((x, i) => ({ index: x.index, e: r.s.E[i] })).filter((o) => o.e > 1e-9), b = batches(rows.map((o) => (B * o.e) / total), M.cap, (M.step ?? 0) / 1000);
+  return rows.map((o, k) => ({ index: o.index, kg: b.rows[k].kg * b.n })).filter((o) => o.kg > 0);
+}
 function mixTable(r) {
   const { s, st } = r, L = t(), total = s.E.reduce((a, b) => a + b, 0), herd = SP.herd, B = batchKg({ total }), M = state.mix ?? {};
   const rows = st.ingredients.map((x, i) => ({ x, e: s.E[i] })).filter((o) => o.e > 1e-9).sort((a, b) => b.e - a.e), b = batches(rows.map((o) => (B * o.e) / total), M.cap, (M.step ?? 0) / 1000), many = b.n > 1, step = (M.step ?? 0) / 1000;
@@ -975,11 +983,11 @@ function mixTable(r) {
     <table class="data mix"><thead><tr><th scope="col">${esc(L.ingredient)}</th><th scope="col" class="n">${esc(many ? L.mixEach : 'kg')}</th><th scope="col" class="n">g</th>${many ? `<th scope="col" class="n">${esc(L.mixAll)}</th>` : ''}<th scope="col" class="n opt">%</th></tr></thead>
     <tbody>${rows.map(({ x, e }, k) => { const { kg, off: o } = b.rows[k]; return `<tr><th scope="row">${esc(ingName(x.index))}${off(o)}</th><td class="n fig">${fmt(kg, dec)}</td><td class="n fig">${kg <= 1 ? fmt(kg * 1000, step > 0 ? 0 : kg < 0.01 ? 3 : 1) : ''}</td>${many ? `<td class="n fig">${fmt(kg * b.n, 3)}</td>` : ''}<td class="n fig opt">${fmt(e * 100 / total, 3)}</td></tr>`; }).join('')}</tbody>
     <tfoot><tr><th scope="row">${esc(L.total)}</th><td class="n fig">${fmt(b.each, 3)}</td><td></td>${many ? `<td class="n fig">${fmt(b.each * b.n, 3)}</td>` : ''}<td class="n fig opt">${fmt(100, 3)}</td></tr></tfoot></table>
-    ${step > 0 ? `<p class="legend">${esc(L.mixNote)}</p>` : ''}`;
+    ${step > 0 ? `<p class="legend">${esc(L.mixNote)}</p>` : ''}<div class="stk-mix" id="stock-mix">${stocks.now ? '' : `<button type="button" class="act" data-stk-first>${esc(stockKept() ? L.stOpen : L.stStart)}</button><span class="stk-hint">${esc(L.stHint)}</span>`}</div>`;
 }
 let mixOpen = false;
 function reMix(el) { // the sheet again, with the cursor where it was
-  const p = $('#panel-mix'); if (!p || !last) return; const keep = el?.selectionStart, id = el?.id; book = last.p.book; mixOpen = !!$('.mix-calc', p)?.open; p.innerHTML = mixTable(last); wholeText(p);
+  const p = $('#panel-mix'); if (!p || !last) return; const keep = el?.selectionStart, id = el?.id; book = last.p.book; mixOpen = !!$('.mix-calc', p)?.open; p.innerHTML = mixTable(last); wholeText(p); stocks.now?.mix();
   const b = id && $('#' + id); if (b) { b.focus(); if (keep != null && b.setSelectionRange) b.setSelectionRange(keep, keep); }
 }
 function useAnimals() { const M = mixState(), v = M.n * (M.kg || (last?.daily ? last.total / 1000 : 0)) * M.days; if (!(v > 0)) return; state.batch = +v.toPrecision(6); save(); reMix(null); $('#mix-use')?.focus(); }
@@ -995,17 +1003,34 @@ const theApp = { // what js/extras.js sees of this page
   short, baseCell: (s, a) => baseCell(s, a), mineIng: (i) => mineIng(i), respCols: () => MINE.respCols(json, SP), respSources: () => zSources(), respChanged: () => respChanged(), libUnit: (col) => kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''), room: () => state.ingredients.length < maxIngs(), respSheet: (r) => resps.now?.sheet(r),
   newIng: (name) => { const index = MINE.newIndex(SP, baseCell, mine); if (index != null) mine.ings.push({ index, name, v: {} }); return index; }, commitMine: () => commitMine(),
   addIng: (index) => { state.ingredients.push({ index, cost: null, min: 0, max: UNIT.libLimit(SP, state, SP.libMax(baseCell, index)) }); renderIngredients(); toast(fill(t().zPrice, { x: ingName(index) })); },
+  kin: () => kin(), prog: (id) => progOf(id)?.id ?? id, progName: (id) => { const a = ANIMALS.find((q) => q.progs.some((p) => p.id === id)), p = progOf(id); return !a ? id : p.goals?.includes('gatos') ? animalName(t(), a) : spName(t(), id); }, mixOf: (r) => mixOf(r), formulaName: (r) => `${t().g[groupOf(r.set).id]} · ${setLabel(r.set, (a) => cell('Nutrientes', a), t(), loc())}`,
   get SP() { return SP; }, get lang() { return lang; }, get state() { return state; }, get last() { return last; }, get json() { return json; }, get GROUPS() { return GROUPS; }, get CALCS() { return CALCS; },
 };
 const resps = { now: null, coming: null };
 async function withResp(go) {
-  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270101c').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(resps.now);
 }
 async function withExtras(go) {
-  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101c').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(extras.now);
 }
+// The stock of ingredients (js/estoque.js): loaded at the opening only by who keeps one.
+const stocks = { now: null, coming: null };
+const stockKept = () => { try { return localStorage.getItem('ppfr-estoque') !== null; } catch { return false; } };
+async function withStock(go) {
+  try { stocks.now ??= await (stocks.coming ??= import('./estoque.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { stocks.coming = null; console.error(e); if (go) toast(t().extraFail); return; }
+  stocks.now.refresh(); return go?.(stocks.now);
+}
+// The safety limits (js/limites.js): the tab and the warning above the tabs.
+const safes = { now: null, coming: null };
+async function withSafes(go) {
+  try { safes.now ??= await (safes.coming ??= import('./limites.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { safes.coming = null; console.error(e); const p = $('#panel-safe'); if (p) p.innerHTML = `<p class="legend">${esc(t().extraFail)}</p>`; return; }
+  return go?.(safes.now);
+}
+function setSafe(k, on) { const s = { ...state.safe, [k]: on ? 1 : 0 }; if (s.n || s.i) state.safe = s; else delete state.safe; touch(); if (ready) { safeAt = k; $('#setup').requestSubmit(); } }
+let safeAt = null; // the option just changed: the new result opens on its tab, with the cursor on it
+function backToSafe() { const k = safeAt; safeAt = null; const b = $('#tab-safe'); if (b) selectTab(b); (b ? $(`[data-safe="${k}"]`) : $('[data-safe-off]'))?.focus(); }
 function openExtra(id) { const r = last, p = $('#panel-' + id); if (p && !extras.now) p.innerHTML = `<p class="legend" role="status">${esc(t().loading)}</p>`; return withExtras((X) => X[id](r)); }
 
 let onlyActive = false;
@@ -1217,7 +1242,7 @@ function diagnosis({ diag, s, st }) {
     const more = all.length - 10;
     if (all.length) items = `<p>${esc(L.closest)}</p><ul>${all.slice(0, 10).map((x) => x.html).join('')}</ul>${more > 0 ? `<p class="more">${esc(fill(L.more, { n: more }))}</p>` : ''}<p>${esc(L.tryFix)}</p>`;
   }
-  return `<div class="alert" role="alert"><p class="alert-title">${esc(L.infeasible)}</p>${items}${st?.risk && st.risk.mode !== 'none' && !diag?.bounds && diag?.total == null ? `<p>${esc(fill(L.riskFix, { p: plain(st.risk.p) }))}</p>` : ''}</div>`;
+  return `<div class="alert" role="alert"><p class="alert-title">${esc(L.infeasible)}</p>${items}${st?.risk && st.risk.mode !== 'none' && !diag?.bounds && diag?.total == null ? `<p>${esc(fill(L.riskFix, { p: plain(st.risk.p) }))}</p>` : ''}${st?.safe && SAFE[SP.id] ? `<p>${esc(L.safeFix)}</p><button type="button" class="act" data-safe-off>${esc(L.safeOff)}</button>` : ''}</div>`;
 }
 
 function markStale() {
@@ -1255,7 +1280,7 @@ function renderUnits() { // the heading of the limits and the note under the lis
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101c" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270102a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1270,10 +1295,11 @@ function setBusy(on) {
   b.disabled = !ready || working;
   b.querySelector('span').textContent = !ready ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
-function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderResp(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
+function renderAll() { renderPage(); stocks.now?.refresh(); }
+function renderPage() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderResp(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20270101c'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20270102a'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1312,6 +1338,7 @@ function spot(sels) { // close the guide and point at the part of the page a ste
 }
 function bindGuide() {
   document.addEventListener('click', (e) => {
+    if (e.target.closest('#stock, [data-stk-first]')) { withStock((X) => X.open()); return; }
     if (e.target.closest('[data-howto]')) { e.preventDefault(); openGuide(); return; }
     if (e.target.closest('[data-sources]')) { e.preventDefault(); openSources(); return; }
     if (e.target.closest('#guide [data-close]')) { $('#guide').close(); return; }
@@ -1350,6 +1377,8 @@ function bind() {
     const dr = e.target.closest('[data-del-resp]'); if (dr) { const c = state.resp[+dr.dataset.delResp]; if (c?.mk && mineIng(c.index)) { if (delIng(c.index)) { if (ed().open) ed().close(); commitMine(); $('#new-resp').focus(); } return; } // an enzyme of the market: the ingredient came with the curve, and is nothing without it
       if (c && confirm(fill(t().respDel, { x: ingName(c.index) }))) { state.resp = state.resp.filter((y) => y !== c); if (ed().open) ed().close(); respChanged(); $('#new-resp').focus(); } return; }
     if (e.target.closest('#new-z')) { editZ(null); return; }
+    if (e.target.closest('[data-safe-see]')) { const b = $('#tab-safe'); selectTab(b); b.focus(); return; }
+    if (e.target.closest('[data-safe-off]')) { delete state.safe; touch(); if (ready) $('#setup').requestSubmit(); return; }
     const ur = e.target.closest('[data-use-risk]'); if (ur) { setRisk(ur.dataset.useRisk); if (ready) $('#setup').requestSubmit(); return; }
     if (e.target.closest('#ed-cv-go')) { zFill(); return; }
     const ez = e.target.closest('[data-edit-z]'); if (ez) { editZ(+ez.dataset.editZ); return; }
@@ -1374,6 +1403,7 @@ function bind() {
     if (el.closest('.sel')) wholeText(el.closest('.sel'));
     if (el.id === 'set') { turning++; const st = withSet(state, el.value, json, baseCell); Object.assign(state, { unit: undefined }, st); renderAnimal(); renderIngredients(); renderUnits(); touch(); return; }
     if (el.name === 'unit') { setUnit(el.value); return; }
+    if (el.dataset.safe) { setSafe(el.dataset.safe, el.checked); return; }
     if (el.dataset.use) { const x = state.ingredients[+el.dataset.use]; if (el.checked) delete x.off; else x.off = true; el.closest('tr').classList.toggle('is-off', !el.checked); if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); if (state.resp?.length) renderResp(); touch(); return; }
     if (el.dataset.resp) { const c = state.resp[+el.dataset.resp]; if (el.checked) { delete c.off; for (const o of state.resp) if (o !== c && o.index === c.index) o.off = true; } else c.off = true; respChanged(); document.querySelector(`[data-resp="${el.dataset.resp}"]`)?.focus(); return; }
     if (el.id === 'mix-step') { mixState().step = +el.value; save(); reMix(el); return; }
@@ -1484,7 +1514,7 @@ function openSaved(id) {
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); renderMine(); }
   st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
   const resp = takeCurves(goodCurves(curvesOn({ ...f.st }).map((c) => ({ ...c, index: added.map.get(c.index) ?? c.index }))));
-  Object.assign(state, { unit: undefined }, SP.upgrade?.(st) ?? st, { species: SP.id, resp });
+  Object.assign(state, { unit: undefined, safe: undefined }, SP.upgrade?.(st) ?? st, { species: SP.id, resp });
   before = null; renderMarket();
   save(); renderAnimal(); renderIngredients(); renderUnits(); renderResp(); touch();
   if (ready) $('#setup').requestSubmit();
@@ -1501,7 +1531,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101c`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101c', 'vendor/highs.mjs?v=20270101c', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270102a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270102a', 'vendor/highs.mjs?v=20270102a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1512,7 +1542,7 @@ async function start() {
     if (link === false) history.replaceState(null, '', location.pathname);
     $('#pick').hidden = false; $('.work').hidden = true;
     renderAll();
-    bindGuide();
+    bindGuide(); if (stockKept()) withStock();
     prefetchSolver();
     document.addEventListener('click', (e) => {
       const lg = e.target.closest('[data-lang]');
@@ -1526,7 +1556,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20270101c')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20270102a')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -1536,7 +1566,7 @@ async function start() {
   state = load();
   const shared = fromHash();
   if (shared) { Object.assign(state, shared); save(); }
-  renderAll(); bind(); bindGuide();
+  renderAll(); bind(); bindGuide(); if (stockKept()) withStock();
   document.documentElement.classList.remove('loading');
   if (shared !== null) toast(shared ? t().fromLink : t().linkBad);
   addEventListener('hashchange', () => { // a link pasted into a tab that already has the app open

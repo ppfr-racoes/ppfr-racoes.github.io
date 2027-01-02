@@ -1,10 +1,10 @@
 // Response curves (diminishing returns), what the page loads only when wanted: the editor of a curve and, under the formula, the dose that the
 // program found on it. The equations and their reading are in engine/resposta.js; the curves are kept in state.resp. `app`: what js/app.js lends.
-import { equation, contentOf, perShare, faultOf, fit, STOPS, DOSES } from '../engine/resposta.js?v=20270101c';
-import { bookCurve } from '../engine/fitase.js?v=20270101c';
-import { enzymes, curveOf, kindOf, fixed, KINDS, SRC } from './enzimas.js?v=20270101c';
-import { nice, decimals } from './extras.js?v=20270101c';
-import { X as TEXT } from './rendimentos-textos.js?v=20270101c';
+import { equation, contentOf, perShare, faultOf, fit, STOPS, DOSES } from '../engine/resposta.js?v=20270102a';
+import { bookCurve } from '../engine/fitase.js?v=20270102a';
+import { enzymes, curveOf, kindOf, fixed, KINDS, SRC } from './enzimas.js?v=20270102a';
+import { nice, decimals } from './extras.js?v=20270102a';
+import { X as TEXT } from './rendimentos-textos.js?v=20270102a';
 
 export function setup(app) {
   const { $, esc, fmt, auto, plain, parseNum, fill, ingName, nutName, ed } = app, x = () => TEXT[app.lang], L = () => app.t();

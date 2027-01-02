@@ -1,11 +1,12 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20270101c';
-import { apply, respCols } from './mine.js?v=20270101c';
-import { native } from './unidade.js?v=20270101c';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101c';
-import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270101c';
-import { isPhytase, makerCurve } from '../engine/fitase.js?v=20270101c';
+import { SPECIES } from './species.js?v=20270102a';
+import { apply, respCols } from './mine.js?v=20270102a';
+import { native } from './unidade.js?v=20270102a';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270102a';
+import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270102a';
+import { isPhytase, makerCurve } from '../engine/fitase.js?v=20270102a';
+import { rules, caps, letterOf, ROWS as SAFE } from './limites-dados.js?v=20270102a';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -20,6 +21,8 @@ export const configure = (p, all) => {
   if (asked.risk?.mode === 'ing' && S.zFeeds) S.cvs ? lower(p, asked, S) : adjust(p, S, st);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
   p.useCurves(curves(), st.ingredients.length);
+  const on = all.safe, id = S.id; // the safety limits, when asked for (js/limites-dados.js)
+  if ((on?.n || on?.i) && SAFE[id]) p.safe = { n: st.ingredients.length, dm: SAFE[id].dm, letter: letterOf, rules: on.n ? rules(S, id, all.set, all) : [], caps: on.i ? caps(S, id, all.set, all) : [] };
 };
 // The response curves of the ingredients in the formula (engine/resposta.js): st.resp = [{ index, u, act, min, max, eq: { library column: { t: equation, r: 1 when it
 // gives what the feed receives } } }]. Read twice: the library's figures before the Z-score of the ingredients lowers them, and after, as the curves are lowered by as much.

@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270101c';
-import { solveLP } from './lp.js?v=20270101c';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270102a';
+import { solveLP } from './lp.js?v=20270102a';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const SLOPES = new WeakMap(); // workbook -> library cell -> Formular column -> what one unit of that cell gives to it (see slopes)
@@ -126,6 +126,16 @@ export class PPFR {
     const row = (i, p, sense) => cons.push({ r: 0, sense, coef: this.shares.map((_, j) => (j === i ? 1 - p : -p)), rhs: 0, hard: true, share: true });
     for (const { i, lo, hi } of this.shares) { if (lo > 0) row(i, lo, '>='); if (hi > 0 && hi < 1) row(i, hi, '<='); }
   }
+  // Safety limits (js/limites-dados.js), when the person wants the formula inside them: safe = { rules: [{ a, b, k, dry, sense, lim }], caps: [{ i, hi, dry }], dm }. Each rule is
+  // k x (supply of row a) <= (or >=) lim x (supply of row b, or the dry matter), a row of the model in the amounts themselves; each cap, a largest share of the feed (of its dry matter with `dry`).
+  addSafe({ cons, lo }) { // after the n ingredients there may be other variables (milk), which are not feed, and after lo what the response curves supply
+    const S = this.safe; if (!S || cons.some((c) => c.safe)) return;
+    const n = S.n, rows = lo.map((_, i) => 8 + i), full = this.fullScale();
+    const col = (fr) => this.column(S.letter(this.json, fr), rows).map((c, i) => (i < n || i >= lo.length ? c : 0)), dry = col(S.dm).map((c, i) => (i >= n ? 0 : c > 0 ? c : 1));
+    const row = (sense, coef) => { const most = Math.max(...coef.map(Math.abs)); if (most > 0) cons.push({ r: 0, sense, coef: coef.map((c) => (c * 1000) / (most * full)), rhs: 0, hard: true, safe: true }); };
+    for (const { a, b, k, dry: asDry, sense, lim } of S.rules) { const A = col(a), D = b === 'dm' ? dry : col(b); row(sense, A.map((c, i) => k * (asDry ? c * (dry[i] ?? 0) : c) - lim * (D[i] ?? 0))); }
+    for (const { i, hi, dry: asDry } of S.caps ?? []) row('<=', dry.map((d, j) => (j >= n ? 0 : ((j === i ? 1 : 0) - hi) * (asDry ? d : 1))));
+  }
   sharesFault() { // percentages that no formula can have: a minimum above its maximum, or a sum that cannot be 100%
     const s = this.shares; if (!s) return null;
     const bounds = s.filter((x) => x.lo > x.hi).map((x) => x.i), sum = (k) => s.reduce((t, x) => t + x[k], 0) * 100;
@@ -133,7 +143,7 @@ export class PPFR {
   }
   solveModel(model) {
     const lp = (m) => (this.curves ? this.solveDoses(m) : solveLP(this.highs, m));
-    this.addShares(model);
+    this.addShares(model); this.addSafe(model);
     if (!this.risk) return lp(model);
     this.knownCuts(model);
     let res = lp(model), E;
@@ -369,7 +379,7 @@ export class PPFR {
   // (scaled) total violation. The amounts found are written back so Excel's formulas show how close the feed gets.
   diagnose(model) {
     const fault = this.sharesFault(); if (fault) return fault;
-    this.addShares(model);
+    this.addShares(model); this.addSafe(model);
     if (this.risk) this.knownCuts(model);
     let d = this.slack(model);
     if (!this.risk || !d.E) return d;
