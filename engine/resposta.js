@@ -82,7 +82,7 @@ export function okCurves(list, has, cols) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0, out = [];
   for (const c of Array.isArray(list) ? list.slice(0, 40) : []) {
     if (!c || !has(c.index) || !DOSES.includes(c.u) || (c.u === 'act' && !num(c.act)) || !num(c.min) || !num(c.max) || !c.eq || typeof c.eq !== 'object') continue;
-    const d = { index: c.index, u: c.u, ...(c.u === 'act' ? { act: c.act, un: String(c.un ?? 'FTU').slice(0, 8) } : {}), min: c.min, max: c.max, ...(c.off ? { off: true } : {}), eq: {} };
+    const d = { index: c.index, ...(/^[a-z]{3}-[a-z]{1,9}$/.test(c.mk) ? { mk: c.mk } : {}), u: c.u, ...(c.u === 'act' ? { act: c.act, un: String(c.un ?? 'FTU').slice(0, 8) } : {}), min: c.min, max: c.max, ...(c.off ? { off: true } : {}), eq: {} };
     if (c.u !== 'day' && c.max > perShare(d) * (1 + 1e-9)) continue;
     for (const [col, e] of Object.entries(c.eq)) try { const t = equation(e.t); if (cols.includes(col) && !STOPS.has(faultOf(d, { f: t.f, r: e.r }))) d.eq[col] = { t: t.text, ...(e.r ? { r: 1 } : {}) }; } catch {}
     if (Object.keys(d.eq).length) out.push(d);

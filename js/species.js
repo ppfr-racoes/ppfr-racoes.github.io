@@ -2,32 +2,32 @@
 // layer), PPFR Poedeiras e codornas (version 2, August 2024) and, for cattle, PPFR Bovinos de leite and Bovinos de corte; PPFR Dogcat, PPFR Equinos,
 // PPFR Peixes, PPFR Coelhos, PPFR Avestruz, PPFR Aves, PPFR Suplemento Mineral and PPFR Suplemento Vitamínico.
 // Everything the app does differently per species lives here; the cells named are the workbooks' own.
-import { PPFR } from '../engine/ppfr.js?v=20270101b';
-import { Frango } from '../engine/frango.js?v=20270101b';
-import { Lucro } from '../engine/lucro.js?v=20270101b';
-import { STRAINS } from '../engine/cortes.js?v=20270101b';
-import { Poedeiras } from '../engine/poedeiras.js?v=20270101b';
-import { Leite, nextCol } from '../engine/leite.js?v=20270101b';
-import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20270101b';
-import { feedName, BANNED } from './names-leite.js?v=20270101b';
-import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20270101b';
-import * as BEEF from './names-corte.js?v=20270101b';
-import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20270101b';
-import * as PET from './names-pet.js?v=20270101b';
-import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20270101b';
-import * as HORSE from './names-equinos.js?v=20270101b';
-import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20270101b';
-import * as FISH from './names-peixes.js?v=20270101b';
-import * as RABBIT from './names-coelhos.js?v=20270101b';
-import * as BIRD from './names-aves.js?v=20270101b';
-import * as SUPP from './names-suplementos.js?v=20270101b';
-import { colNum, colStr } from '../engine/xl.js?v=20270101b';
-import { RISK, RISK_CV, okRisk } from './zscore.js?v=20270101b';
-import * as SW from './sets.js?v=20270101b';
-import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20270101b';
-import * as SHEET_SW from './sheet.js?v=20270101b';
-import * as SHEET_FR from './sheet-frango.js?v=20270101b';
-import * as SHEET_PO from './sheet-poedeiras.js?v=20270101b';
+import { PPFR } from '../engine/ppfr.js?v=20270101c';
+import { Frango } from '../engine/frango.js?v=20270101c';
+import { Lucro } from '../engine/lucro.js?v=20270101c';
+import { STRAINS } from '../engine/cortes.js?v=20270101c';
+import { Poedeiras } from '../engine/poedeiras.js?v=20270101c';
+import { Leite, nextCol } from '../engine/leite.js?v=20270101c';
+import { LeiteLucro, FEEDS, BLANK } from '../engine/leitelucro.js?v=20270101c';
+import { feedName, BANNED } from './names-leite.js?v=20270101c';
+import { Corte, MILK, CALF23 } from '../engine/corte.js?v=20270101c';
+import * as BEEF from './names-corte.js?v=20270101c';
+import { Pet, Gato, BLANK as PET_BLANK } from '../engine/pet.js?v=20270101c';
+import * as PET from './names-pet.js?v=20270101c';
+import { Equinos, split, BLANK as EQ_BLANK } from '../engine/equinos.js?v=20270101c';
+import * as HORSE from './names-equinos.js?v=20270101c';
+import { Peixes, Coelhos, Avestruz, Exoticas, Suplemento, SuplementoCompleto } from '../engine/peixes.js?v=20270101c';
+import * as FISH from './names-peixes.js?v=20270101c';
+import * as RABBIT from './names-coelhos.js?v=20270101c';
+import * as BIRD from './names-aves.js?v=20270101c';
+import * as SUPP from './names-suplementos.js?v=20270101c';
+import { colNum, colStr } from '../engine/xl.js?v=20270101c';
+import { RISK, RISK_CV, okRisk } from './zscore.js?v=20270101c';
+import * as SW from './sets.js?v=20270101c';
+import { EXAMPLE_PRICES, MILK_PRICE } from './precos.js?v=20270101c';
+import * as SHEET_SW from './sheet.js?v=20270101c';
+import * as SHEET_FR from './sheet-frango.js?v=20270101c';
+import * as SHEET_PO from './sheet-poedeiras.js?v=20270101c';
 
 export const served = (f) => f.replace('engine/', 'engine/leve/'); // the workbook the site downloads: without the values Excel saved (tools/planilhas.mjs)
 const trim = (v) => String(v ?? '').trim();
@@ -56,7 +56,7 @@ const suinos = {
   libMax: (get, index) => get('Ingredientes', 'E' + (47 + index)) ?? 10000,
   // What users may add (js/mine.js): the empty library rows 349..748 (Ingredientes B unlocked) and the spare
   // nutrients Nutrientes 162..166 = Formular 164..168, with a minimum and a maximum in the Solver (I163:I168, J164:J168).
-  rowOf: (index) => 47 + index, free: [302, 701], activity: { col: 'BY', rows: [78, 77], pasted: { H: 'FY' } }, nutSlots: [164, 165, 166, 167, 168], nutMax: true,
+  rowOf: (index) => 47 + index, free: [302, 701], activity: { col: 'BY', rows: [78, 77], p: ['BX', 'K'], pasted: { H: 'FY' } }, nutSlots: [164, 165, 166, 167, 168], nutMax: true,
   nutName(get, fr, lang) { // the workbook's translation table sits 1719 rows below Nutrientes
     const pt = trim(get('Formular', 'H' + fr));
     if (lang === 'pt') return pt;
@@ -155,7 +155,7 @@ const frango = {
   libMax: (get, index) => get('Ingredientes', 'E' + (44 + index)) ?? 100,
   // What users may add (js/mine.js): the empty library rows 349..554 (Ingredientes B unlocked; 343..348 are Z-score helpers)
   // and the spare nutrients Nutrientes 87..90 and 103..105 = Formular 89..92 and 105..107, minimum only in the Solver.
-  rowOf: (index) => 44 + index, free: [305, 510], activity: { col: 'CW', rows: [102, 104] }, nutSlots: [89, 90, 91, 92, 105, 106, 107], nutMax: false,
+  rowOf: (index) => 44 + index, free: [305, 510], activity: { col: 'CW', rows: [102, 104], p: ['CY', 'J'] }, nutSlots: [89, 90, 91, 92, 105, 106, 107], nutMax: false,
   nutName(get, fr, lang) { // Nutrientes row fr - 2; its translations 182 rows below (B pt, C es, D en)
     const pt = trim(get('Formular', 'H' + fr));
     if (lang === 'pt') return pt;
@@ -305,7 +305,7 @@ const poedeiras = {
   libMax: (get, index) => get('Ingredientes', 'E' + (44 + index)) ?? 1000,
   // What users may add (js/mine.js): the empty library rows 340..546 and the spare nutrients Nutrientes 167..171
   // = Formular 168..172, minimum only in the Solver (I168:I172 <= J168:J172).
-  rowOf: (index) => 44 + index, free: [296, 502], activity: { col: 'CP', rows: [95, 97] }, nutSlots: [168, 169, 170, 171, 172], nutMax: false,
+  rowOf: (index) => 44 + index, free: [296, 502], activity: { col: 'CP', rows: [95, 97], p: ['CR', 'K'] }, nutSlots: [168, 169, 170, 171, 172], nutMax: false,
   nutName(get, fr, lang) { // Ingredientes rows 1..3 from column KZ: the nutrient names in PT, ES and EN, column = Formular row + 304
     const pt = trim(get('Formular', 'H' + fr));
     if (lang === 'pt' || fr === 9) return pt; // row 9 names the energy set chosen, in both languages

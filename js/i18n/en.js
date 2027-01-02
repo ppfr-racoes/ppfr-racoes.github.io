@@ -195,8 +195,11 @@ export default {
   // response curves (js/rendimentos.js)
   respTitle: "Diminishing returns",
   respLead: "The effect of some ingredients, such as phytase, gets smaller as the dose increases. Enter the equation for this response, for any ingredient and nutrient, and the program calculates the most economical dose.",
+  respLeadEnz: "Enzymes on the market are also available with values ready to use.",
   respNew: "New response curve",
+  respEnz: "Enzymes on the market",
   respMeta: "Dose from {a} to {b} {u} · nutrients: {n}",
+  respMetaOne: "Dose of {a} {u} · nutrients: {n}",
   respOut: "not in the feed list",
   respDel: "Delete the response curve of “{x}”?",
   respDay: "The response curve of {x} uses a dose per animal per day, which applies only to daily requirements. Change the unit of the dose or untick the curve.",

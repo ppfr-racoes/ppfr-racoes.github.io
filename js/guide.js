@@ -192,6 +192,7 @@ const pt = {
         do: [
           'Em Rendimentos decrescentes, clique em Nova curva de resposta e selecione o ingrediente. Nas fitases de suínos, frangos e poedeiras, as equações da planilha original podem ser carregadas com um clique.',
           'Informe a unidade da dose, a menor e a maior dose e, para cada nutriente, a equação em função da dose (x). Se houver apenas uma tabela de doses e valores, o programa calcula a equação.',
+          { z: '', suinos: 'As fitases da biblioteca já seguem a tabela do respectivo fabricante, sem necessidade de informar a curva. Para incluir outra enzima com valores prontos, clique em Enzimas do mercado, selecione o produto e informe o preço na lista.', frango: 'As fitases da biblioteca já seguem a tabela do respectivo fabricante, sem necessidade de informar a curva. Para incluir outra enzima com valores prontos, clique em Enzimas do mercado, selecione o produto e informe o preço na lista.' },
           'Clique em Salvar e em Formular. A dose encontrada e o gráfico aparecem na aba Fórmula, abaixo da lista de ingredientes.',
         ],
         why: 'O efeito de aditivos como a fitase diminui à medida que a dose aumenta. Com a equação, o programa compara o valor de cada acréscimo de dose com o respectivo custo e indica a dose mais econômica.' },
@@ -386,6 +387,7 @@ const en = {
         do: [
           'Under Diminishing returns, click New response curve and select the ingredient. For the phytases of swine, broilers and laying hens, the equations of the original workbook can be loaded with one click.',
           'Enter the unit of the dose, the smallest and the largest dose and, for each nutrient, the equation in the dose (x). If only a table of doses and values is available, the program calculates the equation.',
+          { z: '', suinos: 'The phytases of the library already follow the table of their maker, with no need to enter a curve. To add another enzyme with values ready to use, click Enzymes on the market, select the product and enter its price in the list.', frango: 'The phytases of the library already follow the table of their maker, with no need to enter a curve. To add another enzyme with values ready to use, click Enzymes on the market, select the product and enter its price in the list.' },
           'Click Save and then Formulate. The dose found and the chart appear in the Formula tab, below the list of ingredients.',
         ],
         why: 'The effect of additives such as phytase gets smaller as the dose increases. With the equation, the program compares the value of each increase in dose with its cost and gives the most economical dose.' },
@@ -580,6 +582,7 @@ const es = {
         do: [
           'En Rendimientos decrecientes, haga clic en Nueva curva de respuesta y seleccione el ingrediente. En las fitasas de cerdos, pollos y ponedoras, las ecuaciones de la planilla original se pueden cargar con un clic.',
           'Informe la unidad de la dosis, la dosis menor y la mayor y, para cada nutriente, la ecuación en función de la dosis (x). Si solo hay una tabla de dosis y valores, el programa calcula la ecuación.',
+          { z: '', suinos: 'Las fitasas de la biblioteca ya siguen la tabla de su fabricante, sin necesidad de informar la curva. Para incluir otra enzima con valores listos, haga clic en Enzimas del mercado, seleccione el producto e informe el precio en la lista.', frango: 'Las fitasas de la biblioteca ya siguen la tabla de su fabricante, sin necesidad de informar la curva. Para incluir otra enzima con valores listos, haga clic en Enzimas del mercado, seleccione el producto e informe el precio en la lista.' },
           'Haga clic en Guardar y en Formular. La dosis encontrada y el gráfico aparecen en la pestaña Fórmula, debajo de la lista de ingredientes.',
         ],
         why: 'El efecto de aditivos como la fitasa disminuye a medida que aumenta la dosis. Con la ecuación, el programa compara el valor de cada aumento de dosis con su costo e indica la dosis más económica.' },

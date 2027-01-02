@@ -1,10 +1,11 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20270101b';
-import { apply } from './mine.js?v=20270101b';
-import { native } from './unidade.js?v=20270101b';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101b';
-import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270101b';
+import { SPECIES } from './species.js?v=20270101c';
+import { apply, respCols } from './mine.js?v=20270101c';
+import { native } from './unidade.js?v=20270101c';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101c';
+import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270101c';
+import { isPhytase, makerCurve } from '../engine/fitase.js?v=20270101c';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -25,18 +26,30 @@ export const configure = (p, all) => {
 const kgOf = (S) => (S.unit === 'kg' ? 1 : 0.001);
 const inUse = (S, st, c) => { const own = (i) => st.custom?.ings.find((y) => y.index === i)?.z?.from === c.index, at = (f) => st.ingredients.findIndex((x) => !x.off && f(x.index)), i = at((v) => v === c.index); return i >= 0 ? i : at(own); }; // or the person's Z-score of it
 function curvesOf(p, S, asked, st) {
-  const all = (asked.resp ?? []).filter((c) => !c.off && inUse(S, asked, c) >= 0 && Object.keys(c.eq).length), at = (a) => Number(p.book.get('Ingredientes', a)) || 0, w = kgOf(S);
+  const all = [...(asked.resp ?? []), ...makerCurves(p, S, asked)].filter((c) => !c.off && inUse(S, asked, c) >= 0 && Object.keys(c.eq).length), at = (a) => Number(p.book.get('Ingredientes', a)) || 0, w = kgOf(S);
   const list = all.map((c) => { const i = inUse(S, asked, c); return { c, i, mean: S.rowOf(c.index), row: S.rowOf(st.ingredients[i].index) }; }).filter(({ row, mean, i }) => st.ingredients[i].index === asked.ingredients[i].index || row !== mean && st.ingredients[i].max > 0);
   // A phytase with a curve of its own leaves the workbook's count of FTU: its dose goes from the smallest to the largest of the curve, and the other phytases keep theirs.
-  if (S.activity) for (const { mean, row } of list) for (const r of new Set([mean, row])) p.book.set('Ingredientes', S.activity.col + r, 0);
+  if (S.activity) for (const { c, mean, row } of list) for (const r of new Set([mean, row])) { p.book.set('Ingredientes', S.activity.col + r, 0); if (kindsOf(S, c).includes('fit')) p.set('Ingredientes', S.activity.p[0] + r, `=${S.activity.p[1]}${r}`); } // and the phosphorus a phytase frees is its own (two broiler products pointed to another row)
   for (const g of list) g.was = Object.keys(g.c.eq).map((col) => at(col + g.mean));
   return () => list.map(({ c, i, mean, row, was }) => {
     const k = perShare(c, w); if (c.u === 'day' && !S.isDaily(asked.set)) throw new Error('A dose per day needs a table per day');
-    return { c, i, row, mean, day: c.u === 'day', lo: c.min / k, hi: c.max / k, cells: Object.entries(c.eq).map(([col, { t, r }], j) => ({ cols: S.alsoIn?.[col] ? [col, S.alsoIn[col]] : [col], off: asked.risk?.mode === 'ing' || row !== mean ? at(col + row) - was[j] : 0, at: contentOf(c, { f: equation(t).f, r }, w) })) };
+    return { c, i, row, mean, strict: !!(c.maker || c.mk), kinds: kindsOf(S, c), must: asked.ingredients[inUse(S, asked, c)].min > 0, day: c.u === 'day', lo: c.min / k, hi: c.max / k, cells: Object.entries(c.eq).map(([col, { t, r }], j) => ({ cols: S.alsoIn?.[col] ? [col, S.alsoIn[col]] : [col], off: asked.risk?.mode === 'ing' || row !== mean ? at(col + row) - was[j] : 0, at: contentOf(c, { f: equation(t).f, r }, w) })) };
   });
 }
 // What each curve came to in a formula: the dose, and for each nutrient the content of the product there and what the feed (or the day) receives.
-export const curvesNow = (p, S, E) => p.curves.groups.map((g) => { const q = p.doseOf(g, E), w = kgOf(S); return { i: g.i, curve: g.c, x: q * perShare(g.c, w), eq: Object.fromEntries(g.ext.map((j) => { const e = p.curves.ext[j], v = e.at(q); return [e.cols[0], { content: v, supply: v * q * (g.day ? w : 1) }]; })) }; });
+export const curvesNow = (p, S, E) => p.curves.groups.map((g) => { const q = p.doseOf(g, E), w = kgOf(S); return { i: g.i, kinds: g.kinds, curve: g.c, x: q * perShare(g.c, w), eq: Object.fromEntries(g.ext.map((j) => { const e = p.curves.ext[j], v = e.at(q); return [e.cols[0], { content: v, supply: v * q * (g.day ? w : 1) }]; })) }; });
+// Phytase as the makers recommend (st.maker, set by the page): each one follows its maker's table (engine/fitase.js) unless the person gave it a curve of their own.
+// The formula takes none or a dose within the table, and one phytase only: the tables hold for the product alone, and two half doses would count as two first doses.
+// The same holds for each kind of the ready-made enzymes (js/enzimas.js: c.mk, whose first part is the kind). Both rules are kept by engine/ppfr.js, broken().
+// A complex (mix) brings xylanase and protease, so it takes the place of both.
+const WITHIN = { mix: ['xil', 'pro'] };
+const kindsOf = (S, c) => { const k = c.mk?.split('-')[0]; return k ? WITHIN[k] ?? [k] : isPhytase(S, c.index) ? ['fit'] : []; };
+const baseOf = (st, x) => st.custom?.ings.find((y) => y.index === x.index)?.z?.from ?? x.index;
+function makerCurves(p, S, st) {
+  if (!st.maker || !S.activity) return [];
+  const own = new Set((st.resp ?? []).filter((c) => !c.off).map((c) => c.index)), cols = () => respCols(p.json, S).map((c) => c.col);
+  return [...new Set(st.ingredients.filter((x) => !x.off).map((x) => baseOf(st, x)))].filter((i) => isPhytase(S, i) && !own.has(i)).map((i) => makerCurve(p.json, S, i, cols, Number(p.book.get('Ingredientes', S.activity.col + S.rowOf(i))) || 0)).filter((c) => c.act > 0);
+}
 // `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
 export function run(json, highs, st, tweak, warm) {
   const p = new (speciesOf(st).Engine)(json, highs);

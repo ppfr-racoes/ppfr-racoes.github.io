@@ -1,28 +1,10 @@
 // Response curves (diminishing returns), what the page loads only when wanted: the editor of a curve and, under the formula, the dose that the
 // program found on it. The equations and their reading are in engine/resposta.js; the curves are kept in state.resp. `app`: what js/app.js lends.
-import { equation, contentOf, perShare, faultOf, fit, STOPS, DOSES } from '../engine/resposta.js?v=20270101b';
-import { nice, decimals } from './extras.js?v=20270101b';
-import { X as TEXT } from './rendimentos-textos.js?v=20270101b';
-
-// ---------- the workbook's own equations ----------
-// The phytases of the swine, broiler and hen workbooks: each nutrient's library cell points to a polynomial in the FTU per kg of feed, fitted by the author to the
-// maker's table. Here they come out as text in x. The range is that of each table, by library index.
-const TABLES = { suinos: { 286: [500, 1000], 288: [300, 500], 297: [500, 1000] }, frango: { 281: [200, 600], 282: [500, 1000], 291: [500, 2000, 'FYT'], 292: [500, 2000, 'FYT'] }, poedeiras: { 281: [200, 400], 293: [300, 500], 294: [500, 1000], 295: [150, 600] } };
-const sheetOf = (s) => s.replace(/^'|'$/g, '').replace(/''/g, "'");
-function polynomial(json, sheet, a, depth = 0) {
-  const f = json.sheets[sheet]?.[a]?.[0]; if (typeof f !== 'string' || f[0] !== '=' || depth > 5) return null;
-  if (f.includes('^')) {
-    const refs = new Set(f.match(/\$?[A-Z]{1,3}\$?\d+/g)?.map((r) => r.replace(/\$/g, ''))); if (refs.size !== 1) return null;
-    try { return equation(f.slice(1).replace(/\$?[A-Z]{1,3}\$?\d+/g, 'x')).text.replace(/\d+\.\d+/g, (v) => String(+(+v).toPrecision(12))); } catch { return null; }
-  }
-  const m = /^=\s*(?:('(?:[^']|'')+'|[^'!+*/()-]+)!)?\$?([A-Z]{1,3})\$?(\d+)(?:\*([\d.]+))?\s*$/.exec(f), t = m && polynomial(json, m[1] ? sheetOf(m[1]) : sheet, m[2] + m[3], depth + 1);
-  return t && (m[4] ? `${m[4]}*(${t})` : t);
-}
-export function bookCurve(json, S, index, cols, activity) { // null: this ingredient has none. activity: units per kg of product in the workbook as it is now
-  const range = TABLES[S.kin ?? S.id]?.[index], row = S.rowOf(index), eq = {}; if (!range) return null;
-  for (const col of cols) { const t = polynomial(json, 'Ingredientes', col + row) ?? (S.activity.pasted?.[col] ? polynomial(json, 'Ingredientes', S.activity.pasted[col] + row) : null); if (t) eq[col] = { t }; } // swine: the energy is pasted in as a figure; its equation is in the column it is copied from
-  return Object.keys(eq).length ? { index, u: 'act', act: activity / 1000, un: range[2] ?? 'FTU', min: range[0], max: range[1], eq } : null;
-}
+import { equation, contentOf, perShare, faultOf, fit, STOPS, DOSES } from '../engine/resposta.js?v=20270101c';
+import { bookCurve } from '../engine/fitase.js?v=20270101c';
+import { enzymes, curveOf, kindOf, fixed, KINDS, SRC } from './enzimas.js?v=20270101c';
+import { nice, decimals } from './extras.js?v=20270101c';
+import { X as TEXT } from './rendimentos-textos.js?v=20270101c';
 
 export function setup(app) {
   const { $, esc, fmt, auto, plain, parseNum, fill, ingName, nutName, ed } = app, x = () => TEXT[app.lang], L = () => app.t();
@@ -45,7 +27,7 @@ export function setup(app) {
       ${across.map((v) => `<text class="pc-tick" x="${X(v).toFixed(1)}" y="${H - M.b + 18}" text-anchor="middle">${fmt(v, decimals(sx))}</text>`).join('')}
       <text class="pc-axis" x="${(M.l + W - M.r) / 2}" y="${H - 6}" text-anchor="middle">${esc(T.dosex)}, ${esc(unitOf(c))}</text>
       <path class="cv-line rd-low" d="M${line(0, c.min)}"/><path class="cv-line rd-line" d="M${line(c.min, c.max)}"/>
-      ${on ? `<circle class="pc-best" cx="${X(on).toFixed(1)}" cy="${Y(g.supply(on)).toFixed(1)}" r="5.5"/><text class="pc-label" x="${(X(on) + (X(on) > W * 0.6 ? -10 : 10)).toFixed(1)}" y="${(X(on) > W * 0.6 ? Math.max(12, Y(g.supply(on)) - 11) : Math.min(H - M.b - 8, Y(g.supply(on)) + 22)).toFixed(1)}" text-anchor="${X(on) > W * 0.6 ? 'end' : 'start'}">${esc(T.now)}</text>` : ''}
+      ${on ? `<circle class="pc-best" cx="${X(on).toFixed(1)}" cy="${Y(g.supply(on)).toFixed(1)}" r="5.5"/><text class="pc-label" x="${(X(on) > W * 0.6 ? X(on) - 10 : Math.min(X(on) + 10, W - 2 - T.now.length * 6.6)).toFixed(1)}" y="${(X(on) > W * 0.6 ? Math.max(12, Y(g.supply(on)) - 11) : Math.min(H - M.b - 8, Y(g.supply(on)) + 22)).toFixed(1)}" text-anchor="${X(on) > W * 0.6 ? 'end' : 'start'}">${esc(T.now)}</text>` : ''}
       <g class="pc-hover" hidden><line class="pc-cross" y1="${M.t}" y2="${H - M.b}"/><circle class="pc-dot" r="5"/></g></svg><div class="pc-tip" hidden></div></div>
       <details class="pc-table"><summary>${esc(T.table)}</summary><table class="data cv-small rd-t"><thead><tr><th scope="col" class="n">${esc(T.dosex)} <small>${esc(unitOf(c))}</small></th><th scope="col" class="n">${esc(T.colContent)} <small>${esc(u.content)}</small></th><th scope="col" class="n">${esc(T.colSupply)} <small>${esc(u.supply)}</small></th><th scope="col" class="n">${esc(T.colMore)}</th></tr></thead>
       <tbody>${steps.map((v, i) => `<tr><td class="n fig">${short(v)}</td><td class="n fig">${auto(g.content(v))}</td><td class="n fig">${auto(g.supply(v))}</td><td class="n fig">${i ? auto(g.supply(v) - g.supply(steps[i - 1])) : ''}</td></tr>`).join('')}</tbody></table></details>`;
@@ -68,7 +50,7 @@ export function setup(app) {
   const inList = (index) => app.state.ingredients.some((g) => g.index === index || app.mineIng(g.index)?.z?.from === index);
   function open(k) {
     const c = k == null ? null : app.state.resp[k], cols = app.respCols(), first = (cols.find((o) => /prote[ií]n|\bPB\b|\bCP\b/i.test(nutName(o.fr))) ?? cols[0]).col;
-    cur = c ? { ...structuredClone(c), at: k, r: Object.values(c.eq).some((e) => e.r), rows: rowsFrom(c.eq), on: 0 } : { at: null, index: 0, u: 'gkg', un: 'FTU', act: null, min: null, max: null, r: false, rows: [{ col: first, t: '' }], on: 0 };
+    cur = c ? { ...structuredClone(c), of: c.index, at: k, r: Object.values(c.eq).some((e) => e.r), rows: rowsFrom(c.eq), on: 0 } : { at: null, index: 0, u: 'gkg', un: 'FTU', act: null, min: null, max: null, r: false, rows: [{ col: first, t: '' }], on: 0 };
     draw(); ed().showModal(); $(c ? '#rd-min' : '#rd-ing').focus();
   }
   function draw() {
@@ -78,7 +60,7 @@ export function setup(app) {
       <header class="ed-head"><h2 id="ed-title">${esc(cur.at == null ? T.edNew : T.edEdit)}</h2><button type="button" class="icon" data-close aria-label="${esc(W.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
       <div class="ed-body"><p class="note">${esc(T.lead)}</p>
         <div class="field wide"><label class="label" for="rd-ing">${esc(T.ing)}</label><select id="rd-ing" aria-describedby="rd-ing-r"><option value="">${esc(T.pick)}</option><optgroup label="${esc(T.inList)}">${opts(names.filter(([i]) => inList(i)))}</optgroup><optgroup label="${esc(T.inLib)}">${opts(names.filter(([i]) => !inList(i)))}</optgroup></select><span class="range" id="rd-ing-r"></span></div>
-        <div id="rd-book"></div>
+        <div id="rd-book"></div>${origin(enzymes(app.SP).find((e) => e.key === cur.mk))}
         <div class="field wide"><label class="label" for="rd-u">${esc(T.dose)}</label><select id="rd-u">${DOSES.filter((u) => u !== 'day' || daily).map((u) => `<option value="${u}"${u === cur.u ? ' selected' : ''}>${esc(T.doses[u])}</option>`).join('')}</select></div>
         <div class="grid" id="rd-act-box"${cur.u === 'act' ? '' : ' hidden'}>${field('rd-act', T.act, cur.act, T.perG)}<div class="field"><label class="label" for="rd-un">${esc(T.un)}</label><input id="rd-un" maxlength="8" value="${esc(cur.un ?? '')}" autocomplete="off"></div></div>
         <div class="grid">${field('rd-min', T.min, cur.min, '', ' data-rd')}${field('rd-max', T.max, cur.max, '', ' data-rd')}</div>
@@ -116,7 +98,7 @@ export function setup(app) {
     const T = x(), W = weight(), mark = (id, err) => { $(id).setAttribute('aria-invalid', !!err && strict); const r = $(id + '-r'); if (r) r.dataset.err = strict && err ? err : ''; return !!err; }; let fault = null; const first = (el, err) => { if (err) fault ??= el; return err; };
     first('#rd-ing', mark('#rd-ing', cur.index ? '' : T.needIng)); const act = num('#rd-act'), min = num('#rd-min'), max = num('#rd-max');
     if (cur.u === 'act') first('#rd-act', mark('#rd-act', act > 0 ? '' : T.needAct));
-    const c = { index: cur.index, u: cur.u, ...(cur.u === 'act' ? { act, un: cur.un } : {}), min, max, eq: {} }, lowBad = !(min > 0), topBad = !lowBad && !(max > min);
+    const c = { index: cur.index, u: cur.u, ...(cur.mk && cur.index === cur.of ? { mk: cur.mk } : {}), ...(cur.u === 'act' ? { act, un: cur.un } : {}), min, max, eq: {} }, lowBad = !(min > 0), topBad = !lowBad && !(max > min);
     first('#rd-min', mark('#rd-min', lowBad ? T.badRange : '')); first('#rd-max', mark('#rd-max', topBad ? T.badRange : !lowBad && cur.u !== 'day' && max > perShare(c, W) * (1 + 1e-9) ? T.badWhole : ''));
     const ranged = min > 0 && max > min && (cur.u !== 'act' || act > 0), seen = new Set();
     cur.rows.forEach((r, i) => {
@@ -148,6 +130,37 @@ export function setup(app) {
     rows(); out.textContent = fill(T.fitDone, { r: fmt(got.r2, 4) });
   }
 
+  /* ---------- the enzymes on the market (js/enzimas.js) ---------- */
+  const origin = (e) => { if (!e) return ''; const T = x(), [name, url] = SRC[e.src]; return `<p class="note">${esc(T.from[e.from])} ${esc(T.source)}: <a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>.</p>`; };
+  const unitsOf = (e) => (e.u === 'gt' ? 'g/t' : `${e.un}/kg`), titleOf = (e) => { const T = x(); return `${e.name ?? T.genericXyl}${e.days ? ` (${fill(T.days, { a: e.days[0], b: e.days[1] })})` : e.phase !== undefined ? ` (${T.phases[e.phase]})` : e.stage ? ` (${T.stages[e.stage]})` : ''}`; };
+  const doseOf = (e) => (e.top ? fill(x().span, { a: short(e.d), b: short(e.top), u: unitsOf(e) }) : `${short(e.d)} ${unitsOf(e)}`);
+  function market() {
+    const T = x(), W = L(), list = enzymes(app.SP), kinds = KINDS.filter((k) => list.some((e) => kindOf(e) === k));
+    ed().innerHTML = `<form class="ed rd" data-kind="enz" novalidate>
+      <header class="ed-head"><h2 id="ed-title">${esc(T.mkTitle)}</h2><button type="button" class="icon" data-close aria-label="${esc(W.cancel)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></header>
+      <div class="ed-body"><p class="note">${esc(T.mkLead)}</p>
+        <div class="field wide"><label class="label" for="mk-e">${esc(T.mkPick)}</label><select id="mk-e">${kinds.map((k) => `<optgroup label="${esc(T.kinds[k])}">${list.filter((e) => kindOf(e) === k).map((e) => `<option value="${e.key}">${esc(titleOf(e))}: ${esc(doseOf(e))}</option>`).join('')}</optgroup>`).join('')}</select></div>
+        <div id="mk-about"></div><p class="note">${esc(T.mkNote)}</p></div>
+      <footer class="ed-foot"><span class="grow"></span><button type="button" class="act" data-close>${esc(W.cancel)}</button><button type="submit" class="act primary">${esc(T.mkAdd)}</button></footer></form>`;
+    about(); app.wholeText(ed()); ed().showModal(); $('#mk-e').focus();
+  }
+  const picked = () => enzymes(app.SP).find((e) => e.key === $('#mk-e').value);
+  function about() { // what the one picked releases, at its smallest and its largest dose
+    const T = x(), e = picked(), c = curveOf(app.SP, e, 0, 1), cols = app.respCols().filter((o) => c.eq[o.col]), two = !fixed(c), f = (o, v) => auto(equation(c.eq[o.col].t).f(v));
+    $('#mk-about').innerHTML = `${e.u === 'act' ? `<div class="field"><label class="label" for="mk-act">${esc(T.act)}</label><div class="num"><input id="mk-act" inputmode="decimal" value="${esc(plain(e.act ?? null))}" aria-describedby="mk-act-r"><span class="unit">${esc(`${e.un}/g`)}</span></div><span class="range" id="mk-act-r">${esc(T.mkLabel)}</span></div>` : ''}
+      <table class="data cv-small rd-t"><thead><tr><th scope="col">${esc(T.release)}</th>${(two ? [c.min, c.max] : [c.min]).map((v) => `<th scope="col" class="n">${esc(dose(v, { u: e.u, un: e.un }))}</th>`).join('')}</tr></thead><tbody>${cols.map((o) => `<tr><th scope="row">${esc(nutName(o.fr))}</th>${(two ? [c.min, c.max] : [c.min]).map((v) => `<td class="n fig">${f(o, v)} <small>${esc(units(c, o.col).supply)}</small></td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="note">${esc(two ? T.mkCurve : T.mkFixed)}</p>${origin(e)}`;
+  }
+  function addMarket() {
+    const T = x(), e = picked(), act = e.u === 'act' ? num('#mk-act') : 1; if (!(act > 0)) { $('#mk-act').setAttribute('aria-invalid', true); $('#mk-act-r').dataset.err = T.needAct; $('#mk-act').focus(); return; }
+    const list = (app.state.resp ??= []), had = list.find((c) => c.mk === e.key && app.mineIng(c.index)), inFeed = had && app.state.ingredients.find((g) => g.index === had.index);
+    if (!inFeed && !app.room()) { ed().close(); app.toast(T.mkRoom); return; }
+    const index = had?.index ?? app.newIng(titleOf(e)); if (index == null) { ed().close(); app.toast(L().mineFull); return; }
+    const c = curveOf(app.SP, e, index, act); for (const o of list) if (o !== had && o.index === index) o.off = true;
+    if (had) list[list.indexOf(had)] = c; else list.push(c);
+    ed().close(); if (inFeed) delete inFeed.off; app.commitMine(); if (inFeed) app.toast(fill(T.mkThere, { x: ingName(index) })); else app.addIng(index); app.respChanged();
+  }
+
   /* ---------- under the formula ---------- */
   const seen = {}; // the nutrient in the chart of each ingredient
   function result(r) {
@@ -155,12 +168,13 @@ export function setup(app) {
     box.innerHTML = s.resp.map((o, j) => {
       const c = o.curve, cols = Object.keys(c.eq).sort((a, b) => frOf(a) - frOf(b)), out = !(s.E[o.i] > 1e-9); if (!c.eq[seen[c.index]]) seen[c.index] = cols[0];
       const e = s.E[o.i], lo = s.model?.lo[o.i], hi = s.model?.hi[o.i], same = (a) => a > 0 && Math.abs(a - e) <= 1e-6 * e;
-      const note = out ? T.resNone : same(hi) ? T.resMax : same(lo) ? T.resMin : o.x >= c.max * (1 - 1e-4) ? T.resTop : o.x <= c.min * (1 + 1e-6) ? T.resLow : T.resBest;
+      const kind = (c.mk || c.maker) && o.kinds, total = r.total, need = (c.min / perShare(c, weight())) * (c.u === 'day' ? 1 : total), other = out && kind && s.resp.some((y) => y !== o && y.kinds.some((k) => kind.includes(k)) && s.E[y.i] > 1e-9);
+      const note = out ? (other ? T.resOther : hi < need * (1 - 1e-9) ? T.resShort : T.resNone) : same(hi) ? T.resMax : same(lo) ? T.resMin : kind && fixed(c) ? T.resFixed : o.x >= c.max * (1 - 1e-4) ? T.resTop : o.x <= c.min * (1 + 1e-6) ? (kind ? T.resLeast : T.resLow) : T.resBest;
       const figures = `<table class="data cv-small rd-t"><thead><tr><th scope="col">${esc(T.nut)}</th><th scope="col" class="n">${esc(T.colContent)}</th><th scope="col" class="n">${esc(T.colSupply)}</th></tr></thead><tbody>${cols.map((col) => { const u = units(c, col); return `<tr><th scope="row">${esc(nutName(frOf(col)))}</th><td class="n fig">${auto(o.eq[col].content)} <small>${esc(u.content)}</small></td><td class="n fig">${auto(o.eq[col].supply)} <small>${esc(u.supply)}</small></td></tr>`; }).join('')}</tbody></table>`;
-      return `<section class="rd-res"><h3 class="costs-h">${esc(T.res)}: ${esc(ingName(st.ingredients[o.i].index))}</h3><p class="cv-fact">${out ? '' : `<strong>${esc(c.u === 'pct' ? fill(T.resPct, { p: short(o.x) }) : fill(T.resDose, { x: dose(o.x, c), p: auto((e / r.total) * 100) }))}</strong> `}${esc(note)}</p>
+      return `<section class="rd-res"><h3 class="costs-h">${esc(T.res)}: ${esc(ingName(st.ingredients[o.i].index))}</h3><p class="cv-fact">${out ? '' : `<strong>${esc(c.u === 'pct' ? fill(T.resPct, { p: short(o.x) }) : fill(T.resDose, { x: dose([c.max, c.min].find((v) => Math.abs(v - o.x) <= 1e-4 * v) ?? o.x, c), p: auto((e / r.total) * 100) }))}</strong> `}${esc(note)}${c.maker ? ` ${esc(fill(T.resMaker, { a: short(c.min), b: dose(c.max, c) }))}` : ''}</p>
         ${cols.length > 1 ? `<div class="field cv-item"><label class="label" for="rr-${j}">${esc(T.nut)}</label><select id="rr-${j}" data-rr="${j}">${cols.map((col) => `<option value="${col}"${col === seen[c.index] ? ' selected' : ''}>${esc(nutName(frOf(col)))}</option>`).join('')}</select></div>` : ''}<div data-rr-view="${j}"></div>
         ${out ? '' : cols.length > 8 ? `<details class="pc-table"><summary>${esc(T.all)}</summary>${figures}</details>` : figures}</section>`;
-    }).join('') + (app.SP.activity && s.resp.some((o) => activity(o.curve.index) > 0) ? `<p class="legend">${esc(T.resCount)}</p>` : '');
+    }).join('');
     app.wholeText(box); views(r);
   }
   function views(r) { r.s.resp?.forEach((o, j) => { const v = document.querySelector(`[data-rr-view="${j}"]`), was = v && $('.pc-table', v)?.open; if (!v) return; chart(v, o.curve, seen[o.curve.index], r.s.E[o.i] > 1e-9 ? o.x : 0); if (was) $('.pc-table', v).open = true; }); }
@@ -171,12 +185,14 @@ export function setup(app) {
 
   /* ---------- events ---------- */
   const mine = (el) => !!el.closest?.('#editor form[data-kind="resp"]');
+  document.addEventListener('change', (e) => { if (e.target.id === 'mk-e') { about(); app.wholeText($('#mk-about')); } });
+  document.addEventListener('input', (e) => { if (e.target.id === 'mk-act') { e.target.setAttribute('aria-invalid', false); $('#mk-act-r').dataset.err = ''; } });
   document.addEventListener('click', (e) => {
     const on = (q) => e.target.closest(q); if (!mine(e.target)) return;
     if (on('#rd-add')) { const used = new Set(cur.rows.map((r) => r.col)), col = app.respCols().find((c) => !used.has(c.col))?.col; if (!col) return; cur.rows.push({ col, t: '' }); rows(); const l = document.querySelectorAll('[data-rd-col]'); l[l.length - 1].focus(); return; }
     const del = on('[data-rd-del]'); if (del) { cur.rows.splice(+del.closest('.rd-row').dataset.i, 1); cur.on = 0; rows(); $('#rd-add').focus(); return; }
     if (on('#rd-fit')) { fromTable(); return; }
-    if (on('#rd-book-go')) { const b = book(), { at: place, index } = cur; cur = { ...b, at: place, index, r: false, rows: rowsFrom(b.eq), on: 0 }; draw(); $('#rd-min').focus(); }
+    if (on('#rd-book-go')) { const b = book(), { at: place, index } = cur; cur = { ...b, maker: undefined, at: place, index, r: false, rows: rowsFrom(b.eq), on: 0 }; draw(); $('#rd-min').focus(); }
   });
   document.addEventListener('change', (e) => {
     const el = e.target; if (el.dataset?.rr) { const r = app.last, o = r.s.resp[+el.dataset.rr]; seen[o.curve.index] = el.value; views(r); return; } if (!mine(el)) return;
@@ -189,5 +205,5 @@ export function setup(app) {
   });
   document.addEventListener('focusin', (e) => { if (!mine(e.target) || !('rdEq' in e.target.dataset)) return; const i = +e.target.closest('.rd-row').dataset.i; if (i !== cur.on) { cur.on = i; update(); } });
   let wait; addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(() => { if (ed().open && cur && $('#rd-view')) update(); if (app.last?.s?.resp && $('[data-rr-view]')) views(app.last); }, 150); });
-  return { open, save, result, sheet };
+  return { open, save, result, sheet, market, addMarket };
 }

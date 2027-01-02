@@ -5,7 +5,7 @@ import loadHighs from '../vendor/highs.mjs';
 import { SPECIES } from '../js/species.js';
 import { run, costOf, compareModes } from '../js/run.js';
 import { nutCols, respCols } from '../js/mine.js';
-import { bookCurve } from '../js/rendimentos.js';
+import { bookCurve } from '../engine/fitase.js';
 import { X as WORDS } from '../js/rendimentos-textos.js';
 import { convert } from '../js/unidade.js';
 import { withProfit } from '../engine/lucro.js';

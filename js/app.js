@@ -1,18 +1,18 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101b';
-import { applyToBook } from './sheet.js?v=20270101b';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101b';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101b';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101b';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101b';
-import * as MINE from './mine.js?v=20270101b';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101b';
-import { withProfit } from '../engine/lucro.js?v=20270101b';
-import { batches } from './ficha.js?v=20270101b';
-import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101b';
-import * as UNIT from './unidade.js?v=20270101b';
-import { normsinv } from '../engine/xl.js?v=20270101b';
-import { okCurves } from '../engine/resposta.js?v=20270101b';
-import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101b';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101c';
+import { applyToBook } from './sheet.js?v=20270101c';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101c';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101c';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101c';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101c';
+import * as MINE from './mine.js?v=20270101c';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101c';
+import { withProfit } from '../engine/lucro.js?v=20270101c';
+import { batches } from './ficha.js?v=20270101c';
+import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101c';
+import * as UNIT from './unidade.js?v=20270101c';
+import { normsinv } from '../engine/xl.js?v=20270101c';
+import { okCurves } from '../engine/resposta.js?v=20270101c';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101c';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -144,7 +144,7 @@ function validate() {
 async function formulate() { // the solving runs in the worker; the page stays usable meanwhile
   const run = ++runs, asked = edits, err = validate();
   if (err) { setBusy(false); renderResult({ error: err }); return; }
-  const st = structuredClone(state); // the inputs this result belongs to: saving, sharing and the Costs tab use them
+  const st = { ...structuredClone(state), maker: true }; // the inputs this result belongs to: saving, sharing and the Costs tab use them
   if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
   setBusy(true);
   try {
@@ -355,7 +355,7 @@ async function feedADay() {
   if (last && !stale && last.set === state.set && last.total > 0) return last.total;
   try {
     await loading;
-    const st = structuredClone(state); st.ingredients.forEach((x) => { x.cost ??= 0; }); if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
+    const st = { ...structuredClone(state), maker: true }; st.ingredients.forEach((x) => { x.cost ??= 0; }); if (mine.ings.length || mine.nuts.length) st.custom = structuredClone(mine);
     const { s, diag } = await call('solve', { st }), v = (s.E ?? diag?.E ?? []).slice(0, st.ingredients.length).reduce((a, b) => a + b, 0);
     if (v > 0) return v;
   } catch (e) { console.error(e); }
@@ -592,15 +592,16 @@ function renderMine() {
       <button type="button" class="link" id="mine-import">${esc(L.importMine)}</button></p>`;
 }
 
+const ENZYMES = new Set(['suinos', 'frango', 'poedeiras']); // those with enzymes of the market in js/enzimas.js
 // The response curves: the list; the editor and the results are in js/rendimentos.js, loaded when wanted.
 function renderResp() {
   const L = t(), box = $('#resp'), list = state.resp ?? []; box.hidden = !hasCurves(); if (box.hidden) return;
   const on = new Set(curvesOn({ ...state, custom: mine })), unit = (c) => ({ pct: '%', gkg: 'g/kg', gt: 'g/t', act: `${c.un || 'U'}/kg`, day: L.respDayU })[c.u];
-  $('#resp-body').innerHTML = `<p class="note lead">${esc(L.respLead)}</p>
+  $('#resp-body').innerHTML = `<p class="note lead">${esc(L.respLead)}${ENZYMES.has(kin()) ? ` ${esc(L.respLeadEnz)}` : ''}</p>
     ${list.length ? `<ul class="saved-list mine-list">${list.map((c, k) => `<li><label class="check mine-name"><input type="checkbox" data-resp="${k}"${c.off ? '' : ' checked'}><span>${esc(ingName(c.index))}</span></label>
-      <span class="saved-meta">${esc(fill(L.respMeta, { a: short(c.min), b: short(c.max), u: unit(c), n: Object.keys(c.eq).length }))}${c.off || on.has(c) ? '' : ` · ${esc(L.respOut)}`}</span>
+      <span class="saved-meta">${esc(fill(c.mk && Object.values(c.eq).every((e) => !/x(?!p)/.test(e.t)) ? L.respMetaOne : L.respMeta, { a: short(c.min), b: short(c.max), u: unit(c), n: Object.keys(c.eq).length }))}${c.off || on.has(c) ? '' : ` · ${esc(L.respOut)}`}</span>
       <span class="saved-act"><button type="button" class="link" data-edit-resp="${k}">${esc(L.edit)}</button><button type="button" class="link" data-del-resp="${k}">${esc(L.del)}</button></span></li>`).join('')}</ul>` : ''}
-    <div class="mine-actions"><button type="button" class="act" id="new-resp"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(L.respNew)}</span></button></div>`;
+    <div class="mine-actions"><button type="button" class="act" id="new-resp"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(L.respNew)}</span></button>${ENZYMES.has(kin()) ? `<button type="button" class="act" id="market-enz">${esc(L.respEnz)}</button>` : ''}</div>`;
 }
 const respChanged = () => { save(); renderResp(); touch(); };
 
@@ -745,6 +746,7 @@ function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-inval
 function saveEditor(form) {
   if (form.dataset.kind === 'market') { applyMarket(); return; }
   if (form.dataset.kind === 'resp') { resps.now.save(); return; }
+  if (form.dataset.kind === 'enz') { resps.now.addMarket(); return; }
   if (form.dataset.kind === 'prices') { extras.now.savePrices(); return; }
   if (form.dataset.kind === 'z') { saveZ(form); return; }
   const L = t(), name = $('#ed-name').value.trim();
@@ -845,7 +847,12 @@ const num = (v) => (typeof v === 'number' ? v : Number(v) || 0);
 
 const factRows = (xs) => xs.map(([k, v, u]) => `<div><dt>${label(k)}</dt><dd class="fig">${v} <small>${esc(u)}</small></dd></div>`).join('');
 // A nutrient's figures as shown: requirement, supplied, maximum; and the workbook's shortfall stars (no meaning for a negative requirement).
-const shown = (fr) => SP.shown?.(cell, fr) ?? ['I', 'J', 'K'].map((c) => num(cell('Formular', c + fr)));
+// The phytase's row: the units of those with a curve (js/run.js takes them out of the workbook's count), up to the largest dose of their table.
+function phytaseRow() {
+  const [I, J, K] = ['I', 'J', 'K'].map((c) => num(cell('Formular', c + SP.activity.rows[0]))), k = SP.unit === '%' ? 1 : last.total / 1000, on = (last.s.resp ?? []).filter((o) => o.kinds.includes('fit') && o.curve.u === 'act' && last.s.E[o.i] > 1e-9);
+  return on.length ? [I, J + on.reduce((a, o) => a + o.x, 0) * k, Math.max(...on.map((o) => o.curve.max)) * k] : [I, J, K];
+}
+const shown = (fr) => (fr === SP.activity?.rows[0] && last?.s.resp ? phytaseRow() : null) ?? SP.shown?.(cell, fr) ?? ['I', 'J', 'K'].map((c) => num(cell('Formular', c + fr)));
 // With a requirement of 0, a rounding leftover just under it (-4e-16) is not a shortfall either.
 const starsOf = (fr) => { const I = num(cell('Formular', 'I' + fr)); return SP.noStars || I < 0 || (I === 0 && num(cell('Formular', 'J' + fr)) > -1e-6) ? '' : trim(cell('Formular', 'M' + fr)); };
 
@@ -986,16 +993,17 @@ const theApp = { // what js/extras.js sees of this page
   nutRows: () => SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i),
   openSet(c) { const el = $('#set'); el.value = c; el.dispatchEvent(new Event('change', { bubbles: true })); if (ready) $('#setup').requestSubmit(); },
   short, baseCell: (s, a) => baseCell(s, a), mineIng: (i) => mineIng(i), respCols: () => MINE.respCols(json, SP), respSources: () => zSources(), respChanged: () => respChanged(), libUnit: (col) => kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''), room: () => state.ingredients.length < maxIngs(), respSheet: (r) => resps.now?.sheet(r),
+  newIng: (name) => { const index = MINE.newIndex(SP, baseCell, mine); if (index != null) mine.ings.push({ index, name, v: {} }); return index; }, commitMine: () => commitMine(),
   addIng: (index) => { state.ingredients.push({ index, cost: null, min: 0, max: UNIT.libLimit(SP, state, SP.libMax(baseCell, index)) }); renderIngredients(); toast(fill(t().zPrice, { x: ingName(index) })); },
   get SP() { return SP; }, get lang() { return lang; }, get state() { return state; }, get last() { return last; }, get json() { return json; }, get GROUPS() { return GROUPS; }, get CALCS() { return CALCS; },
 };
 const resps = { now: null, coming: null };
 async function withResp(go) {
-  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270101b').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270101c').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(resps.now);
 }
 async function withExtras(go) {
-  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101b').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101c').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(extras.now);
 }
 function openExtra(id) { const r = last, p = $('#panel-' + id); if (p && !extras.now) p.innerHTML = `<p class="legend" role="status">${esc(t().loading)}</p>`; return withExtras((X) => X[id](r)); }
@@ -1006,10 +1014,9 @@ function nutrientTable({ p, s, st }) {
   for (const fr of SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i)) {
     const name = nutName(fr);
     if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; // the workbooks' unused placeholder rows
-    if (fr === SP.activity?.rows[0] && s.resp?.some((o) => num(baseCell('Ingredientes', SP.activity.col + SP.rowOf(o.curve.index))) > 0)) continue; // a phytase with a curve of its own is not in this count
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
     const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
-    const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J) - (mg?.[fr] ?? 0), num(I)), bindMax = c.max && near(num(J), num(K));
+    const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J) - (mg?.[fr] ?? 0), num(I)), bindMax = c.max && near(...(fr === SP.activity?.rows[0] ? [vJ, vK] : [num(J), num(K)]));
     const active = bindMin || bindMax || !!stars, m = meas(fr);
     const N = SP.perKgFeed && cell('Especif. Ração', 'N' + (fr + 2)), O = SP.perKgFeed && trim(cell('Especif. Ração', 'O' + (fr + 2)));
     rows.push(`<tr class="${active ? 'is-active' : ''}"${!active ? ' data-quiet' : ''}><th scope="row">${esc(name)}</th><td class="u">${esc(m.u)}</td>
@@ -1248,7 +1255,7 @@ function renderUnits() { // the heading of the limits and the note under the lis
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101c" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1266,7 +1273,7 @@ function setBusy(on) {
 function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderResp(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20270101b'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20270101c'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1338,8 +1345,10 @@ function bind() {
     if (e.target.closest('#new-ing')) { editIng(null); return; }
     if (e.target.closest('#new-nut')) { editNut(null); return; }
     if (e.target.closest('#new-resp')) { withResp((X) => X.open(null)); return; }
+    if (e.target.closest('#market-enz')) { withResp((X) => X.market()); return; }
     const er = e.target.closest('[data-edit-resp]'); if (er) { withResp((X) => X.open(+er.dataset.editResp)); return; }
-    const dr = e.target.closest('[data-del-resp]'); if (dr) { const c = state.resp[+dr.dataset.delResp]; if (c && confirm(fill(t().respDel, { x: ingName(c.index) }))) { state.resp = state.resp.filter((y) => y !== c); if (ed().open) ed().close(); respChanged(); $('#new-resp').focus(); } return; }
+    const dr = e.target.closest('[data-del-resp]'); if (dr) { const c = state.resp[+dr.dataset.delResp]; if (c?.mk && mineIng(c.index)) { if (delIng(c.index)) { if (ed().open) ed().close(); commitMine(); $('#new-resp').focus(); } return; } // an enzyme of the market: the ingredient came with the curve, and is nothing without it
+      if (c && confirm(fill(t().respDel, { x: ingName(c.index) }))) { state.resp = state.resp.filter((y) => y !== c); if (ed().open) ed().close(); respChanged(); $('#new-resp').focus(); } return; }
     if (e.target.closest('#new-z')) { editZ(null); return; }
     const ur = e.target.closest('[data-use-risk]'); if (ur) { setRisk(ur.dataset.useRisk); if (ready) $('#setup').requestSubmit(); return; }
     if (e.target.closest('#ed-cv-go')) { zFill(); return; }
@@ -1492,7 +1501,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101b`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101b', 'vendor/highs.mjs?v=20270101b', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101c`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101c', 'vendor/highs.mjs?v=20270101c', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1517,7 +1526,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20270101b')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20270101c')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270101b';
-import { solveLP } from './lp.js?v=20270101b';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270101c';
+import { solveLP } from './lp.js?v=20270101c';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const SLOPES = new WeakMap(); // workbook -> library cell -> Formular column -> what one unit of that cell gives to it (see slopes)
@@ -197,11 +197,19 @@ export class PPFR {
     return { model: { cost, lo, hi, cons }, W };
   }
   points(g) { // the doses to begin with: none, the smallest and the largest of the equation with 32 between them, closer at the small doses, and the most there can be
-    const top = g.day ? Math.max(this.fullScale(), g.hi) : 1, mid = Array.from({ length: 33 }, (_, k) => g.lo + (g.hi - g.lo) * (k / 32) ** 1.5);
+    const top = g.day ? Math.max(this.fullScale(), g.hi) : 1, flat = g.ext.every((j) => { const f = this.curves.ext[j].at, v = (x) => x * f(x), a = v(g.lo); return [0.3, 0.7, 1].every((t) => Math.abs(v(g.lo + (g.hi - g.lo) * t) - a) <= 1e-12 * Math.abs(a)); }); // the same supply at any dose: the ends are enough
+    const steps = flat ? 1 : 32, mid = Array.from({ length: steps + 1 }, (_, k) => g.lo + (g.hi - g.lo) * (k / steps) ** 1.5); mid[steps] = g.hi; g.flat = flat;
     return [0, ...mid, ...(top > g.hi ? [top] : [])];
   }
-  solveDoses(model) {
-    const { groups, ext, n } = this.curves, tol = 1e-9; let best = null, first = null, nodes = 0;
+  // Groups may carry two rules of their own. strict: the dose is zero or at least the smallest of the equation, never between them. kinds: of the groups of one
+  // kind the formula takes one at most (but those that must be in it). An answer that breaks a rule is cut in two boxes, as above, and both are solved.
+  broken(x) {
+    const { groups } = this.curves, tiny = (g) => 1e-9 * g.hi, low = groups.findIndex((g, i) => g.strict && x[i] > tiny(g) && x[i] < g.lo * (1 - 1e-9)); if (low >= 0) return { low };
+    for (const kind of new Set(groups.flatMap((g) => g.kinds ?? []))) { const all = groups.flatMap((g, i) => (g.kinds?.includes(kind) ? [i] : [])); if (all.filter((i) => !groups[i].must && x[i] > tiny(groups[i])).length && all.filter((i) => x[i] > tiny(groups[i])).length > 1) return { all }; }
+    return null;
+  }
+  solveDoses(model, free) { // free: without those two rules, when no formula meets them
+    const { groups, ext, n } = this.curves, tol = 1e-9; let best = null, doses = null, first = null, nodes = 0;
     for (const g of groups) if (!g.at.length || g.at.length > 120) g.at = this.points(g);
     const add = (g, x) => { const k = g.at.findIndex((y) => y >= x); if (k > 0 && x - g.at[k - 1] > 1e-7 * g.hi && g.at[k] - x > 1e-7 * g.hi) g.at.splice(k, 0, x); };
     const open = [groups.map((g) => [0, g.at.at(-1)])], lines = (g, x) => x < g.lo || x > g.hi; // there the supply is a straight line: nothing to refine
@@ -210,21 +218,29 @@ export class PPFR {
       for (let k = 0; k < 40; k++) {
         nodes++; const big = this.dosed(model, box), res = solveLP(this.highs, big.model); first ??= res;
         if (res.Status !== 'Optimal') break;
-        const cost = res.ObjectiveValue, size = Math.max(1e-6, Math.abs(cost)); if (best && cost >= best.ObjectiveValue - 1e-10 * size) break;
-        const X = (j) => res.Columns['x' + j]?.Primal ?? 0; let split = null, off = 0, fine = true;
+        const cost = res.ObjectiveValue, size = Math.max(1e-6, Math.abs(cost)); if (best && cost >= best.ObjectiveValue + (k || !doses ? -1e-10 : 1e-4) * size) break; // the points may still bring the first answer of a box down a little
+        const X = (j) => res.Columns['x' + j]?.Primal ?? 0; let split = null, off = 0, fine = true; const at = [];
         groups.forEach((g, i) => { // the dose of the answer, and what the mixture of points says it supplies against what the curve gives
           const { q, from } = big.W[i], w = q.map((_, j) => X(from + j)), all = w.reduce((a, b) => a + b, 0), x = all > 0 ? w.reduce((a, b, j) => a + b * q[j], 0) / all : 0, on = w.flatMap((v, j) => (v > 1e-12 * all ? [j] : []));
           const err = all > 0 ? Math.max(...g.ext.map((j) => { const s = Math.max(...q.map((y) => Math.abs(y * ext[j].at(y)))) || 1; return Math.abs(w.reduce((a, b, m) => a + b * q[m] * ext[j].at(q[m]), 0) / all - x * ext[j].at(x)) / s; })) : 0;
-          off = Math.max(off, err);
+          off = Math.max(off, err); at.push(x);
           if (err > tol && on.at(-1) - on[0] > 1 && err > (split?.err ?? 0)) split = { i, x, err };
           const p = g.at.findIndex((y) => y >= x - 1e-12 * g.hi), l = Math.max(0, p - 1), h = Math.min(g.at.length - 1, Math.abs(g.at[p] - x) <= 1e-12 * g.hi ? p + 1 : p), a = g.at[l], b = g.at[h];
-          if (!lines(g, x) && Math.max(x - a, b - x) > 2e-5 * g.hi) { fine = false; add(g, x); if (x - a > 1e-5 * g.hi) add(g, x - (x - a) / 8); if (b - x > 1e-5 * g.hi) add(g, x + (b - x) / 8); }
+          if (!g.flat && !lines(g, x) && Math.max(x - a, b - x) > 2e-5 * g.hi) { fine = false; add(g, x); if (x - a > 1e-5 * g.hi) add(g, x - (x - a) / 8); if (b - x > 1e-5 * g.hi) add(g, x + (b - x) / 8); }
         });
+        const rule = !free && this.broken(at), set = (i, part) => box.map((v, j) => (j === i ? part : v));
+        if (rule?.all) { // one box for each: only it (and those that must be in), the one of the last formula first, for a good mark from the start
+          const last = this.curves.last, one = rule.all.filter((i) => box[i][1] > 0).sort((a, b) => !!last?.includes(a) - !!last?.includes(b) || at[a] - at[b]), must = one.some((i) => groups[i].must);
+          for (const i of must ? [-1] : one) open.push(box.map((v, j) => (rule.all.includes(j) && j !== i && !groups[j].must ? [0, 0] : v))); break;
+        }
+        if (rule) { const i = rule.low, top = box[i][1]; open.push(set(i, [0, 0])); if (top >= groups[i].lo) open.push(set(i, [groups[i].lo, top])); break; }
         if (split) { const { i, x } = split, [a, b] = box[i]; if (x - a > 1e-6 * groups[i].hi && b - x > 1e-6 * groups[i].hi) { const g = groups[i]; if (!g.at.includes(x)) { g.at.push(x); g.at.sort((c, d) => c - d); } for (const part of [[a, x], [x, b]]) open.push(box.map((v, j) => (j === i ? part : v))); break; } }
-        if (off <= tol * 10 && (fine || Math.abs(cost - last) <= 1e-12 * size) || k === 39 && off < 1e-7) { best = res; break; }
+        if (off <= tol * 10 && (fine || Math.abs(cost - last) <= 1e-12 * size) || k === 39 && off < 1e-7) { if (!best || cost < best.ObjectiveValue) { best = res; doses = at; } break; }
         last = cost;
       }
     }
+    if (!best && !free && first.Status === 'Optimal' && groups.some((g) => g.strict || g.kinds?.length)) return this.solveDoses(model, true);
+    if (best) this.curves.last = groups.flatMap((g, i) => (g.kinds?.length && doses[i] > 1e-9 * g.hi ? [i] : []));
     return best ?? (first.Status === 'Optimal' ? { ...first, Status: 'Infeasible' } : first);
   }
 

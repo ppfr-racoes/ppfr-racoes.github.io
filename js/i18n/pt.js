@@ -195,8 +195,11 @@ export default {
   // response curves (js/rendimentos.js)
   respTitle: "Rendimentos decrescentes",
   respLead: "O efeito de alguns ingredientes, como a fitase, diminui à medida que a dose aumenta. Informe a equação que representa essa resposta, para qualquer ingrediente e nutriente, e o programa calcula a dose mais econômica.",
+  respLeadEnz: "Também há enzimas do mercado com valores prontos.",
   respNew: "Nova curva de resposta",
+  respEnz: "Enzimas do mercado",
   respMeta: "Dose de {a} a {b} {u} · nutrientes: {n}",
+  respMetaOne: "Dose de {a} {u} · nutrientes: {n}",
   respOut: "fora da lista da ração",
   respDel: "Excluir a curva de resposta de “{x}”?",
   respDay: "A curva de resposta de {x} utiliza a dose por animal por dia, que só se aplica às exigências por dia. Altere a unidade da dose ou desmarque a curva.",
