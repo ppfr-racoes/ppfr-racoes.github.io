@@ -1,12 +1,12 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20270102a';
-import { apply, respCols } from './mine.js?v=20270102a';
-import { native } from './unidade.js?v=20270102a';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270102a';
-import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270102a';
-import { isPhytase, makerCurve } from '../engine/fitase.js?v=20270102a';
-import { rules, caps, letterOf, ROWS as SAFE } from './limites-dados.js?v=20270102a';
+import { SPECIES } from './species.js?v=20270102b';
+import { apply, respCols } from './mine.js?v=20270102b';
+import { native } from './unidade.js?v=20270102b';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270102b';
+import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270102b';
+import { isPhytase, makerCurve } from '../engine/fitase.js?v=20270102b';
+import { rules, caps, letterOf, ROWS as SAFE } from './limites-dados.js?v=20270102b';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row

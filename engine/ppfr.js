@@ -1,6 +1,6 @@
 // PPFR formulation engine: the workbook's own formulas (via xl.js) + the Solver model saved in the workbook, solved with HiGHS.
-import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270102a';
-import { solveLP } from './lp.js?v=20270102a';
+import { Book, addr, parseAddr, colStr, isErr } from './xl.js?v=20270102b';
+import { solveLP } from './lp.js?v=20270102b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const SLOPES = new WeakMap(); // workbook -> library cell -> Formular column -> what one unit of that cell gives to it (see slopes)

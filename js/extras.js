@@ -1,12 +1,12 @@
 // What the page loads only when it is wanted: the Curves and Phases tabs, the price list (change by %, bring from a spreadsheet) and the
 // result as an Excel file. js/app.js gives it `app`: the state, the last result and the page's own ways of writing numbers and names.
-import { steps, needs } from './curvas.js?v=20270102a';
-import { shownLimit } from './unidade.js?v=20270102a';
-import { batches } from './ficha.js?v=20270102a';
-import * as FILE from './planilha.js?v=20270102a';
-import { match, columnsOf, unitOf, KG } from './lista.js?v=20270102a';
-import { X as TEXT } from './extras-textos.js?v=20270102a';
-import { RISK_RANGE } from './zscore.js?v=20270102a';
+import { steps, needs } from './curvas.js?v=20270102b';
+import { shownLimit } from './unidade.js?v=20270102b';
+import { batches } from './ficha.js?v=20270102b';
+import * as FILE from './planilha.js?v=20270102b';
+import { match, columnsOf, unitOf, KG } from './lista.js?v=20270102b';
+import { X as TEXT } from './extras-textos.js?v=20270102b';
+import { RISK_RANGE } from './zscore.js?v=20270102b';
 
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']; // in this order always; the eye tells them apart in the usual kinds of colour blindness
 export const nice = (raw) => { const mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw * (1 - 1e-9)) * mag; };

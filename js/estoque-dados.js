@@ -7,7 +7,7 @@
 //   log: [{ id, t, k: 'in' | 'mix' | 'count', d: { bin: kg }, v, sp, what, kg }], in the order they happened; v: what a mixture took from stocks read by the link
 //   base: { bin: { qty, ref } }, the balance before the first line of the log
 //   feed: { url, unit, dec, name, qty, t }, the link: the titles and places of its two columns and when it was last read
-import { words, likeness } from './lista.js?v=20270102a';
+import { words, likeness } from './lista.js?v=20270102b';
 
 export const empty = () => ({ v: 1, alert: 80, bins: [], base: {}, log: [], feed: null });
 export const ALERT = [1, 100], MAX_KG = 1e9, LOG = 2000, READS = 700;

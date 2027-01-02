@@ -88,4 +88,9 @@ if (!only.length || only.includes('suinos')) {
   ok(v('ADF', 16).level === 2 && v('ADF', 18).level === 1 && v('ADF', 20).level === 0); ok(v('CF', 13).level === 1 && v('CF', 13).side === 'min'); ok(v('Starch', 21).level === 2); }
 { const S = SPECIES.corte, L = D.limitsOf(S, 'corte', S.GROUPS[0].cols[0], {}); ok(D.verdict(45, L.Cu).level === 2 && D.verdict(35, L.Cu).level === 0 && D.verdict(3, L.Se).level === 1); }
 { const I = (id, set, i) => D.inclusion(SPECIES[id], id, set, {}, i); ok(I('caes', 'I', 403).max === 0 && !I('caes', 'I', 403).warn); ok(I('suinos', SPECIES.suinos.DEFAULT_SET, 50).kind === 'castor'); ok(I('suinos', SPECIES.suinos.DEFAULT_SET, 7).kind === 'book'); }
+// The soya and babassu rows, which the workbooks have beside other names
+for (const [id, set, name, usual, max] of [['frango', null, /^soja, farelo/i, 35, 35], ['frango', null, /^soja, integral extr/i, 10, 20], ['frango', null, /^baba.u, farelo/i, 4, 8], ['poedeiras', null, /^soja, farelo/i, 30, 30], ['poedeiras', null, /^soja, casca/i, null, 5], ['poedeiras', null, /^baba.u, farelo/i, 5, 8], ['suinos', null, /^soja, semi integral extr/i, 10, 30], ['suinos', null, /^soja, semi integral tost/i, 10, 30], ['suinos', null, /^soja, isolado/i, 0, 0]]) {
+  const S = SPECIES[id], b = new S.Engine(rd(S.book), null).book, all = Array.from({ length: 120 }, (_, i) => i + 2).filter((i) => name.test(String(S.ingName(b.get.bind(b), i, 'pt') ?? ''))); ok(all.length, `${id} ${name}`);
+  for (const i of all) { const L = D.inclusion(S, id, S.DEFAULT_SET, {}, i); ok(max === 0 ? L === null : L.usual === usual && L.max === max, `${id} ${i}: ${L?.usual} ${L?.max}`); }
+}
 console.log(`test_limites ok: ${n} checks, ${((Date.now() - t0) / 1000).toFixed(1)} s`);

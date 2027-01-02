@@ -1,19 +1,19 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20270102a';
-import { applyToBook } from './sheet.js?v=20270102a';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270102a';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20270102a';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20270102a';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270102a';
-import * as MINE from './mine.js?v=20270102a';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270102a';
-import { withProfit } from '../engine/lucro.js?v=20270102a';
-import { ROWS as SAFE } from './limites-dados.js?v=20270102a';
-import { batches } from './ficha.js?v=20270102a';
-import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270102a';
-import * as UNIT from './unidade.js?v=20270102a';
-import { normsinv } from '../engine/xl.js?v=20270102a';
-import { okCurves } from '../engine/resposta.js?v=20270102a';
-import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270102a';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20270102b';
+import { applyToBook } from './sheet.js?v=20270102b';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270102b';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20270102b';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20270102b';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270102b';
+import * as MINE from './mine.js?v=20270102b';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270102b';
+import { withProfit } from '../engine/lucro.js?v=20270102b';
+import { ROWS as SAFE } from './limites-dados.js?v=20270102b';
+import { batches } from './ficha.js?v=20270102b';
+import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270102b';
+import * as UNIT from './unidade.js?v=20270102b';
+import { normsinv } from '../engine/xl.js?v=20270102b';
+import { okCurves } from '../engine/resposta.js?v=20270102b';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270102b';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -1008,24 +1008,24 @@ const theApp = { // what js/extras.js sees of this page
 };
 const resps = { now: null, coming: null };
 async function withResp(go) {
-  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270102b').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(resps.now);
 }
 async function withExtras(go) {
-  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270102b').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(extras.now);
 }
 // The stock of ingredients (js/estoque.js): loaded at the opening only by who keeps one.
 const stocks = { now: null, coming: null };
 const stockKept = () => { try { return localStorage.getItem('ppfr-estoque') !== null; } catch { return false; } };
 async function withStock(go) {
-  try { stocks.now ??= await (stocks.coming ??= import('./estoque.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { stocks.coming = null; console.error(e); if (go) toast(t().extraFail); return; }
+  try { stocks.now ??= await (stocks.coming ??= import('./estoque.js?v=20270102b').then((m) => m.setup(theApp))); } catch (e) { stocks.coming = null; console.error(e); if (go) toast(t().extraFail); return; }
   stocks.now.refresh(); return go?.(stocks.now);
 }
 // The safety limits (js/limites.js): the tab and the warning above the tabs.
 const safes = { now: null, coming: null };
 async function withSafes(go) {
-  try { safes.now ??= await (safes.coming ??= import('./limites.js?v=20270102a').then((m) => m.setup(theApp))); } catch (e) { safes.coming = null; console.error(e); const p = $('#panel-safe'); if (p) p.innerHTML = `<p class="legend">${esc(t().extraFail)}</p>`; return; }
+  try { safes.now ??= await (safes.coming ??= import('./limites.js?v=20270102b').then((m) => m.setup(theApp))); } catch (e) { safes.coming = null; console.error(e); const p = $('#panel-safe'); if (p) p.innerHTML = `<p class="legend">${esc(t().extraFail)}</p>`; return; }
   return go?.(safes.now);
 }
 function setSafe(k, on) { const s = { ...state.safe, [k]: on ? 1 : 0 }; if (s.n || s.i) state.safe = s; else delete state.safe; touch(); if (ready) { safeAt = k; $('#setup').requestSubmit(); } }
@@ -1280,7 +1280,7 @@ function renderUnits() { // the heading of the limits and the note under the lis
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270102a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270102b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1299,7 +1299,7 @@ function renderAll() { renderPage(); stocks.now?.refresh(); }
 function renderPage() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderResp(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20270102a'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20270102b'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1531,7 +1531,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270102a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270102a', 'vendor/highs.mjs?v=20270102a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270102b`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270102b', 'vendor/highs.mjs?v=20270102b', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1556,7 +1556,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20270102a')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20270102b')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;

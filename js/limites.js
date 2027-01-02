@@ -1,6 +1,6 @@
 // The Safety tab and the warning above the tabs: the feed against the limits of js/limites-dados.js, by nutrient and by ingredient. js/app.js gives `app`,
 // as to js/extras.js. The words are here, apart from js/i18n; the three languages have the same keys (tests/test_limites.mjs).
-import * as D from './limites-dados.js?v=20270102a';
+import * as D from './limites-dados.js?v=20270102b';
 
 const pt = {
   lead: 'Limites para a saúde do animal: o máximo que ele tolera de cada nutriente e o mínimo de que precisa de fibra e de outros componentes. Não são as exigências nutricionais, que ficam na aba Nutrientes.',

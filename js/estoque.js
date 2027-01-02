@@ -1,9 +1,9 @@
 // The stock window, the stock lines under the mixing sheet and the warning at the top of the page. Loaded only when a stock is kept or asked for.
 // The figures are worked out in js/estoque-dados.js; js/app.js gives `app`, as to js/extras.js. On the first screen there is no animal (app.SP is null).
-import * as S from './estoque-dados.js?v=20270102a';
-import { X as TEXT } from './estoque-textos.js?v=20270102a';
-import { PRICE_KEYS } from './precos.js?v=20270102a';
-import * as FILE from './planilha.js?v=20270102a';
+import * as S from './estoque-dados.js?v=20270102b';
+import { X as TEXT } from './estoque-textos.js?v=20270102b';
+import { PRICE_KEYS } from './precos.js?v=20270102b';
+import * as FILE from './planilha.js?v=20270102b';
 
 const KEY = 'ppfr-estoque', EVERY = 60000, SHOWN = 200;
 
