@@ -192,6 +192,15 @@ export default {
   delIngAsk: "Excluir o ingrediente “{x}”? Ele também será removido da lista.",
   delNutAsk: "Excluir o nutriente “{x}”?",
   importOk: "Arquivo importado: {a} ingredientes e {b} nutrientes.",
+  // response curves (js/rendimentos.js)
+  respTitle: "Rendimentos decrescentes",
+  respLead: "O efeito de alguns ingredientes, como a fitase, diminui à medida que a dose aumenta. Informe a equação que representa essa resposta, para qualquer ingrediente e nutriente, e o programa calcula a dose mais econômica.",
+  respNew: "Nova curva de resposta",
+  respMeta: "Dose de {a} a {b} {u} · nutrientes: {n}",
+  respOut: "fora da lista da ração",
+  respDel: "Excluir a curva de resposta de “{x}”?",
+  respDay: "A curva de resposta de {x} utiliza a dose por animal por dia, que só se aplica às exigências por dia. Altere a unidade da dose ou desmarque a curva.",
+  respDayU: "g/dia",
   importBad: "O arquivo selecionado não contém ingredientes do PPFR para este animal.",
   mineFull: "Não há espaços suficientes para os ingredientes ou nutrientes personalizados.",
   // the ways of formulating (js/zscore.js)

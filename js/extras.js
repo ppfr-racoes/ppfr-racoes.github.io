@@ -1,16 +1,16 @@
 // What the page loads only when it is wanted: the Curves and Phases tabs, the price list (change by %, bring from a spreadsheet) and the
 // result as an Excel file. js/app.js gives it `app`: the state, the last result and the page's own ways of writing numbers and names.
-import { steps, needs } from './curvas.js?v=20270101a';
-import { shownLimit } from './unidade.js?v=20270101a';
-import { batches } from './ficha.js?v=20270101a';
-import * as FILE from './planilha.js?v=20270101a';
-import { match, columnsOf, unitOf, KG } from './lista.js?v=20270101a';
-import { X as TEXT } from './extras-textos.js?v=20270101a';
-import { RISK_RANGE } from './zscore.js?v=20270101a';
+import { steps, needs } from './curvas.js?v=20270101b';
+import { shownLimit } from './unidade.js?v=20270101b';
+import { batches } from './ficha.js?v=20270101b';
+import * as FILE from './planilha.js?v=20270101b';
+import { match, columnsOf, unitOf, KG } from './lista.js?v=20270101b';
+import { X as TEXT } from './extras-textos.js?v=20270101b';
+import { RISK_RANGE } from './zscore.js?v=20270101b';
 
 const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac']; // in this order always; the eye tells them apart in the usual kinds of colour blindness
-const nice = (raw) => { const mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw * (1 - 1e-9)) * mag; };
-const decimals = (step) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9) + (/^2\.5/.test((step / 10 ** Math.floor(Math.log10(step) + 1e-9)).toPrecision(3)) ? 1 : 0)));
+export const nice = (raw) => { const mag = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].find((m) => m * mag >= raw * (1 - 1e-9)) * mag; };
+export const decimals = (step) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9) + (/^2\.5/.test((step / 10 ** Math.floor(Math.log10(step) + 1e-9)).toPrecision(3)) ? 1 : 0)));
 
 export function setup(app) {
   const { $, esc, fmt, auto, plain, parseNum, fill, num, trim, ingName, nutName, toast, call } = app, x = () => TEXT[app.lang], L = () => app.t();
@@ -205,6 +205,7 @@ export function setup(app) {
       ${g.cols.length > 1 ? `<details class="ph-pick"${ph.open ? ' open' : ''}><summary>${esc(T.phPick)}: ${sets.length}/${g.cols.length}</summary><div class="ph-list">${g.cols.map((c) => `<label class="check"><input type="checkbox" data-ph="${esc(c)}"${sets.includes(c) ? ' checked' : ''}><span>${esc(setName(c))}</span></label>`).join('')}</div><p><button type="button" class="link" data-ph-all="1">${esc(T.phAll)}</button> <button type="button" class="link" data-ph-all="0">${esc(T.phNone)}</button></p></details>` : ''}
       <div id="ph-out" aria-live="polite"><p class="legend">${esc(sets.length ? T.wait : T.phNothing)}</p></div>`;
     app.wholeText(panel); if (!sets.length) return;
+    const day = (r.s.resp ?? []).filter((o) => o.curve.u === 'day'); if (day.length && !sets.every((c) => app.isDaily(c))) { $('#ph-out').innerHTML = `<p class="legend">${esc(fill(L().respDay, { x: day.map((o) => ingName(r.st.ingredients[o.i].index)).join(', ') }))}</p>`; return; }
     if (!r.phases.has(key)) { let got; try { got = await call('phases', { st: r.st, sets }); } catch (e) { console.error(e); const o = $('#ph-out'); if (o && app.last === r) o.innerHTML = `<p class="legend">${esc(T.fail)}</p>`; return; } if (!got) return; r.phases.set(key, got); }
     const out = $('#ph-out'); if (!out || app.last !== r || groupNow() !== g || g.cols.filter((c) => picked(g).includes(c)).join() !== key) return;
     app.use(r); r.phaseNow = r.phases.get(key); out.innerHTML = phaseTables(r, r.phaseNow); totals(r);
@@ -318,6 +319,7 @@ export function setup(app) {
       out.push({ name: T.xMix, rows: [[L().ingredient, T.xEach, T.xTotal, '%'], ...used.map((o, k) => [ingName(o.g.index), round(b.rows[k].kg), round(b.rows[k].kg * b.n), round(o.pct)]), [T.phTotal, round(b.each), round(b.each * b.n), 100], [], [T.xBatches, b.n]], heads: [0, used.length + 1] }); }
     { const cons = app.constraintRows(r.p), rows = []; for (const fr of app.nutRows()) { const name = nutName(fr); if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; const [I, J, K] = app.shown(fr), c = cons.get(fr) || {}; const { k, u } = app.meas(fr); rows.push([trim(name), u, c.min ? round(I * k) : null, round(J * k), c.max && K < 1e9 && !app.noTop(fr, K) ? round(K * k) : null]); }
       out.push({ name: T.xNutrients, rows: [[L().nutrient, T.xUnit, T.xMin, T.xGiven, T.xMax], ...rows] }); }
+    if (s.resp?.length) { const rows = app.respSheet(r); if (rows) out.push({ name: T.xResp, rows }); }
     if (r.costs) out.push({ name: T.xCosts, rows: [[L().nutrient, T.xLimit, T.xUnit, `${T.xUp} (${ct.unit})`], ...r.costs.rows.map((c) => [trim(nutName(c.fr)), round(c.limit), c.unit, c.delta == null ? T.noFeed : round(c.delta)]), [], [L().ingredient, T.xNowPrice, T.xEnters], ...r.costs.out.map((c) => [ingName(c.index), c.cost, c.price == null ? '–' : round(c.price)])], heads: [0, r.costs.rows.length + 2] });
     let n = 0; for (const c of r.curves?.values() ?? []) { const v = view(r, c); if (++n > 20) break; out.push({ name: `${T.xCurve} ${n}`, rows: [[v.x, ...v.top.map((q) => (v.top.length > 1 ? `${q.name} (${v.y})` : v.y)), ...v.shares.map((q) => `${q.name} (%)`)], ...v.xs.map((q, k) => [round(q), ...(v.ok[k] || c.key === 'all' ? [...v.top, ...v.shares].map((z) => (z.ys[k] == null ? null : round(z.ys[k]))) : [T.noFeed])])] }); }
     if (r.phaseNow) { const l = r.phaseNow, t = sums(r, l), rows = shareRows(l), cu = costText({ ...r, set: l[0].set }).unit, extra = t.kg > 0; out.push({ name: L().tabPhases, rows: [[T.phName, ...l.map((p) => setName(p.set))], [cu, ...l.map((p) => (p.ok ? round(valueOf(p)) : T.phNoFeed))], ...(extra ? [[t.mode === 'feed' ? `${T.phFeed} (kg)` : T.phDays, ...t.rows.map((o) => o.n ?? null)], [T.phAnimal, ...t.rows.map((o) => (o.cost == null ? null : round(o.cost)))], [`${T.phAnimal} (${T.phTotal})`, round(t.cost)]] : []), [], [`${L().ingredient} (%)`, ...l.map((p) => setName(p.set))], ...rows.map((o) => [ingName(o.index), ...o.v.map((v) => (v == null ? null : round(v)))])], heads: [0, extra ? 6 : 3] }); }

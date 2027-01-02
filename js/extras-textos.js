@@ -32,7 +32,7 @@ const pt = {
   prFound: 'Confira a correspondência antes de aplicar. As linhas sem marcação têm nomes parecidos, mas não idênticos: marque-as somente se estiverem corretas.', prIn: 'na planilha: {x}', prNoneFound: 'Nenhum ingrediente da lista foi encontrado. Verifique as colunas selecionadas.', prMissing: 'Sem preço na planilha:',
   prBad: 'Não foi possível ler o arquivo. Utilize .xlsx ou .csv.', prXls: 'Este arquivo está no formato antigo do Excel (.xls). Abra-o no Excel e salve como .xlsx.', prList: 'Baixar a lista de preços', prListNote: 'A lista baixada pode ser preenchida no Excel e trazida de volta.',
   // spreadsheet
-  xFormula: 'Fórmula', xMix: 'Ficha de mistura', xNutrients: 'Nutrientes', xCosts: 'Custos', xCurve: 'Curva', xPrices: 'Preços', xProgram: 'Programa', xNeed: 'Exigência', xDate: 'Data', xWay: 'Forma de cálculo', xPct: 'Inclusão, %', xPrice: 'Preço por kg', xMin: 'Mínimo', xMax: 'Máximo', xUsed: 'Usar', xYes: 'sim', xNo: 'não',
+  xFormula: 'Fórmula', xMix: 'Ficha de mistura', xNutrients: 'Nutrientes', xCosts: 'Custos', xResp: 'Rendimentos decrescentes', xCurve: 'Curva', xPrices: 'Preços', xProgram: 'Programa', xNeed: 'Exigência', xDate: 'Data', xWay: 'Forma de cálculo', xPct: 'Inclusão, %', xPrice: 'Preço por kg', xMin: 'Mínimo', xMax: 'Máximo', xUsed: 'Usar', xYes: 'sim', xNo: 'não',
   xGiven: 'Fornecido', xUnit: 'Unidade', xBatches: 'Bateladas', xEach: 'kg por batelada', xTotal: 'kg no total', xLimit: 'Limite', xUp: 'Aumento do custo', xEnters: 'Entra abaixo de', xNowPrice: 'Preço atual', xDone: 'Planilha baixada.', xFile: 'formula', xPriceFile: 'precos',
   source: 'PPFR, Prof. Manoel Garcia Neto',
 };
@@ -64,7 +64,7 @@ const en = {
   prSheet: 'Sheet', prName: 'Column of names', prPrice: 'Column of prices', prUnit: 'Price per', prUnits: { kg: 'kg', t: 'tonne', saca: '60 kg bag' }, prColumn: 'Column {l}: {x}',
   prFound: 'Check the matches before applying them. Rows left unticked have similar but not identical names: tick them only if they are correct.', prIn: 'in the spreadsheet: {x}', prNoneFound: 'No ingredient of the list was found. Check the selected columns.', prMissing: 'No price in the spreadsheet:',
   prBad: 'The file could not be read. Use .xlsx or .csv.', prXls: 'This file is in the old Excel format (.xls). Open it in Excel and save it as .xlsx.', prList: 'Download the price list', prListNote: 'The downloaded list can be filled in with Excel and brought back.',
-  xFormula: 'Formula', xMix: 'Mixing sheet', xNutrients: 'Nutrients', xCosts: 'Costs', xCurve: 'Curve', xPrices: 'Prices', xProgram: 'Program', xNeed: 'Requirement', xDate: 'Date', xWay: 'Calculation method', xPct: 'Inclusion, %', xPrice: 'Price per kg', xMin: 'Minimum', xMax: 'Maximum', xUsed: 'Use', xYes: 'yes', xNo: 'no',
+  xFormula: 'Formula', xMix: 'Mixing sheet', xNutrients: 'Nutrients', xCosts: 'Costs', xResp: 'Diminishing returns', xCurve: 'Curve', xPrices: 'Prices', xProgram: 'Program', xNeed: 'Requirement', xDate: 'Date', xWay: 'Calculation method', xPct: 'Inclusion, %', xPrice: 'Price per kg', xMin: 'Minimum', xMax: 'Maximum', xUsed: 'Use', xYes: 'yes', xNo: 'no',
   xGiven: 'Provided', xUnit: 'Unit', xBatches: 'Batches', xEach: 'kg per batch', xTotal: 'kg in total', xLimit: 'Limit', xUp: 'Cost increase', xEnters: 'Enters below', xNowPrice: 'Current price', xDone: 'Spreadsheet downloaded.', xFile: 'formula', xPriceFile: 'prices',
   source: 'PPFR, Prof. Manoel Garcia Neto',
 };
@@ -96,7 +96,7 @@ const es = {
   prSheet: 'Hoja', prName: 'Columna de los nombres', prPrice: 'Columna de los precios', prUnit: 'Precio por', prUnits: { kg: 'kg', t: 'tonelada', saca: 'bolsa de 60 kg' }, prColumn: 'Columna {l}: {x}',
   prFound: 'Verifique la correspondencia antes de aplicar. Las filas sin marcar tienen nombres parecidos, pero no idénticos: márquelas solamente si son correctas.', prIn: 'en la planilla: {x}', prNoneFound: 'No se encontró ningún ingrediente de la lista. Verifique las columnas seleccionadas.', prMissing: 'Sin precio en la planilla:',
   prBad: 'No fue posible leer el archivo. Utilice .xlsx o .csv.', prXls: 'Este archivo está en el formato antiguo de Excel (.xls). Ábralo en Excel y guárdelo como .xlsx.', prList: 'Descargar la lista de precios', prListNote: 'La lista descargada puede completarse en Excel y traerse de vuelta.',
-  xFormula: 'Fórmula', xMix: 'Hoja de mezcla', xNutrients: 'Nutrientes', xCosts: 'Costos', xCurve: 'Curva', xPrices: 'Precios', xProgram: 'Programa', xNeed: 'Requerimiento', xDate: 'Fecha', xWay: 'Forma de cálculo', xPct: 'Inclusión, %', xPrice: 'Precio por kg', xMin: 'Mínimo', xMax: 'Máximo', xUsed: 'Usar', xYes: 'sí', xNo: 'no',
+  xFormula: 'Fórmula', xMix: 'Hoja de mezcla', xNutrients: 'Nutrientes', xCosts: 'Costos', xResp: 'Rendimientos decrecientes', xCurve: 'Curva', xPrices: 'Precios', xProgram: 'Programa', xNeed: 'Requerimiento', xDate: 'Fecha', xWay: 'Forma de cálculo', xPct: 'Inclusión, %', xPrice: 'Precio por kg', xMin: 'Mínimo', xMax: 'Máximo', xUsed: 'Usar', xYes: 'sí', xNo: 'no',
   xGiven: 'Aportado', xUnit: 'Unidad', xBatches: 'Cargas', xEach: 'kg por carga', xTotal: 'kg en total', xLimit: 'Límite', xUp: 'Aumento del costo', xEnters: 'Entra por debajo de', xNowPrice: 'Precio actual', xDone: 'Planilla descargada.', xFile: 'formula', xPriceFile: 'precios',
   source: 'PPFR, Prof. Manoel Garcia Neto',
 };

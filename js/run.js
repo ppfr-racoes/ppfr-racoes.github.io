@@ -1,9 +1,10 @@
 // One formulation from the app's state, and the "what if" re-solves behind the Costs tab. Shared by the app and the tests.
 // Every figure here comes from solving again with the workbook's own formulas; nothing is estimated from the LP alone.
-import { SPECIES } from './species.js?v=20270101a';
-import { apply } from './mine.js?v=20270101a';
-import { native } from './unidade.js?v=20270101a';
-import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101a';
+import { SPECIES } from './species.js?v=20270101b';
+import { apply } from './mine.js?v=20270101b';
+import { native } from './unidade.js?v=20270101b';
+import { arrange, adjust, lower, sdsOf, normsdist } from './zscore.js?v=20270101b';
+import { equation, contentOf, perShare } from '../engine/resposta.js?v=20270101b';
 
 const MIN_STEP = 0.01; // requirement change tried: 1%
 export const nutOff = (S) => S.nutOff ?? 2; // Formular row less its Nutrientes row
@@ -14,9 +15,28 @@ export const live = (st) => (st.ingredients.some((x) => x.off) ? { ...st, ingred
 export const configure = (p, all) => {
   const asked = live(all), S = speciesOf(asked), { st, shares } = native(S, arrange(asked, S)); // the ingredients as the way of formulating wants them (js/zscore.js), their limits in the table's unit (js/unidade.js)
   p.shares = shares; S.configure(p, st); if (st.custom) apply(p, S, st.custom);
+  const curves = curvesOf(p, S, asked, st);
   if (asked.risk?.mode === 'ing' && S.zFeeds) S.cvs ? lower(p, asked, S) : adjust(p, S, st);
   if (st.margin > 0) p.risk = { z: st.margin, sds: sdsOf(p.book, asked, S) };
+  p.useCurves(curves(), st.ingredients.length);
 };
+// The response curves of the ingredients in the formula (engine/resposta.js): st.resp = [{ index, u, act, min, max, eq: { library column: { t: equation, r: 1 when it
+// gives what the feed receives } } }]. Read twice: the library's figures before the Z-score of the ingredients lowers them, and after, as the curves are lowered by as much.
+const kgOf = (S) => (S.unit === 'kg' ? 1 : 0.001);
+const inUse = (S, st, c) => { const own = (i) => st.custom?.ings.find((y) => y.index === i)?.z?.from === c.index, at = (f) => st.ingredients.findIndex((x) => !x.off && f(x.index)), i = at((v) => v === c.index); return i >= 0 ? i : at(own); }; // or the person's Z-score of it
+function curvesOf(p, S, asked, st) {
+  const all = (asked.resp ?? []).filter((c) => !c.off && inUse(S, asked, c) >= 0 && Object.keys(c.eq).length), at = (a) => Number(p.book.get('Ingredientes', a)) || 0, w = kgOf(S);
+  const list = all.map((c) => { const i = inUse(S, asked, c); return { c, i, mean: S.rowOf(c.index), row: S.rowOf(st.ingredients[i].index) }; }).filter(({ row, mean, i }) => st.ingredients[i].index === asked.ingredients[i].index || row !== mean && st.ingredients[i].max > 0);
+  // A phytase with a curve of its own leaves the workbook's count of FTU: its dose goes from the smallest to the largest of the curve, and the other phytases keep theirs.
+  if (S.activity) for (const { mean, row } of list) for (const r of new Set([mean, row])) p.book.set('Ingredientes', S.activity.col + r, 0);
+  for (const g of list) g.was = Object.keys(g.c.eq).map((col) => at(col + g.mean));
+  return () => list.map(({ c, i, mean, row, was }) => {
+    const k = perShare(c, w); if (c.u === 'day' && !S.isDaily(asked.set)) throw new Error('A dose per day needs a table per day');
+    return { c, i, row, mean, day: c.u === 'day', lo: c.min / k, hi: c.max / k, cells: Object.entries(c.eq).map(([col, { t, r }], j) => ({ cols: S.alsoIn?.[col] ? [col, S.alsoIn[col]] : [col], off: asked.risk?.mode === 'ing' || row !== mean ? at(col + row) - was[j] : 0, at: contentOf(c, { f: equation(t).f, r }, w) })) };
+  });
+}
+// What each curve came to in a formula: the dose, and for each nutrient the content of the product there and what the feed (or the day) receives.
+export const curvesNow = (p, S, E) => p.curves.groups.map((g) => { const q = p.doseOf(g, E), w = kgOf(S); return { i: g.i, curve: g.c, x: q * perShare(g.c, w), eq: Object.fromEntries(g.ext.map((j) => { const e = p.curves.ext[j], v = e.at(q); return [e.cols[0], { content: v, supply: v * q * (g.day ? w : 1) }]; })) }; });
 // `warm`: a Book of the same workbook kept from one run to the next by the Costs tab, whose runs differ in one cell: it spares working out the rest again.
 export function run(json, highs, st, tweak, warm) {
   const p = new (speciesOf(st).Engine)(json, highs);
@@ -24,6 +44,7 @@ export function run(json, highs, st, tweak, warm) {
   tweak?.(p);
   if (warm) { warm.adopt(p.book.inputs); p.book = warm; }
   const s = p.solve();
+  if (p.curves && s.E) s.resp = curvesNow(p, speciesOf(st), s.E);
   if (p.risk && s.E) s.margins = p.margins(s.E); // Z-score of the whole feed: the margin of each minimum
   return { p, s };
 }
@@ -79,7 +100,8 @@ export function compareModes(json, highs, st) {
     if (s.status !== 'Optimal') return { mode, status: s.status };
     const out = { mode, status: s.status, cost: costOf(r, st), profit: s.profit?.value, E: s.E };
     arrange({ ...st, risk: { ...st.risk, mode: 'mean' } }, S).ingredients.forEach((x, i) => p.book.set('Ingredientes', 'B' + (5 + i), x.index)); // back to the mean composition
-    p.unZ?.(); p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
+    p.unZ?.(); if (p.curves) { for (const e of p.curves.ext) Object.assign(e, { row: e.mean, off: 0 }); p.put(s.E); }
+    p.sds = sdsOf(p.book, st, S); p.risk = null; p._forms = null;
     for (const [fr, forms] of p.spreadForms()) {
       const sd = p.asks(fr) ? p.spread(forms, s.E).s : 0; if (!(sd > 1e-12)) continue;
       const J = Number(p.book.get(F, 'J' + fr)), I = Number(p.book.get(F, 'I' + fr)), chance = normsdist((J - I) / sd);

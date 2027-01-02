@@ -1,8 +1,8 @@
 // PPFR Frango de corte: the broiler workbook's own formulas (via xl.js) + the Solver model saved in it, solved with HiGHS.
 // Amounts E8:E37 are % of the diet (Solver: Y38 = 100). Every Formular J row is a SUMPRODUCT of the amounts or a ratio
 // of two of them, and the limits (I, K) come from Nutrientes alone. The one nonlinearity is the phytase dose (see solve).
-import { parseAddr, colStr, colNum } from './xl.js?v=20270101a';
-import { PPFR } from './ppfr.js?v=20270101a';
+import { parseAddr, colStr, colNum } from './xl.js?v=20270101b';
+import { PPFR } from './ppfr.js?v=20270101b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const CALC_SHEETS = { FM: '1-56 dias id. Fêmeas Des. Médio', FS: '1-56 dias id. Fêmeas Des. Super', MM: '1-56 dias id. Machos Des. Médio', MS: '1-56 dias id. Machos Des. Super' };
@@ -58,7 +58,7 @@ export class Frango extends PPFR {
   }
   parts() {
     const cost = ROWS.map((r) => this.num(F, 'X' + (r - 1)));
-    const lo = ROWS.map(() => 0), hi = ROWS.map(() => Infinity), rows = [], zero = ROWS.map(() => 0);
+    const lo = ROWS.map(() => 0), hi = ROWS.map(() => Infinity), rows = [], zero = Array(ROWS.length + this.nx).fill(0);
     for (const [lc, lr, rel, rc, rr] of this.pairs()) {
       if (lc === 'D' && rc === 'E') { lo[lr - 8] = Math.max(lo[lr - 8], this.num(F, 'D' + lr)); continue; }
       if (lc === 'E' && rc === 'F') { hi[lr - 8] = Math.min(hi[lr - 8], this.num(F, 'F' + lr)); continue; }
@@ -143,7 +143,7 @@ export class Frango extends PPFR {
     this.book.unset(F, 'J102');
     if (best.cost === Infinity) return { status: best.res.Status, model: best.model };
     const { res, model } = best, E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
-    ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));
+    this.put(E);
     const rc = ROWS.map((_, i) => res.Columns['x' + i]?.Dual ?? 0);
     return { status: 'Optimal', E, cost: this.num(F, 'K1'), ftu: best.t, refined: false, duals: res.Rows, rc, model, check: this.check() };
   }

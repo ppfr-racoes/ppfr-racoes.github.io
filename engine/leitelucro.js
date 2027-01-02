@@ -2,8 +2,8 @@
 // Formular E8:E32 are the 25 feeds (kg as fed per cow per day), E33 the milk sold (kg/day) and E34:E46 thirteen steps of milk production,
 // each needing more TDN per kg than the one before. Milk earns its price and uses protein, Ca and P; the steps use TDN; the feeds supply
 // them. The Solver maximises K1 = milk income less feed cost. Everything is linear, so one LP gives the exact answer.
-import { PPFR } from './ppfr.js?v=20270101a';
-import { useTable, nextCol } from './leite.js?v=20270101a';
+import { PPFR } from './ppfr.js?v=20270101b';
+import { useTable, nextCol } from './leite.js?v=20270101b';
 
 const F = 'Formular', ROWS = Array.from({ length: 39 }, (_, i) => 8 + i);
 export const FEEDS = 25, BLANK = 30; // BLANK: a library row without a feed (row 58 + 30)
@@ -30,7 +30,7 @@ export class LeiteLucro extends PPFR {
     const m = /^=\(?SUMPRODUCT\(\$E\$8:\$E\$46,([A-Z]+)7:\1(?:45)\)(\)\/Nutrientes!D7)?$/.exec(String(this.json.sheets[F][cell]?.[0] ?? ''));
     if (!m) throw new Error(`Unknown ${cell} form`);
     const k = m[2] ? 1 / this.num('Nutrientes', 'D7') : 1;
-    return ROWS.map((r) => this.num(F, m[1] + (r - 1)) * k);
+    return this.column(m[1], ROWS).map((c) => c * k);
   }
   model() {
     const cons = [];
@@ -54,7 +54,7 @@ export class LeiteLucro extends PPFR {
       const q = (top * k) / n, y = at({ ...model, lo: fix(model.lo, q), hi: fix(model.hi, q) });
       if (y.Status === 'Optimal') curve.push({ E: q, profit: -y.ObjectiveValue, cost: price * q + y.ObjectiveValue });
     }
-    ROWS.forEach((r, i) => this.book.set(F, 'E' + r, X[i]));
+    this.put(X);
     const value = this.num(F, 'K1'), milk = X[MILK];
     return { status: 'Optimal', E: X.slice(0, FEEDS), cost: this.num(F, 'L4'), model, duals: res.Rows, rc: ROWS.map((_, i) => res.Columns['x' + i]?.Dual ?? 0), check: this.check(),
       profit: { value, milk, income: price * milk, feedCost: this.num(F, 'L4'), curve } };

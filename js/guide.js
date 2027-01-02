@@ -188,6 +188,13 @@ const pt = {
           { supl: 'Também é possível cadastrar um novo nutriente, com mínimo e máximo.', leite: 'Também é possível cadastrar um novo nutriente, com mínimo e máximo.', suinos: 'Também é possível cadastrar um novo nutriente, com mínimo e máximo.', poedeiras: 'Também é possível cadastrar um novo nutriente, com o mínimo exigido.', frango: 'Também é possível cadastrar um novo nutriente, com o mínimo exigido.', all: 'Também é possível cadastrar um novo nutriente.' },
         ],
         why: 'Assim como na planilha original, os novos cadastros não alteram os dados existentes na biblioteca. Eles ficam armazenados somente neste navegador; utilize Exportar arquivo para transferi-los a outro computador.' },
+      { title: 'Informe uma curva de rendimentos decrescentes', optional: true, not: 'supl', go: ['#resp'],
+        do: [
+          'Em Rendimentos decrescentes, clique em Nova curva de resposta e selecione o ingrediente. Nas fitases de suínos, frangos e poedeiras, as equações da planilha original podem ser carregadas com um clique.',
+          'Informe a unidade da dose, a menor e a maior dose e, para cada nutriente, a equação em função da dose (x). Se houver apenas uma tabela de doses e valores, o programa calcula a equação.',
+          'Clique em Salvar e em Formular. A dose encontrada e o gráfico aparecem na aba Fórmula, abaixo da lista de ingredientes.',
+        ],
+        why: 'O efeito de aditivos como a fitase diminui à medida que a dose aumenta. Com a equação, o programa compara o valor de cada acréscimo de dose com o respectivo custo e indica a dose mais econômica.' },
     ] },
   ],
 };
@@ -375,6 +382,13 @@ const en = {
           { supl: 'You can also register a new nutrient, with a minimum and a maximum.', leite: 'You can also register a new nutrient, with a minimum and a maximum.', suinos: 'You can also register a new nutrient, with a minimum and a maximum.', poedeiras: 'You can also register a new nutrient, with the required minimum.', frango: 'You can also register a new nutrient, with its required minimum.', all: 'You can also register a new nutrient.' },
         ],
         why: 'As in the original workbook, new entries do not change the existing library data. They are stored only in this browser; use Export file to transfer them to another computer.' },
+      { title: 'Enter a diminishing returns curve', optional: true, not: 'supl', go: ['#resp'],
+        do: [
+          'Under Diminishing returns, click New response curve and select the ingredient. For the phytases of swine, broilers and laying hens, the equations of the original workbook can be loaded with one click.',
+          'Enter the unit of the dose, the smallest and the largest dose and, for each nutrient, the equation in the dose (x). If only a table of doses and values is available, the program calculates the equation.',
+          'Click Save and then Formulate. The dose found and the chart appear in the Formula tab, below the list of ingredients.',
+        ],
+        why: 'The effect of additives such as phytase gets smaller as the dose increases. With the equation, the program compares the value of each increase in dose with its cost and gives the most economical dose.' },
     ] },
   ],
 };
@@ -562,6 +576,13 @@ const es = {
           { supl: 'También es posible registrar un nuevo nutriente, con mínimo y máximo.', leite: 'También es posible registrar un nuevo nutriente, con mínimo y máximo.', suinos: 'También es posible registrar un nuevo nutriente, con mínimo y máximo.', poedeiras: 'También es posible registrar un nuevo nutriente, con el mínimo exigido.', frango: 'También es posible registrar un nuevo nutriente, con el mínimo exigido.', all: 'También es posible registrar un nuevo nutriente.' },
         ],
         why: 'Al igual que en la planilla original, los nuevos registros no alteran los datos existentes en la biblioteca. Se almacenan solo en este navegador; utilice Exportar archivo para transferirlos a otra computadora.' },
+      { title: 'Informe una curva de rendimientos decrecientes', optional: true, not: 'supl', go: ['#resp'],
+        do: [
+          'En Rendimientos decrecientes, haga clic en Nueva curva de respuesta y seleccione el ingrediente. En las fitasas de cerdos, pollos y ponedoras, las ecuaciones de la planilla original se pueden cargar con un clic.',
+          'Informe la unidad de la dosis, la dosis menor y la mayor y, para cada nutriente, la ecuación en función de la dosis (x). Si solo hay una tabla de dosis y valores, el programa calcula la ecuación.',
+          'Haga clic en Guardar y en Formular. La dosis encontrada y el gráfico aparecen en la pestaña Fórmula, debajo de la lista de ingredientes.',
+        ],
+        why: 'El efecto de aditivos como la fitasa disminuye a medida que aumenta la dosis. Con la ecuación, el programa compara el valor de cada aumento de dosis con su costo e indica la dosis más económica.' },
     ] },
   ],
 };

@@ -1,12 +1,12 @@
 // The heavy work, off the page's thread so the screen never freezes: the solver (HiGHS), the author's Google Sheet
 // and every formulation. js/app.js talks to it through js/solver.js.
-import loadHighs from '../vendor/highs.mjs?v=20270101a';
-import { applyToBook } from './sheet.js?v=20270101a';
-import { SPECIES, served } from './species.js?v=20270101a';
-import { run, stricter, enteringPrice, costOf, compareModes } from './run.js?v=20270101a';
-import { sweep, phases } from './curvas.js?v=20270101a';
-import { Book } from '../engine/xl.js?v=20270101a';
-import { withProfit } from '../engine/lucro.js?v=20270101a';
+import loadHighs from '../vendor/highs.mjs?v=20270101b';
+import { applyToBook } from './sheet.js?v=20270101b';
+import { SPECIES, served } from './species.js?v=20270101b';
+import { run, stricter, enteringPrice, costOf, compareModes } from './run.js?v=20270101b';
+import { sweep, phases } from './curvas.js?v=20270101b';
+import { Book } from '../engine/xl.js?v=20270101b';
+import { withProfit } from '../engine/lucro.js?v=20270101b';
 
 // The solver file has its own version: it changes only when HiGHS does, not at every publish.
 // highs-lite.wasm is highs.wasm with only the functions these formulations use, none of them changed (tools/highs-lite.mjs): the answers are
@@ -22,7 +22,7 @@ async function steady(gen, id) { // the Curves and Phases tabs: a list of formul
   for (;;) { const s = gen.next(); if (s.done) return s.value; await tick(); if (sideJob !== id) return null; }
 }
 
-const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20270101a`, import.meta.url))).json();
+const getJSON = async (u) => (await fetch(new URL(`../${u}?v=20270101b`, import.meta.url))).json();
 async function workbook(S) { const [b, patch] = await Promise.all([getJSON(served(S.book)), S.patch && getJSON(served(S.patch))]); return patch ? withProfit(b, patch) : b; }
 
 const actions = {

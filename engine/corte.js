@@ -7,8 +7,8 @@
 // - the largest intake (row 8) and what follows it: a small term in NC = concentrate / dry matter (J45 / J8).
 // Beside the workbook's tables there are those of BR-CORTE 2023 (written into corte.json by tools/br-corte-2023.mjs; pairs EA:EB on).
 // With TDN and NC held the model is linear. A branch and bound over these two proves the cheapest diet (see solve).
-import { PPFR } from './ppfr.js?v=20270101a';
-import { useTable, nextCol } from './leite.js?v=20270101a';
+import { PPFR } from './ppfr.js?v=20270101b';
+import { useTable, nextCol } from './leite.js?v=20270101b';
 export { nextCol };
 
 const F = 'Formular', FEEDS = 25, ROWS = Array.from({ length: FEEDS }, (_, i) => 8 + i);
@@ -72,7 +72,8 @@ export class Corte extends PPFR {
     const z = this.coefs(8), y = this.coefs(9), w = this.coefs(10), c = this.coefs(45);
     // J - limit, as coefficients of the amounts, of T² and of D, against the constant a
     const rows = pairs.map(([lc, lr], i) => { const J = this.coefs(lr), L = lim[i]; return { r: lr, sense: lc === 'I' ? '>=' : '<=', coef: J.map((x, j) => x - L.s * z[j] - L.p * w[j] - L.t * y[j]), q: -L.q, d: -L.d, a: L.a, ...this.least(lc === 'I' && v0[i] > 1e-9) }; });
-    return { cost: ROWS.map((r) => this.num(F, 'X' + (r - 1))), lo: ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), hi: ROWS.map((r) => this.num(F, 'F' + r)), rows, z, y, c, extra, need: this.num(F, 'I9') };
+    const more = (v, x) => [...v, ...Array(this.nx).fill(x)]; // the curves' columns
+    return { cost: more(ROWS.map((r) => this.num(F, 'X' + (r - 1))), 0), lo: more(ROWS.map((r) => Math.max(0, this.num(F, 'D' + r))), 0), hi: more(ROWS.map((r) => this.num(F, 'F' + r)), 0), rows, z, y, c, extra, need: this.num(F, 'I9') };
   }
   lp(model) {
     const res = this.solveModel(model), ok = res.Status === 'Optimal';
@@ -112,19 +113,20 @@ export class Corte extends PPFR {
     }
     return best;
   }
+  curveTop(y, z) { return Math.max(0, ...(this.curves?.ext ?? []).map((e, k) => (z[e.i] > 0 ? (Math.abs(y[FEEDS + k]) * Math.abs(e.at(0))) / z[e.i] : 0))); } // and what a curve may add to it
   solve() {
     const P = this.parts(), none = () => ({ status: 'Infeasible', model: this.tangent(P, P.need, 0.3) });
-    const S = this.num(F, 'K8') + 1, top = Math.max(...P.y.map((t, i) => (P.z[i] > 0 ? t / P.z[i] : 0))) * S; // the most TDN any diet can hold
-    let best = null, nodes = 0, proved = true;
+    const S = this.num(F, 'K8') + 1, top = Math.max(...P.y.map((t, i) => (P.z[i] > 0 ? t / P.z[i] : 0))) * S + this.curveTop(P.y, P.z) * S; // the most TDN any diet can hold
+    const N = FEEDS + this.nx; let best = null, nodes = 0, proved = true;
     const open = [], gap = () => (best ? best.cost - 1e-7 * Math.max(0.01, Math.abs(best.cost)) : Infinity);
     const look = (box) => {
       nodes++;
       const x = this.lp(this.relaxed(P, box));
       if (!x.ok || x.cost >= gap()) return;
-      const X = x.X.slice(0, FEEDS), w = this.where(P, X);
+      const X = x.X.slice(0, N), w = this.where(P, X);
       if (this.feasible(P, X)) { const y = this.settle(P, w); best = y && y.cost <= x.cost + 1e-9 * Math.max(1, x.cost) ? y : { ...x, X, model: this.tangent(P, w.T, w.n) }; return; }
       if (nodes < 4 || nodes % 8 === 0 || !best) { const y = this.settle(P, w); if (y && (!best || y.cost < best.cost)) best = y; }
-      open.push({ box, bound: x.cost, w, eT: Math.abs(x.X[FEEDS] - w.T ** 2), eD: Math.abs(x.X[FEEDS + 1] - P.extra(w.n)) });
+      open.push({ box, bound: x.cost, w, eT: Math.abs(x.X[N] - w.T ** 2), eD: Math.abs(x.X[N + 1] - P.extra(w.n)) });
     };
     look([0, top, 0, 1]);
     while (open.length) {
@@ -136,7 +138,7 @@ export class Corte extends PPFR {
       if ((eT * 0.02 >= eD && b - a > 1e-7) || n2 - n1 < 1e-7) { const m = cut(w.T, a, b); look([a, m, n1, n2]); look([m, b, n1, n2]); } else { const m = cut(w.n, n1, n2); look([a, b, n1, m]); look([a, b, m, n2]); }
     }
     if (!best) return none();
-    ROWS.forEach((r, i) => this.book.set(F, 'E' + r, best.X[i]));
-    return { status: 'Optimal', E: best.X, cost: this.num(F, 'K1'), how: proved ? 'proved' : 'best found', nodes, refined: false, duals: best.res.Rows, rc: ROWS.map((_, i) => best.res.Columns['x' + i]?.Dual ?? 0), model: best.model, check: this.check() };
+    const E = best.X.slice(0, FEEDS); this.put(E);
+    return { status: 'Optimal', E, cost: this.num(F, 'K1'), how: proved ? 'proved' : 'best found', nodes, refined: false, duals: best.res.Rows, rc: ROWS.map((_, i) => best.res.Columns['x' + i]?.Dual ?? 0), model: best.model, check: this.check() };
   }
 }

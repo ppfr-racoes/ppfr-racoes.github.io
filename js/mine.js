@@ -1,7 +1,7 @@
 // What a user adds, the way the author's Excel allows it: new ingredients in the library's empty rows and new
 // nutrients in its spare "Nutriente" rows. Nothing that exists is changed. Kept in this browser (and in saved formulas,
 // share links and files); written into each formulation's own copy of the workbook, like typing into those rows.
-import { colStr, colNum } from '../engine/xl.js?v=20270101a';
+import { colStr, colNum } from '../engine/xl.js?v=20270101b';
 
 const trim = (v) => String(v ?? '').trim();
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -13,16 +13,20 @@ export const empty = () => ({ ings: [], nuts: [] });
 // The composition a new ingredient can be given: every column a Formular nutrient row sums (J = SUMPRODUCT(E, X7:X36),
 // X7 = Ingredientes!col5 / 1000, / 100 or, for dairy, as it is), less the spare nutrients' columns and the columns the empty rows already
 // fill (swine G, the weight; the electrolyte balance formulas). compOver: columns whose formula a typed value replaces (pets: the energy).
-export function compCols(json, S) {
-  const F = json.sheets.Formular, I = json.sheets.Ingredientes, free = S.rowOf(S.free[0]), out = [];
+export const compCols = (json, S) => { const I = json.sheets.Ingredientes, free = S.rowOf(S.free[0]); return nutCols(json, S).filter(({ col }) => I[col + free] == null || S.compOver?.includes(col)); };
+// Every library column that a nutrient of Formular adds up, but the weight and the spare nutrients': what a response curve may follow (js/run.js).
+export function nutCols(json, S) {
+  const F = json.sheets.Formular, out = [];
   const spare = new Set(S.nutSlots.map(nutCol));
   for (let fr = S.nutRows[0]; fr <= S.nutRows[1]; fr++) {
     const m = /SUMPRODUCT\(\$E\$8:\$E\$(?:32|37|44|46|47),\$?([A-Z]+)\$?7:/.exec(String(F['J' + fr]?.[0] ?? ''));
     const q = m && /^=Ingredientes!\$?([A-Z]+)\$?5(?:\/(?:100|1000))?$/.exec(String(F[m[1] + '7']?.[0] ?? ''));
-    if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1]) && (I[q[1] + free] == null || S.compOver?.includes(q[1]))) out.push({ fr, col: q[1] });
+    if (q && !spare.has(q[1]) && !S.compSkip?.includes(q[1])) out.push({ fr, col: q[1] });
   }
   return out;
 }
+// Those an equation may be typed for: the ones of a new ingredient, without the count of the phytase's units and the phosphorus it gives, which repeats another column.
+export const respCols = (json, S) => compCols(json, S).filter(({ fr }) => !S.activity?.rows.includes(fr));
 
 // ---------- checks: stored data, links and files come from outside the code ----------
 const okName = (s) => typeof s === 'string' && trim(s).length > 0 && s.length <= 80;

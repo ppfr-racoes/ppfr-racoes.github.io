@@ -1,17 +1,18 @@
-import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101a';
-import { applyToBook } from './sheet.js?v=20270101a';
-import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101a';
-import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101a';
-import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101a';
-import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101a';
-import * as MINE from './mine.js?v=20270101a';
-import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101a';
-import { withProfit } from '../engine/lucro.js?v=20270101a';
-import { batches } from './ficha.js?v=20270101a';
-import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101a';
-import * as UNIT from './unidade.js?v=20270101a';
-import { normsinv } from '../engine/xl.js?v=20270101a';
-import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101a';
+import { startSolver, call, costs, stopCosts } from './solver.js?v=20270101b';
+import { applyToBook } from './sheet.js?v=20270101b';
+import { tr, load as loadText, LANGS, LOCALE, fill } from './i18n.js?v=20270101b';
+import { SPECIES, served, okNum, okCalc } from './species.js?v=20270101b';
+import { STRAINS, CUTS } from '../engine/cortes.js?v=20270101b';
+import { guessPrice, costOf, nutOff, configure } from './run.js?v=20270101b';
+import * as MINE from './mine.js?v=20270101b';
+import { loadMarket, hasMarket, compare, days, oldDays, ABROAD, REGIONS, STATES } from './mercado.js?v=20270101b';
+import { withProfit } from '../engine/lucro.js?v=20270101b';
+import { batches } from './ficha.js?v=20270101b';
+import { withSet, syncMilk as milkFor, syncExtra as extraFor, maxIngs as roomFor } from './curvas.js?v=20270101b';
+import * as UNIT from './unidade.js?v=20270101b';
+import { normsinv } from '../engine/xl.js?v=20270101b';
+import { okCurves } from '../engine/resposta.js?v=20270101b';
+import { RISK_RANGE, RISK_P, CV_RANGE, bookSd, leastCols, tableCount } from './zscore.js?v=20270101b';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -66,6 +67,7 @@ function auto(v) { // table figures: digits by magnitude, like the workbook's di
   const a = Math.abs(v);
   return fmt(v, a === 0 ? 0 : a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : a >= 0.01 ? 3 : 4);
 }
+const short = (v) => v.toLocaleString(loc(), { maximumSignificantDigits: 5 });
 const plain = (v) => (v == null || Number.isNaN(v) ? '' : v.toLocaleString(loc(), { useGrouping: false, maximumFractionDigits: 6 }));
 
 // ---------- workbook lookups ----------
@@ -100,10 +102,15 @@ function load() {
   const d = defaults();
   try {
     const s = JSON.parse(localStorage.getItem(SP.store));
-    if (s && s.v === 1) { delete s.lang; const st = { ...d, ...s, species: SP.id, calc: { ...d.calc, ...s.calc } }; freshPrices(st, d); return SP.upgrade?.(st) ?? st; }
+    if (s && s.v === 1) { delete s.lang; if (s.resp) s.resp = goodCurves(s.resp); const st = { ...d, ...s, species: SP.id, calc: { ...d.calc, ...s.calc } }; freshPrices(st, d); return SP.upgrade?.(st) ?? st; }
   } catch {}
   return d;
 }
+// Response curves (engine/resposta.js): state.resp, a list; those with `off` are kept but not used.
+const hasCurves = () => !SP.cvs; // not in the supplements: there the ingredients are sources of pure nutrients
+const goodCurves = (list, has = (i) => LIB.includes(i)) => (hasCurves() ? okCurves(list, has, MINE.respCols(json, SP).map((c) => c.col)) : []);
+function takeCurves(list) { const id = (c) => JSON.stringify({ ...c, off: undefined }), got = new Set(list.map(id)); return [...list, ...(state.resp ?? []).filter((c) => !got.has(id(c))).map((c) => ({ ...c, off: true }))]; } // with those of a link or a saved formula, the person's own stay, out of use
+const curvesOn = (st) => (st.resp ?? []).filter((c) => !c.off && st.ingredients.some((x) => !x.off && (x.index === c.index || st.custom?.ings.some((y) => y.index === x.index && y.z?.from === c.index))));
 // A visitor whose ingredients and prices are still those of the workbook's example gets the present example's prices.
 function freshPrices(st, d) {
   if (!SP.examplePrices || JSON.stringify(st.ingredients) !== JSON.stringify(defaults({}).ingredients) || SP.oldPrices?.(st) === false) return;
@@ -128,6 +135,8 @@ function touch() { edits++; save(); if (!stale) { stale = true; markStale(); } }
 function validate() {
   const noPrice = state.ingredients.filter((x) => !x.off && (x.cost == null || Number.isNaN(x.cost)));
   if (noPrice.length) return fill(t().noPrice, { x: noPrice.map((x) => ingName(x.index)).join(', ') });
+  const day = isDaily(state.set) ? [] : curvesOn({ ...state, custom: mine }).filter((c) => c.u === 'day');
+  if (day.length) return fill(t().respDay, { x: day.map((c) => ingName(c.index)).join(', ') });
   const miss = state.skin ? SP.skinMissing(cell, state.ingredients.filter((x) => !x.off)) : [];
   if (miss.length) return t().skinMissing[miss.length === 2 ? 'both' : miss[0]];
   return null;
@@ -162,6 +171,7 @@ function shareURL() {
   if (CALCS[st.set]) d.c = st.calc[st.set];
   if (UNIT.converted(SP, st)) d.q = st.unit;
   if (st.custom) d.u = MINE.pack(st.custom, new Set(st.ingredients.map((x) => x.index)));
+  const rc = curvesOn(st); if (rc.length) d.w = rc;
   return location.href.split('#')[0] + '#f=' + btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function readHash() { // the link's data, or null (no link) or false (damaged); links without "a" are swine links
@@ -184,7 +194,9 @@ function fromHash() { // null: no link; false: a damaged link; else the inputs i
   const ings = d.i.map(([index, cost, min, max, off]) => ({ index: added.map.get(index) ?? index, cost, min, max, ...(off === 1 ? { off: true } : {}) }));
   if (!ings.every((x) => SP.lib(baseCell).includes(x.index) || added.m.ings.some((y) => y.index === x.index))) return false;
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); }
-  const st = { set: d.s, unit: ['pct', 'amt'].includes(d.q) ? d.q : undefined, minerals: d.m, ingredients: ings, ...extra };
+  const bring = goodCurves((Array.isArray(d.w) ? d.w : []).map((c) => c && { ...c, off: undefined, index: added.map.get(c.index) ?? c.index }), (i) => LIB.includes(i) || added.m.ings.some((y) => y.index === i));
+  if (Array.isArray(d.w) && bring.length !== d.w.length) return false;
+  const st = { set: d.s, resp: takeCurves(bring), unit: ['pct', 'amt'].includes(d.q) ? d.q : undefined, minerals: d.m, ingredients: ings, ...extra };
   if (okNum(d.b, 1e-9, 1e9)) st.batch = d.b;
   const calc = CALCS[d.s];
   if (calc) {
@@ -428,6 +440,7 @@ function checkFields() {
 function fieldsOk() { return !document.querySelector('#animal [aria-invalid="true"]'); }
 
 function renderIngredients() {
+  if (state.resp?.length) renderResp(); // says which curves are of an ingredient out of the list
   const L = t(), n = state.ingredients.length, way = UNIT.wayOf(SP, state), lim = (v) => plain(UNIT.shortLimit(UNIT.shownLimit(way, v)));
   $('#ing-count').textContent = fill(L.of30, { n, m: maxIngs() });
   $('#ing-body').innerHTML = state.ingredients.map((x, i) => {
@@ -555,7 +568,7 @@ function refreshLib() { LIB = [...SP.lib(baseCell), ...mine.ings.map((x) => x.in
 // What a link, saved formula or file brings, checked and merged into a copy: { m, map } or null.
 const adopt = (inc) => (inc && MINE.check(inc, SP, COMP) ? MINE.merge(SP, baseCell, mine, inc) : null);
 function commitMine() {
-  saveMine(); refreshLib(); renderMine(); renderIngredients();
+  saveMine(); refreshLib(); renderMine(); renderResp(); renderIngredients();
   if (state.prob) { const open = $('details.settings')?.open; renderAnimal(); $('details.settings').open = open; } // the Z-score list is there
   touch();
 }
@@ -578,6 +591,18 @@ function renderMine() {
     <p class="mine-files">${mine.ings.length || mine.nuts.length ? `<button type="button" class="link" id="mine-export">${esc(L.exportMine)}</button>` : ''}
       <button type="button" class="link" id="mine-import">${esc(L.importMine)}</button></p>`;
 }
+
+// The response curves: the list; the editor and the results are in js/rendimentos.js, loaded when wanted.
+function renderResp() {
+  const L = t(), box = $('#resp'), list = state.resp ?? []; box.hidden = !hasCurves(); if (box.hidden) return;
+  const on = new Set(curvesOn({ ...state, custom: mine })), unit = (c) => ({ pct: '%', gkg: 'g/kg', gt: 'g/t', act: `${c.un || 'U'}/kg`, day: L.respDayU })[c.u];
+  $('#resp-body').innerHTML = `<p class="note lead">${esc(L.respLead)}</p>
+    ${list.length ? `<ul class="saved-list mine-list">${list.map((c, k) => `<li><label class="check mine-name"><input type="checkbox" data-resp="${k}"${c.off ? '' : ' checked'}><span>${esc(ingName(c.index))}</span></label>
+      <span class="saved-meta">${esc(fill(L.respMeta, { a: short(c.min), b: short(c.max), u: unit(c), n: Object.keys(c.eq).length }))}${c.off || on.has(c) ? '' : ` · ${esc(L.respOut)}`}</span>
+      <span class="saved-act"><button type="button" class="link" data-edit-resp="${k}">${esc(L.edit)}</button><button type="button" class="link" data-del-resp="${k}">${esc(L.del)}</button></span></li>`).join('')}</ul>` : ''}
+    <div class="mine-actions"><button type="button" class="act" id="new-resp"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>${esc(L.respNew)}</span></button></div>`;
+}
+const respChanged = () => { save(); renderResp(); touch(); };
 
 // The editor: one dialog for a new or changed ingredient or nutrient.
 const ed = () => $('#editor');
@@ -719,6 +744,7 @@ function saveZ(form) {
 function readNum(el) { const v = parseNum(el.value); el.setAttribute('aria-invalid', Number.isNaN(v)); return v === null ? undefined : v; }
 function saveEditor(form) {
   if (form.dataset.kind === 'market') { applyMarket(); return; }
+  if (form.dataset.kind === 'resp') { resps.now.save(); return; }
   if (form.dataset.kind === 'prices') { extras.now.savePrices(); return; }
   if (form.dataset.kind === 'z') { saveZ(form); return; }
   const L = t(), name = $('#ed-name').value.trim();
@@ -769,7 +795,7 @@ function delIng(index) {
   if (x.z && !state.ingredients.some((y) => y.index === x.z.from)) state.ingredients.forEach((y) => { if (y.index === index) y.index = x.z.from; }); // the original takes its place back
   mine.ings = mine.ings.filter((y) => !gone.has(y.index));
   mine.nuts.forEach((n) => gone.forEach((i) => delete n.v[i]));
-  state.ingredients = state.ingredients.filter((y) => !gone.has(y.index));
+  state.ingredients = state.ingredients.filter((y) => !gone.has(y.index)); if (state.resp) state.resp = state.resp.filter((c) => !gone.has(c.index));
   return true;
 }
 function delNut(fr) {
@@ -865,7 +891,7 @@ function renderResult(r) {
       ${[['formula', L.tabFormula], ['mix', L.tabMix], ['nutrients', L.tabNutrients], ['charts', L.tabCharts], pf?.sold && ['income', L.tabIncome], pf?.curve.length > 1 && ['profit', L.tabProfit], ['curves', L.tabCurves], tableTotal() > 1 && ['phases', L.tabPhases], !SP.noCosts && ['costs', L.tabCosts], r.st.risk && ['risk', 'Z-score']].filter(Boolean).map(([id, s], k) =>
         `<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${k === 0}" tabindex="${k === 0 ? 0 : -1}">${esc(s)}</button>`).join('')}
     </div>
-    <section role="tabpanel" id="panel-formula" aria-labelledby="tab-formula">${formulaTable(r)}</section>
+    <section role="tabpanel" id="panel-formula" aria-labelledby="tab-formula">${formulaPanel(r)}</section>
     <section role="tabpanel" id="panel-mix" aria-labelledby="tab-mix" hidden>${mixTable(r)}</section>
     <section role="tabpanel" id="panel-nutrients" aria-labelledby="tab-nutrients" hidden>${nutrientTable(r)}</section>
     <section role="tabpanel" id="panel-charts" aria-labelledby="tab-charts" hidden>${charts(r)}</section>
@@ -882,7 +908,7 @@ function renderResult(r) {
       <button type="button" class="act" id="excel" title="${esc(L.excelHint)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11"/></svg><span class="act-t">Excel</span></button></div>` : '';
   box.innerHTML = `${actions}<div class="result-head">${tag}${facts}</div><p class="stale-note" aria-live="polite">${esc(L.stale)}</p>${body}
     <p class="print-only print-id">${esc(L.identification)}: ${esc(L.g[groupOf(set).id])} · ${esc(setName)} · ${esc(fill(L.printedOn, { d: new Date().toLocaleString(loc()) }))}</p>`;
-  wholeText(box);
+  wholeText(box); if (optimal && s.resp?.length) withResp((X) => X.result(r));
   if (pf?.curve.length > 1) bindCurve($('.pcurve', box), pf);
   if (optimal) {
     const tg = $('.tag', box);
@@ -918,10 +944,11 @@ function formulaTable({ s, st, daily, total }) {
     <tfoot><tr><th scope="row">${esc(L.total)}</th>${two(`<td class="n fig">${fmt(100, 3)}</td>`, `<td class="n fig">${qty(J8)}</td>`)}<td class="opt"></td>${cmp ? `<td class="n fig">${fmt(100, 3)}</td><td></td>` : ''}</tr></tfoot></table>
     ${cmp ? `<p class="legend cost-vs">${esc(fill(L.costVs, { a: fmt(per100, costDec()), b: fmt(cmp.per100, costDec()), n: cmp.name, d: signed(per100 - cmp.per100, costDec()) }))}</p>` : ''}`;
 }
+const formulaPanel = (r) => formulaTable(r) + (r.s.resp?.length ? '<div id="resp-out"></div>' : '');
 function refreshCompare() { // the saved list changed: redraw the Formula tab if a result is showing
   if (!readSaved().some((f) => f.id === compareId)) compareId = null;
   const panel = $('#panel-formula');
-  if (panel && last?.s.status === 'Optimal') { book = last.p.book; panel.innerHTML = formulaTable(last); wholeText(panel); }
+  if (panel && last?.s.status === 'Optimal') { book = last.p.book; panel.innerHTML = formulaPanel(last); wholeText(panel); if (last.s.resp?.length) withResp((X) => X.result(last)); }
 }
 
 const mixState = () => (state.mix ??= { cap: 0, step: 0, n: 0, kg: 0, days: 0 }); // the mixer, the scale and the animals: they belong to the farm, not to the formula
@@ -958,10 +985,17 @@ const theApp = { // what js/extras.js sees of this page
   isDaily: (s) => isDaily(s), groupOf: (s) => groupOf(s), renderIngredients: () => renderIngredients(), renderMarket: () => renderMarket(), use: (r) => { book = r.p.book; }, setBefore: (b) => { before = b; }, setName: (c) => setLabel(c, (a) => cell('Nutrientes', a), t(), loc()), programName: () => id2name(t()),
   nutRows: () => SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i),
   openSet(c) { const el = $('#set'); el.value = c; el.dispatchEvent(new Event('change', { bubbles: true })); if (ready) $('#setup').requestSubmit(); },
+  short, baseCell: (s, a) => baseCell(s, a), mineIng: (i) => mineIng(i), respCols: () => MINE.respCols(json, SP), respSources: () => zSources(), respChanged: () => respChanged(), libUnit: (col) => kg(trim(baseCell('Ingredientes', col + '4'))).replace(/^-$/, ''), room: () => state.ingredients.length < maxIngs(), respSheet: (r) => resps.now?.sheet(r),
+  addIng: (index) => { state.ingredients.push({ index, cost: null, min: 0, max: UNIT.libLimit(SP, state, SP.libMax(baseCell, index)) }); renderIngredients(); toast(fill(t().zPrice, { x: ingName(index) })); },
   get SP() { return SP; }, get lang() { return lang; }, get state() { return state; }, get last() { return last; }, get json() { return json; }, get GROUPS() { return GROUPS; }, get CALCS() { return CALCS; },
 };
+const resps = { now: null, coming: null };
+async function withResp(go) {
+  try { resps.now ??= await (resps.coming ??= import('./rendimentos.js?v=20270101b').then((m) => m.setup(theApp))); } catch (e) { resps.coming = null; console.error(e); toast(t().extraFail); return; }
+  return go(resps.now);
+}
 async function withExtras(go) {
-  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101a').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
+  try { extras.now ??= await (extras.coming ??= import('./extras.js?v=20270101b').then((m) => m.setup(theApp))); } catch (e) { extras.coming = null; console.error(e); toast(t().extraFail); return; }
   return go(extras.now);
 }
 function openExtra(id) { const r = last, p = $('#panel-' + id); if (p && !extras.now) p.innerHTML = `<p class="legend" role="status">${esc(t().loading)}</p>`; return withExtras((X) => X[id](r)); }
@@ -972,6 +1006,7 @@ function nutrientTable({ p, s, st }) {
   for (const fr of SP.nutList ?? Array.from({ length: SP.nutRows[1] - SP.nutRows[0] + 1 }, (_, i) => SP.nutRows[0] + i)) {
     const name = nutName(fr);
     if (!name || /^Nutriente?\s*-?$/i.test(name)) continue; // the workbooks' unused placeholder rows
+    if (fr === SP.activity?.rows[0] && s.resp?.some((o) => num(baseCell('Ingredientes', SP.activity.col + SP.rowOf(o.curve.index))) > 0)) continue; // a phytase with a curve of its own is not in this count
     const I = cell('Formular', 'I' + fr), J = cell('Formular', 'J' + fr), K = cell('Formular', 'K' + fr), c = cons.get(fr) || {};
     const stars = starsOf(fr), [vI, vJ, vK] = shown(fr);
     const bindMin = c.min && num(SP.shown ? vI : I) !== 0 && near(num(J) - (mg?.[fr] ?? 0), num(I)), bindMax = c.max && near(num(J), num(K));
@@ -1213,7 +1248,7 @@ function renderUnits() { // the heading of the limits and the note under the lis
 const costUnit = (set) => SP.costUnit?.(isDaily(set), t()) ?? t().costPer100; // what Formular I1 is per
 function renderPick() { // the first screen: choose the animal
   const L = t();
-  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101a" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
+  $('#pick').innerHTML = `<img class="pick-logo" src="img/logo.svg?v=20270101b" alt="" width="514" height="393"><h1 class="pick-title">${esc(L.pickTitle)}</h1><p class="pick-lead">${esc(L.pickLead)}</p>
     <p class="pick-help"><a href="#como-usar" data-howto>${esc(L.howtoFirst)} <span aria-hidden="true">→</span></a></p>
     <ul class="pick-list" style="--n:${ANIMALS.length}">${ANIMALS.map((a) => {
       const name = `<span class="pick-name">${esc(animalName(L, a))}</span><span class="pick-note">${esc(L[a.note])}</span>`, arrow = ' <span aria-hidden="true">→</span>';
@@ -1228,10 +1263,10 @@ function setBusy(on) {
   b.disabled = !ready || working;
   b.querySelector('span').textContent = !ready ? t().loadingSolver : working ? t().formulating : t().formulate;
 }
-function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
+function renderAll() { renderChrome(); if (!SP) { renderPick(); return; } renderAnimal(); renderIngredients(); renderMarket(); renderMine(); renderResp(); renderSaved(); if (last) { book = last.p.book; renderResult(last); if (stale) markStale(); } }
 
 // ---------- "Como usar": the step-by-step guide ----------
-const loadGuide = () => import('./guide.js?v=20270101a'); // only when wanted: three languages of text
+const loadGuide = () => import('./guide.js?v=20270101b'); // only when wanted: three languages of text
 async function openGuide() {
   const { guide } = await loadGuide();
   const L = t(), g = guide(lang, SP?.id), dlg = $('#guide'), list = (xs) => `<ul class="g-do">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1302,6 +1337,9 @@ function bind() {
     if (e.target.closest('#print')) { document.querySelectorAll('[role="tabpanel"]').forEach((p) => (p.hidden = false)); print(); return; }
     if (e.target.closest('#new-ing')) { editIng(null); return; }
     if (e.target.closest('#new-nut')) { editNut(null); return; }
+    if (e.target.closest('#new-resp')) { withResp((X) => X.open(null)); return; }
+    const er = e.target.closest('[data-edit-resp]'); if (er) { withResp((X) => X.open(+er.dataset.editResp)); return; }
+    const dr = e.target.closest('[data-del-resp]'); if (dr) { const c = state.resp[+dr.dataset.delResp]; if (c && confirm(fill(t().respDel, { x: ingName(c.index) }))) { state.resp = state.resp.filter((y) => y !== c); if (ed().open) ed().close(); respChanged(); $('#new-resp').focus(); } return; }
     if (e.target.closest('#new-z')) { editZ(null); return; }
     const ur = e.target.closest('[data-use-risk]'); if (ur) { setRisk(ur.dataset.useRisk); if (ready) $('#setup').requestSubmit(); return; }
     if (e.target.closest('#ed-cv-go')) { zFill(); return; }
@@ -1318,7 +1356,7 @@ function bind() {
     if (e.target.closest('#market-undo')) { undoMarket(); return; }
     if (e.target.closest('#mine-export')) { exportMine(); return; }
     if (e.target.closest('#mine-import')) { $('#mine-file').click(); return; }
-    if (e.target.closest('#reset')) { const d = defaults(), { unit } = state; delete state.unit; state.ingredients = d.ingredients; if (riskOn()) plainFeeds(); if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); if (unit) setUnit(unit); return; }
+    if (e.target.closest('#reset')) { const d = defaults(), { unit } = state; delete state.unit; state.ingredients = d.ingredients; state.resp?.forEach((c) => { c.off = true; }); renderResp(); if (riskOn()) plainFeeds(); if (SP.resetPrices) { SP.resetPrices(state); renderAnimal(); } syncMilk(); syncExtra(d.set); before = null; renderMarket(); renderIngredients(); touch(); if (unit) setUnit(unit); return; }
     if (!e.target.closest('.combo')) $('#add-list').hidden = true;
   });
   addEventListener('afterprint', () => { const sel = document.querySelector('[role="tab"][aria-selected="true"]'); if (sel) selectTab(sel); });
@@ -1327,7 +1365,8 @@ function bind() {
     if (el.closest('.sel')) wholeText(el.closest('.sel'));
     if (el.id === 'set') { turning++; const st = withSet(state, el.value, json, baseCell); Object.assign(state, { unit: undefined }, st); renderAnimal(); renderIngredients(); renderUnits(); touch(); return; }
     if (el.name === 'unit') { setUnit(el.value); return; }
-    if (el.dataset.use) { const x = state.ingredients[+el.dataset.use]; if (el.checked) delete x.off; else x.off = true; el.closest('tr').classList.toggle('is-off', !el.checked); if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); touch(); return; }
+    if (el.dataset.use) { const x = state.ingredients[+el.dataset.use]; if (el.checked) delete x.off; else x.off = true; el.closest('tr').classList.toggle('is-off', !el.checked); if ($('#risk-with')) $('#risk-with').innerHTML = riskWith(); if (state.resp?.length) renderResp(); touch(); return; }
+    if (el.dataset.resp) { const c = state.resp[+el.dataset.resp]; if (el.checked) { delete c.off; for (const o of state.resp) if (o !== c && o.index === c.index) o.off = true; } else c.off = true; respChanged(); document.querySelector(`[data-resp="${el.dataset.resp}"]`)?.focus(); return; }
     if (el.id === 'mix-step') { mixState().step = +el.value; save(); reMix(el); return; }
     if (el.name === 'po-phy') { state.phytase = +el.value; touch(); return; }
     if (el.name === 'risk') { setRisk(el.value); $('input[name="risk"]:checked').focus(); return; }
@@ -1435,9 +1474,10 @@ function openSaved(id) {
   if (!added) { toast(t().mineFull); return; }
   if (added.m !== mine) { mine = added.m; saveMine(); refreshLib(); renderMine(); }
   st.ingredients = st.ingredients.map((x) => ({ ...x, index: added.map.get(x.index) ?? x.index })).filter((x) => LIB.includes(x.index));
-  Object.assign(state, { unit: undefined }, SP.upgrade?.(st) ?? st, { species: SP.id });
+  const resp = takeCurves(goodCurves(curvesOn({ ...f.st }).map((c) => ({ ...c, index: added.map.get(c.index) ?? c.index }))));
+  Object.assign(state, { unit: undefined }, SP.upgrade?.(st) ?? st, { species: SP.id, resp });
   before = null; renderMarket();
-  save(); renderAnimal(); renderIngredients(); renderUnits(); touch();
+  save(); renderAnimal(); renderIngredients(); renderUnits(); renderResp(); touch();
   if (ready) $('#setup').requestSubmit();
 }
 
@@ -1452,7 +1492,7 @@ function prefetchSolver() {
 function keepFiles() {
   if (!navigator.serviceWorker) return;
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then((r) => {
-    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101a`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101a', 'vendor/highs.mjs?v=20270101a', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
+    const texts = Object.keys(LANGS).map((l) => `js/i18n/${l}.js?v=20270101b`), own = [...texts, ...(SP ? ['js/solver-worker.js?v=20270101b', 'vendor/highs.mjs?v=20270101b', 'vendor/highs-lite.wasm?v=1'] : [])].map((u) => new URL(u, document.baseURI).href);
     r.active.postMessage([...new Set([...performance.getEntriesByType('resource').map((x) => x.name), ...own])]);
   }).catch(() => {});
 }
@@ -1477,7 +1517,7 @@ async function start() {
   renderChrome(); // the header and the titles, before the data arrive
   loading = call('init', { species: id });
   loading.catch(() => {}); // reported where it is awaited
-  const getJSON = async (u) => (await fetch(u + '?v=20270101a')).json();
+  const getJSON = async (u) => (await fetch(u + '?v=20270101b')).json();
   const [b, patch] = await Promise.all([getJSON(served(SP.book)), SP.patch && getJSON(served(SP.patch))]);
   json = patch ? withProfit(b, patch) : b;
   book = base = new SP.Engine(json, null).book;
@@ -1498,7 +1538,7 @@ async function start() {
     toast(st ? t().fromLink : t().linkBad);
     if (!st) return;
     before = null; renderMarket();
-    Object.assign(state, st); save(); renderAnimal(); renderIngredients(); renderUnits(); touch();
+    Object.assign(state, st); save(); renderAnimal(); renderIngredients(); renderUnits(); renderMine(); renderResp(); touch();
     if (ready) $('#setup').requestSubmit();
   });
   // The worker reads the species' Google Sheet (the author's data) over the embedded Excel copy and says which cells differ.
@@ -1510,9 +1550,9 @@ async function start() {
   } catch (e) { console.error(e); toast(String(e.message || e)); }
   book = base = new SP.Engine(json, null).book; // names and defaults now come from the sheet
   const moved = MINE.relocate(SP, baseCell, mine); // a row the author has since filled: the user's ingredient moves
-  if (moved.size) { state.ingredients.forEach((x) => { x.index = moved.get(x.index) ?? x.index; }); saveMine(); save(); }
+  if (moved.size) { state.ingredients.forEach((x) => { x.index = moved.get(x.index) ?? x.index; }); state.resp?.forEach((c) => { c.index = moved.get(c.index) ?? c.index; }); saveMine(); save(); }
   refreshLib();
-  renderChrome(); renderAnimal(); renderIngredients(); renderMine();
+  renderChrome(); renderAnimal(); renderIngredients(); renderMine(); renderResp();
   if (ready) await formulate();
 }
 start().finally(() => { document.documentElement.classList.remove('loading'); loadGuide().catch(() => {}); keepFiles(); });

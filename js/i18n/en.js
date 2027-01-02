@@ -192,6 +192,15 @@ export default {
   delIngAsk: "Delete the ingredient “{x}”? It will also be removed from the list.",
   delNutAsk: "Delete the nutrient “{x}”?",
   importOk: "File imported: {a} ingredients and {b} nutrients.",
+  // response curves (js/rendimentos.js)
+  respTitle: "Diminishing returns",
+  respLead: "The effect of some ingredients, such as phytase, gets smaller as the dose increases. Enter the equation for this response, for any ingredient and nutrient, and the program calculates the most economical dose.",
+  respNew: "New response curve",
+  respMeta: "Dose from {a} to {b} {u} · nutrients: {n}",
+  respOut: "not in the feed list",
+  respDel: "Delete the response curve of “{x}”?",
+  respDay: "The response curve of {x} uses a dose per animal per day, which applies only to daily requirements. Change the unit of the dose or untick the curve.",
+  respDayU: "g/day",
   importBad: "The selected file does not contain PPFR ingredients for this animal.",
   mineFull: "There are not enough slots for the custom ingredients or nutrients.",
   // the ways of formulating (js/zscore.js)

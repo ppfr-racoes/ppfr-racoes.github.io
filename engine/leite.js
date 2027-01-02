@@ -4,8 +4,8 @@
 // - the maximum of most minerals is a share of the dry matter intake (Minerais!F18:F28 = level × Formular J8): linear in the amounts;
 // - the rumen-degradable protein (PDR, row 11) of the NRC 2001 feeds follows the passage rate (sheet "Kp e PDR"), which changes
 //   with the dry matter intake (J8) and the concentrate (J40) and fibre (NDF, J12) in it. This is the only nonlinear row (see solve).
-import { PPFR } from './ppfr.js?v=20270101a';
-import { colNum, colStr } from './xl.js?v=20270101a';
+import { PPFR } from './ppfr.js?v=20270101b';
+import { colNum, colStr } from './xl.js?v=20270101b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const DM = 'J8', CONC = 'J40', NDF = 'J12', PDR = 11, MEQ = 30;
@@ -70,7 +70,7 @@ export class Leite extends PPFR {
   lp(P, extra = []) {
     const model = { cost: P.cost, lo: P.lo, hi: P.hi, cons: [...P.rows, ...extra] }, res = this.solveModel(model);
     const ok = res.Status === 'Optimal';
-    return { model, res, ok, cost: ok ? res.ObjectiveValue : Infinity, E: ok ? ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0) : null };
+    return { model, res, ok, cost: ok ? res.ObjectiveValue : Infinity, E: ok ? this.amounts(res, ROWS.length) : null };
   }
   // PDR supplied by the amounts E, and how it changes with each amount (the passage rate included).
   pdr(P, E) {
@@ -106,8 +106,8 @@ export class Leite extends PPFR {
   // until the diet stops moving; should that not settle, the three intakes are searched.
   solve() {
     const P = this.parts(), fin = (x, how) => {
-      ROWS.forEach((r, i) => this.book.set(F, 'E' + r, x.E[i]));
-      return { status: 'Optimal', E: x.E, cost: this.num(F, 'K1'), how, refined: false, duals: x.res.Rows, rc: ROWS.map((_, i) => x.res.Columns['x' + i]?.Dual ?? 0), model: x.model, check: this.check() };
+      const E = x.E.slice(0, ROWS.length); this.put(E);
+      return { status: 'Optimal', E, cost: this.num(F, 'K1'), how, refined: false, duals: x.res.Rows, rc: ROWS.map((_, i) => x.res.Columns['x' + i]?.Dual ?? 0), model: x.model, check: this.check() };
     };
     let x = this.lp(P);
     if (!x.ok) return { status: x.res.Status, model: this.withPdr(P, x.model) };

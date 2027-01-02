@@ -4,7 +4,7 @@
 // so, as for broilers, the cost is minimised over that level. The yolk colour (CorGema!G85, a concave quadratic in the
 // yellow and red carotenoids) is held by tangent cuts: each cut is valid for the true curve, and cuts are added until the
 // workbook's own G85 meets the minimum.
-import { PPFR } from './ppfr.js?v=20270101a';
+import { PPFR } from './ppfr.js?v=20270101b';
 
 const F = 'Formular', ROWS = Array.from({ length: 30 }, (_, i) => 8 + i);
 const PHY = ['Especif. Ração', 'N97']; // FTU/kg = J95*1000/J8 (named FTU via Ingredientes!J548); read by Poedeiras!M17
@@ -86,7 +86,7 @@ export class Poedeiras extends PPFR {
     if (P.yolk && P.yolk.min > 0) { // Y = J91 + J92 (ingredients' and yellow supplement carotenoid), R = J93 (red supplement)
       const cy = this.coefCol(91).c.map((c, i) => c + this.coefCol(92).c[i]), cr = this.coefCol(93).c;
       for (let k = 0; k < 200; k++) {
-        const E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0), dot = (c) => c.reduce((s, x, i) => s + x * E[i], 0);
+        const E = this.amounts(res, ROWS.length), dot = (c) => c.reduce((s, x, i) => s + x * E[i], 0);
         const Y = dot(cy), R = dot(cr), f = this.yolkAt(Y, R);
         if (f.v >= P.yolk.min - 1e-9) break;
         // concave: G85 <= f + dY·(Y'-Y) + dR·(R'-R) everywhere, so asking this tangent for the minimum cuts off no feed that meets it
@@ -117,13 +117,13 @@ export class Poedeiras extends PPFR {
     if (best.cost === Infinity) { // no feed at any phytase level: the diagnosis is made without the phytase products
       this.book.set(...PHY, 0);
       const model = this.buildLP();
-      c95.forEach((c, i) => { if (c) model.hi[i] = 0; });
+      c95.forEach((c, i) => { if (c && i < ROWS.length) model.hi[i] = 0; });
       this.book.unset(...PHY);
       return { status: best.res.Status, model };
     }
     this.book.unset(...PHY);
     const { res, model } = best, E = ROWS.map((_, i) => res.Columns['x' + i]?.Primal ?? 0);
-    ROWS.forEach((r, i) => this.book.set(F, 'E' + r, E[i]));
+    this.put(E);
     const rc = ROWS.map((_, i) => res.Columns['x' + i]?.Dual ?? 0);
     return { status: 'Optimal', E, cost: this.num(F, 'K1'), ftu: this.num(...PHY), refined: false, duals: res.Rows, rc, model, check: this.check() };
   }
